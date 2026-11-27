@@ -17,8 +17,10 @@ import com.twinpad.android.app.core.PairingStateMachine
 import com.twinpad.android.app.core.PairingUiState
 import com.twinpad.android.app.core.PendingLinkRequest
 import com.twinpad.android.app.hid.InputTransport
+import com.twinpad.android.app.hid.TransportMode
 import com.twinpad.android.app.pairing.network.TcpPairingClient
 import com.twinpad.android.app.ui.AndroidSettingsStore
+import com.twinpad.android.app.ui.TransportAvailability
 import com.twinpad.android.app.ui.applyPhoneAudioRoute
 import com.twinpad.android.app.ui.bitrateForResolution
 import com.twinpad.android.app.wire.CameraRequestCodec
@@ -40,10 +42,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val GYRO_LOG_REPORT_INTERVAL = 10
+
+/** CR-142: el modal se re-suscribe al reabrirse sin cortar el flujo entre
+ * aperturas (mismo patrón que un `WhileSubscribed` de UI). */
+private const val TRANSPORT_AVAILABILITY_STOP_MS = 5_000L
 private const val GYRO_LOG_TAG = "TwinpadGyro"
 
 /**
@@ -121,6 +130,18 @@ internal class PairingViewModel(
     private val _uiState = MutableStateFlow<PairingUiState>(machine.state)
     val uiState: StateFlow<PairingUiState> = _uiState
 
+    /** CR-142: canales operativos (BT HID listo y sesión LAN Linked) para el
+     * aviso del selector de transporte del modal (SPEC-002 R25). */
+    private val btReadySource = MutableStateFlow(false)
+    val transportAvailability: StateFlow<TransportAvailability> =
+        combine(btReadySource, _uiState) { btReady, state ->
+            TransportAvailability(btReady = btReady, lanLinked = state is PairingUiState.Linked)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(TRANSPORT_AVAILABILITY_STOP_MS),
+            TransportAvailability(),
+        )
+
     /** CR-108 (decisión del owner): un enlace pedido con sesión viva se guarda
      * y se ejecuta cuando la sesión termina; la sesión activa no se toca. */
     private val pendingLink = com.twinpad.android.app.core.PendingLink()
@@ -135,16 +156,40 @@ internal class PairingViewModel(
     private val _btPermissionRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val btPermissionRequests: SharedFlow<Unit> = _btPermissionRequests
 
+    /** CR-142: preferencia de transporte del modal de configuraciones
+     * avanzadas (SPEC-002 R25); nace del almacén y vive en memoria porque
+     * HandoverPolicy la consulta por cada `input_report`. */
+    private val transportMode =
+        MutableStateFlow(AndroidSettingsStore(getApplication()).load().transportMode)
+
+    /** CR-142: la preferencia se persiste y la aplica la ruta del siguiente
+     * reporte (SPEC-004 §8.3); no toca `video_config` ni la sesión viva.
+     * (Propiedad de función, no `fun`: detekt TooManyFunctions.) */
+    val setTransportMode: (TransportMode) -> Unit = { mode ->
+        if (transportMode.value != mode) {
+            transportMode.value = mode
+            val store = AndroidSettingsStore(getApplication())
+            store.save(store.load().copy(transportMode = mode))
+        }
+    }
+
     /** CR-059: canal del gamepad por Bluetooth HID nativo (failover/alterna-
      * tiva completa); el ciclo, la ruta y la histéresis los gobierna el
      * switcher (ADR-009). */
     private val gamepadSwitcher =
         GamepadBtSwitcher(
             { _uiState.value is PairingUiState.Linked },
-            { armGamepadChannel() },
+            { ready ->
+                btReadySource.value = ready
+                armGamepadChannel()
+            },
             // CR-128: Cemu consume el `input_report` de LAN (plugin Twinpad),
             // no el HID del sistema; con él la ruta LAN manda sobre el BT.
             { games.selectedGameId.value == CEMU_GAME_ID },
+            // CR-142: preferencia del modal de configuraciones avanzadas
+            // (SPEC-002 R25); se lee de memoria, no del almacén, porque el
+            // route() corre por cada `input_report`.
+            { transportMode.value },
         )
 
     /** Efectos que la Activity ejecuta (permiso, apertura/cierre de cámara). */

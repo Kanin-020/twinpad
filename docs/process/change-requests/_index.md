@@ -4,7 +4,7 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-142 |
+| CR | CR-144 |
 
 ## Open / In review
 
@@ -70,6 +70,8 @@
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-143 | Android/server: fase RFCOMM por Bluetooth — canal de datos (control y medios) sobre el vínculo clásico para sesión completa sin Wi-Fi, HID directo conservado y calidad adaptativa; sin implementación en este CR | ADR-011 (nuevo), ADR-002 1.1.0, ADR-009 1.1.0, traceability (historial) | Approved (2026-11-27); fase 2 planificada, contrato RF-1 pendiente | Buffy (agente) | [CR-143-rfcomm-bt-data-channel.md](CR-143-rfcomm-bt-data-channel.md) |
+| CR-142 | Android: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, con aviso en vivo cuando la opción elegida no tiene canal operativo y preferencia `transport_mode` aplicada a la ruta del gamepad | SPEC-002 1.16.0 (§5, §11 R25, §16), SPEC-004 1.23.0 (§8.3), DES-002 0.15.0, `drawer_settings.xml`, `ui/SettingsDrawerController`, `ui/TransportNotice`, `hid/HandoverPolicy`, `pairing/PairingViewModel`, traceability (TEST-0237/0238) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-142-transport-section-in-drawer.md](CR-142-transport-section-in-drawer.md) |
 | CR-129 | Simplificar las opciones del menú del tray: «Abrir interfaz de gestión» sin icono y quitar «¿Dónde está el URI?» | SPEC-010 0.6.0 (§4/§5 W1/W3), DES-005 0.5.0, `server/src/tray.rs` | Approved / applied (2026-11-26) | Buffy (agente) | [CR-129-tray-management-menu.md](CR-129-tray-management-menu.md) |
 | CR-133 | Android: «Sesión actual» y «Nueva conexión» dejan de compartir vista — sin sesión viva la vista de sesión muestra su estado vacío (nunca el panel de QR/código) y al perder la sesión se vuelve al panel con error/Reintentar | DES-002, `ui/ConnectionTabsController.kt`, `activity_pairing.xml`, `strings.xml`, traceability (TEST-0232) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-133-session-view-independent-from-pairing-panel.md](CR-133-session-view-independent-from-pairing-panel.md) |
 | CR-141 | Android: el canal HID deja de renombrar el adaptador Bluetooth a «Twinpad»; el nombre del teléfono permanece el del usuario y solo se deshace una vez el renombrado heredado | SPEC-004, `hid/BluetoothHidGamepad`, traceability (historial) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-141-no-adapter-rename.md](CR-141-no-adapter-rename.md) |

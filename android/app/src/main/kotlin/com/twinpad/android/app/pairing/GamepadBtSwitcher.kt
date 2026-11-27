@@ -5,6 +5,7 @@ import android.os.BatteryManager
 import android.util.Log
 import com.twinpad.android.app.hid.HandoverPolicy
 import com.twinpad.android.app.hid.InputTransport
+import com.twinpad.android.app.hid.TransportMode
 import com.twinpad.android.app.wire.InputReport
 import com.twinpad.android.hid.BluetoothHidGamepad
 import com.twinpad.android.hid.SignatureHidCodec
@@ -21,9 +22,13 @@ import com.twinpad.android.hid.SignatureHidCodec
  */
 internal class GamepadBtSwitcher(
     private val isLinked: () -> Boolean,
-    private val onBtStateChanged: () -> Unit = {},
+    /** CR-142: recibe el nuevo estado del canal (`true` = operativo) para que
+     * el modal pueda avisar cuando el transporte elegido no tiene ruta. */
+    private val onBtStateChanged: (Boolean) -> Unit = {},
     /** CR-128: receptor que sólo lee el `input_report` de LAN (Plugin Cemu). */
     private val preferLan: () -> Boolean = { false },
+    /** CR-142: preferencia del modal de configuraciones avanzadas (SPEC-002 R25). */
+    private val transportMode: () -> TransportMode = { TransportMode.AUTO },
 ) {
     @Volatile
     private var btHid: BluetoothHidGamepad? = null
@@ -53,13 +58,13 @@ internal class GamepadBtSwitcher(
                 override fun onChannelReady() {
                     btReady = true
                     Log.i(TAG, "bt-hid: canal listo")
-                    onBtStateChanged()
+                    onBtStateChanged(true)
                 }
 
                 override fun onChannelLost() {
                     btReady = false
                     Log.i(TAG, "bt-hid: canal perdido")
-                    onBtStateChanged()
+                    onBtStateChanged(false)
                 }
 
                 override fun onRumble(
@@ -88,10 +93,10 @@ internal class GamepadBtSwitcher(
             btHid = null
             btReady = false
             hid?.stop()
-            onBtStateChanged()
+            onBtStateChanged(false)
         } else if (context != null) {
             startChannel(context)
-            onBtStateChanged()
+            onBtStateChanged(btReady)
         }
     }
 
@@ -104,6 +109,7 @@ internal class GamepadBtSwitcher(
             btReady = btReady,
             preferLan = preferLan(),
             virtualPadActive = virtualPadActive,
+            transportMode = transportMode(),
         )
 
     /** Envía el reporte por la ruta BT, si el canal está vivo. */

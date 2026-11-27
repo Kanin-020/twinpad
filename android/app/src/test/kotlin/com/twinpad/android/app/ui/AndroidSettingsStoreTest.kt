@@ -50,6 +50,10 @@ class AndroidSettingsStoreTest {
         val nfcOff = settings.copy(nfcSend = false)
         assertEquals(false, nfcOff.nfcSend)
         assertEquals(settings.videoConfigLine(), nfcOff.videoConfigLine())
+        // CR-142: elegir transporte es local y deja el mismo `video_config`.
+        val lanOnly = settings.copy(transportMode = com.twinpad.android.app.hid.TransportMode.LAN)
+        assertEquals(com.twinpad.android.app.hid.TransportMode.LAN, lanOnly.transportMode)
+        assertEquals(settings.videoConfigLine(), lanOnly.videoConfigLine())
     }
 
     @Test
@@ -81,6 +85,8 @@ class AndroidSettingsStoreTest {
         // CR-137: el envío NFC es opt-in (apagado por defecto, decisión del
         // owner): hasta marcarlo no se activa el lector ni se manda `amiibo_tag`.
         assertEquals(false, defaults.nfcSend)
+        // CR-142: el transporte nace en Auto (política vigente, SPEC-002 R25).
+        assertEquals(com.twinpad.android.app.hid.TransportMode.AUTO, defaults.transportMode)
     }
 
     @Test

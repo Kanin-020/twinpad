@@ -5,10 +5,16 @@
 | ID | ADR-002 |
 | Title | Conectividad v1: WiFi LAN + Bluetooth |
 | Version | 1.0.0 |
-| Status | `Accepted` |
+| Status | `Amended by ADR-011` |
 | Date | 2026-10-07 |
 | Deciders | Twinpad team (entrevista de definición) |
 | Affects | ARCH §1, §4, §6 |
+
+> **Enmienda (ADR-011, 2026-11-27, CR-143):** «WiFi LAN para los streams» (§4)
+> deja de ser exclusivo: ADR-011 añade un canal de datos RFCOMM por Bluetooth
+> para control y medios cuando no hay LAN. La LAN sigue siendo la ruta preferida
+> de medios y el HID directo no cambia; los transportes permitidos siguen siendo
+> sólo LAN y Bluetooth (sin internet ni USB).
 
 ## 1. Context
 
@@ -70,12 +76,14 @@ Usaremos WiFi LAN para los streams de video/audio y Bluetooth para el canal HID,
 |---|---|
 | Supersedes | - |
 | Superseded by | - |
+| Amended by | ADR-011 (CR-143) |
 | Relates to | REQ-002, REQ-005, NFR-001, CTX-C2 |
 | Contextualized in | ARCH §1, §4 |
-| Changed by CR | - |
+| Changed by CR | CR-143 (anotación de la enmienda, sin cambiar los transportes permitidos) |
 
 ## Changelog
 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0.0 | 2026-10-07 | Twinpad team | Accepted (decisión de la entrevista) |
+| 1.1.0 | 2026-11-27 | Buffy (agente) (CR-143) | Anotación de enmienda: ADR-011 añade el canal RFCOMM de control y medios; la LAN sigue preferida y los transportes permitidos no cambian |

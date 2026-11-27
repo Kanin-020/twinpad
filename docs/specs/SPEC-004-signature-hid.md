@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.22.0 |
+| Version | 1.23.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
 | Realized by | DES-002, DES-004 (CR-005/CR-016/CR-017/CR-018/CR-019/CR-021, Draft) |
 | Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230 |
-| Last updated | 2026-11-26 |
+| Last updated | 2026-11-27 |
 
 ## 1. Purpose
 
@@ -134,6 +134,14 @@ Invariant: dentro de `H1`, dos cambios del mismo elemento siempre producen repor
   ningún callback de estado y el canal quedaría sin reintentar hasta reiniciar
   la app. Al conectar, al caer el enlace o al detenerse el canal la ventana se
   cierra y no vence.
+- **Preferencia de transporte (CR-142):** el selector del modal de
+  configuraciones avanzadas de SPEC-002 R25 ordena los dos canales operativos
+  sin cambiar esta política de fondo. `Auto` (default) es exactamente la ruta
+  descrita en **Flow**; `Bluetooth` usa el canal BT operativo y cae a LAN con
+  sesión Linked cuando no lo está; `LAN` usa la sesión Linked y cae a BT cuando
+  no hay sesión. El mando virtual del Servidor (CR-130) mantiene la prioridad y
+  solo usa LAN. La preferencia nunca activa una ruta inexistente (H0) ni cambia
+  el wire ni la ruta de la vibración.
 - **Flow:** cada reporte sale por **una sola** ruta (CR-120). El modo mando virtual de CR-130 tiene prioridad: si está activo y la sesión está Linked, el reporte va por LAN aunque BT hubiera estado listo. Fuera de ese modo, con un receptor que
   **no consume el HID del sistema** —el Plugin Cemu (`game_id` `cemu`) lee los
   inputs por LAN— y la sesión Linked, la ruta es **LAN** aunque el canal BT esté
@@ -267,6 +275,7 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | Codec Report Map → bytes HID y clamps de la Signature (CR-059, ADR-009) | TEST-0126 |
 | Handover failover/alternativa completa: conmutación de ruta e histórisis de 5 s (CR-059) | TEST-0127 |
 | Ruta LAN exclusiva y suspensión/restauración del HID local con el mando virtual del Servidor activo (CR-130) | TEST-0227 |
+| Preferencia de transporte Auto/Bluetooth/LAN del modal de ajustes (CR-142) | TEST-0237 |
 | Vibración del DualSense virtual: output report `0x02` del host reenviado como `rumble_motors` (CR-131) | TEST-0228, TEST-0229, TEST-0230 |
 | Home físico = Guide/PS (`BUTTON_MODE`), L3/R3 con sus keycodes y ruta única por reporte (CR-120) | TEST-0213 |
 | Orden de hosts del canal BT HID: el último host conectado se intenta primero (CR-122) | TEST-0215 |
@@ -297,6 +306,7 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.8.0 | 2026-10-27 | Product owner + Twinpad team (CR-023) | Bluetooth HID nativo queda diferido; el giroscopio para terceros va por SDK Twinpad (SPEC-006); sin cambio wire |
 | 1.9.0 | 2026-10-27 | Product owner + Twinpad team (CR-028) | Mando físico conectado al teléfono: mapper puro (keycodes/sticks/triggers/hat) y fusión por elemento con la superficie táctil; sin cambio wire (§8.1, R6, TEST-087) |
 | 1.10.0 | 2026-10-29 | Product owner + Twinpad team (CR-037) | El marco AndroidDSU de referencia pasa a landscape, exclusivo de la orientación landscape fija de la app: accel `(y, -z, x)`, gyro `(-y, -z, x)`; wire y unidades sin cambios |
+| 1.23.0 | 2026-11-27 | Buffy (agente) (CR-142) | §8.3: la preferencia de transporte del modal de SPEC-002 R25 ordena los dos canales operativos (Auto = política vigente); mando virtual del Servidor sigue con prioridad; wire sin cambios; TEST-0237 |
 | 1.11.0 | 2026-11-01 | Owner + Buffy (agente) (CR-059, ADR-009) | Doble transporte de la Signature: ruta LAN + ruta Bluetooth HID nativa (alternativa completa sin Wi-Fi y failover automático con histórisis de 5 s); touch/giroscopio/rumble exclusivos de LAN; Test Map TEST-0126/0127 |
 | 1.12.0 | 2026-11-24 | Owner + Buffy (agente) (CR-111) | §8.3: BT HID primero para inputs, LAN como respaldo; gyro y touch siempre por LAN; vibración por BT |
 | 1.13.0 | 2026-11-25 | Owner + Buffy (agente) (CR-113) | §8.4: mando virtual DualSense opcional del Servidor (Linux `/dev/uhid`, opt-in por `TWINPAD_VIRTUAL_PAD`); consume solo los `input_report` de LAN |

@@ -371,7 +371,8 @@ class PairingActivity : AppCompatActivity() {
             KeyboardOverlayController(this) { line ->
                 viewModel.sendSessionLine(line)
             }
-        drawer = SettingsDrawerController(this, drawerHost, nfcSendEnabled)
+        // CR-142: el transporte del drawer rige la ruta (SPEC-004 §8.3).
+        drawer = SettingsDrawerController(this, drawerHost, nfcSendEnabled) { viewModel.setTransportMode(it) }
         gaugePanel = WaitingGaugePanel(this)
         metricsSlider = MetricsSliderController(this)
         sessionView<SurfaceView>(R.id.video_view).holder.addCallback(mediaSurfaceCallback)
@@ -389,7 +390,7 @@ class PairingActivity : AppCompatActivity() {
         }
         observeMicDemand()
         observeKeyboardDemand()
-        drawer.bind()
+        drawer.bind(viewModel.transportAvailability)
         if (viewModel.uiState.value is PairingUiState.Linked && !sessionConfigSent) {
             viewModel.onStreamSettingsChanged(drawer.load())
             sessionConfigSent = true

@@ -94,6 +94,55 @@
                 android:text="@string/settings_scale_expand" />
         </RadioGroup>
 
+        <!-- CR-142: transporte del gamepad, justo debajo del escalado
+             (SPEC-002 R25). Auto conserva la política vigente de SPEC-004
+             §8.3; Bluetooth y LAN sólo ordenan los dos canales operativos,
+             nunca inventan una ruta. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_transport"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <RadioGroup
+            android:id="@+id/transport_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/transport_auto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_transport_auto" />
+
+            <RadioButton
+                android:id="@+id/transport_bluetooth"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_transport_bluetooth" />
+
+            <RadioButton
+                android:id="@+id/transport_lan"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_transport_lan" />
+        </RadioGroup>
+
+        <!-- CR-142: aviso cuando el transporte elegido no tiene canal
+             operativo; el controlador lo muestra/oculta y lo actualiza con
+             el estado de los canales. -->
+        <TextView
+            android:id="@+id/transport_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/design_signal_violet"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

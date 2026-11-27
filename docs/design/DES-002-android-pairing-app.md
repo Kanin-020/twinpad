@@ -7,7 +7,7 @@
 |---|---|
 | ID | DES-002 |
 | Title | Realización de la app Android de Pairing (SPEC-002) |
-| Version | 0.14.0 |
+| Version | 0.15.0 |
 | Status | `Approved` |
 | Owner | Eng |
 | Realizes | SPEC-002 (full: lógica de vinculación + pantallas; el render de cámara en instrumentación requiere dispositivo — ver §14) |
@@ -162,6 +162,7 @@ No aplica (sin datos cacheados; la sesión no persiste).
 | CR-139: apartado único «Envío de datos del dispositivo» (micrófono, cámara y NFC) | `drawer_settings.xml`, `strings.xml` | sin test (mismos ajustes TEST-069) |
 | CR-138: punto verde de la conexión activa en la lista de guardados (U4/U6, sin depender del stream) | `ui/ConnectionTabsController` (`activeSavedSessionId`), `ui/SavedDevicesRenderer`, `item_saved_device.xml` | TEST-0236 |
 | CR-137: ajuste «Activar envío NFC» bajo la cámara y versión visible 0.12.0 | `AndroidSettingsStore`, `SettingsDrawerController`, `AmiiboNfcController`, `ui/PairingActivity`, `drawer_settings.xml`, `build.gradle.kts` | TEST-069 (extendido) |
+| CR-142: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, preferencia `transport_mode` aplicada a la ruta del gamepad y aviso en vivo cuando la opción elegida no tiene canal operativo (`ui/TransportNotice`, estado `transportAvailability` del ViewModel) | `drawer_settings.xml`, `ui/SettingsDrawerController`, `ui/TransportNotice`, `AndroidSettingsStore`, `hid/HandoverPolicy` (`TransportMode`), `pairing/GamepadBtSwitcher`, `pairing/PairingViewModel`, `ui/PairingActivity` | TEST-0237, TEST-0238 |
 | CR-135: reconexión (U6) en la vista de sesión con `resolveSessionPane`; el panel de vinculación queda sin loader ni acciones de reconexión | `ui/ConnectionTabsController`, `ui/PairingActivity`, `activity_pairing.xml`, `fragment_pairing.xml` | TEST-0234 |
 | CR-134: «Conectar»/«Olvidar» en las tarjetas guardadas y enlace pendiente (QR o guardado) con sesión viva; vuelta a «Sesión actual» y ejecución al terminar la sesión | `ui/SavedDevicesRenderer`, `item_saved_device.xml`, `core/PendingLink`, `pairing/PairingViewModel`, `ui/PairingActivity` | TEST-0207, TEST-0233 |
 | CR-011: landscape inmersivo y marco gyro | Manifest + `PairingActivity` | TEST-059 (instrumentado en dispositivo Android) |
@@ -207,6 +208,7 @@ No aplica (sin datos cacheados; la sesión no persiste).
 | 0.8.0 | 2026-11-27 | Buffy (agente) | CR-134: las conexiones guardadas inactivas ofrecen «Conectar» además de «Olvidar»; con sesión viva el enlace pedido (desde la lista o por QR/código) queda pendiente sin interrumpirla, la navegación vuelve a «Sesión actual» y el pendiente se ejecuta al terminar la sesión, también tras una caída; TEST-0207/0233 |
 | 0.9.0 | 2026-11-27 | Buffy (agente) | CR-135: el loader de reconexión con la PC deja el panel «Nueva conexión» y se pinta en la vista de sesión (`session_reconnect_container` con Cancelar), que conserva la Surface del video; la navegación trata U6 como sesión viva; TEST-0234 |
 | 0.10.0 | 2026-11-27 | Buffy (agente) | CR-136: la vista de agregar mantiene QR y código en cualquier estado (el QR en U4/U6 se guarda como pendiente y la reconexión sigue) y «Cancelar» se ancla abajo, visible sobre la cámara en landscape; TEST-0235 |
+| 0.15.0 | 2026-11-27 | Buffy (agente) (CR-142) | El drawer gana la sección «Transporte» (Auto/Bluetooth/LAN) con aviso de canal no operativo; el controlador sigue con una sola raíz y el selector alimenta `HandoverPolicy`; TEST-0237/0238 |
 | 0.14.0 | 2026-11-27 | Buffy (agente) | CR-140: el panel de conexión deja de mostrar el texto «Vinculado»; se retira `pairing_linked` y quedan solo el aviso de escaneo y el de enlace pendiente |
 | 0.13.0 | 2026-11-27 | Buffy (agente) | CR-139: el drawer agrupa micrófono, cámara y NFC bajo «Envío de datos del dispositivo»; se retiran los títulos por dispositivo |
 | 0.12.0 | 2026-11-27 | Buffy (agente) | CR-138: la tarjeta de la conexión guardada activa muestra siempre el punto verde (U4 y U6), no solo mientras transmite; `activeSavedSessionId` puro y TEST-0236 |

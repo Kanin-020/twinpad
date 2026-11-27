@@ -2,11 +2,18 @@ package com.twinpad.android.app.ui
 
 import android.view.MotionEvent
 import android.widget.RadioButton
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.slider.Slider
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.twinpad.android.app.R
+import com.twinpad.android.app.hid.TransportMode
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Resoluciones seleccionables (16:9, CR-001). */
@@ -59,7 +66,8 @@ internal interface SettingsDrawerHost {
  * Dueño del drawer de ajustes (SPEC-002 §6): marca sus controles con los
  * valores persistidos ([applyPersistedSettings]), cablea sus listeners
  * ([bind]) y centraliza toda la E/S de [AndroidSettings] en una única
- * instancia de [AndroidSettingsStore].
+ * instancia de [AndroidSettingsStore]. CR-142: incluye la sección
+ * «Transporte» del gamepad y el aviso de canal no operativo.
  */
 internal class SettingsDrawerController(
     private val activity: AppCompatActivity,
@@ -68,8 +76,16 @@ internal class SettingsDrawerController(
      * `amiibo_tag` (CR-126). Se pasa como estado para no sumar otra función a
      * la interfaz del drawer (detekt TooManyFunctions). */
     private val nfcSend: MutableStateFlow<Boolean>,
+    /** CR-142: preferencia de transporte elegida en el drawer (SPEC-002 R25);
+     * va por callback, no por [SettingsDrawerHost], para no sumar otra función
+     * a la interfaz del drawer (detekt TooManyFunctions). */
+    private val onTransportModeChanged: (TransportMode) -> Unit = {},
 ) {
     private val store = AndroidSettingsStore(activity)
+
+    /** CR-142: observador del aviso de transporte; vive con la Activity. */
+    private var noticeJob: Job? = null
+    private var availability = TransportAvailability()
 
     /** Carga los ajustes persistidos (única instancia del store). */
     fun load(): AndroidSettings = store.load()
@@ -124,17 +140,75 @@ internal class SettingsDrawerController(
         // CR-137: interruptor del envío NFC debajo de la cámara.
         activity.findViewById<SwitchMaterial>(R.id.switch_nfc_send).isChecked = settings.nfcSend
         nfcSend.value = settings.nfcSend
+        // CR-142: transporte persistido (SPEC-002 R25).
+        val transportButtonId =
+            when (settings.transportMode) {
+                TransportMode.AUTO -> R.id.transport_auto
+                TransportMode.BLUETOOTH -> R.id.transport_bluetooth
+                TransportMode.LAN -> R.id.transport_lan
+            }
+        activity.findViewById<RadioButton>(transportButtonId).isChecked = true
         host.applyVideoScale(settings)
     }
 
-    /** Cablea cada control del drawer a su efecto. */
-    fun bind() {
+    /** Cablea cada control del drawer a su efecto y mantiene al día el aviso
+     * de transporte con el estado de los canales. */
+    fun bind(transportAvailability: StateFlow<TransportAvailability>) {
+        bindTransportButtons()
         bindResolutionButtons()
         bindScaleButtons()
         bindAudioVolumeSeek()
         bindVisibilitySwitches()
         bindMicrophoneStreamControl()
         bindCameraStreamControls()
+        noticeJob?.cancel()
+        noticeJob =
+            activity.lifecycleScope.launch {
+                transportAvailability.collect { current ->
+                    availability = current
+                    renderTransportNotice()
+                }
+            }
+    }
+
+    /** CR-142: el selector del drawer persiste por el host, rige la ruta del
+     * siguiente `input_report` (SPEC-004 §8.3) y refresca el aviso. */
+    private fun bindTransportButtons() {
+        fun select(
+            id: Int,
+            mode: TransportMode,
+        ) {
+            activity.findViewById<RadioButton>(id).setOnCheckedChangeListener { _, checked ->
+                if (checked) {
+                    onTransportModeChanged(mode)
+                    renderTransportNotice()
+                }
+            }
+        }
+        select(R.id.transport_auto, TransportMode.AUTO)
+        select(R.id.transport_bluetooth, TransportMode.BLUETOOTH)
+        select(R.id.transport_lan, TransportMode.LAN)
+    }
+
+    /** CR-142: aviso bajo el selector cuando el transporte elegido no tiene
+     * canal operativo (SPEC-002 R25). */
+    private fun renderTransportNotice() {
+        val warning = activity.findViewById<TextView>(R.id.transport_warning)
+        val mode =
+            when {
+                activity.findViewById<RadioButton>(R.id.transport_bluetooth).isChecked -> TransportMode.BLUETOOTH
+                activity.findViewById<RadioButton>(R.id.transport_lan).isChecked -> TransportMode.LAN
+                else -> TransportMode.AUTO
+            }
+        val messageRes =
+            when (transportNotice(mode, availability)) {
+                TransportNotice.NONE -> null
+                TransportNotice.BT_FALLBACK_LAN -> R.string.settings_transport_warning_bt
+                TransportNotice.LAN_FALLBACK_BT -> R.string.settings_transport_warning_lan
+                TransportNotice.NO_ROUTE -> R.string.settings_transport_warning_none
+            }
+        warning.isVisible = messageRes != null
+        if (messageRes != null) warning.setText(messageRes)
     }
 
     /** CR-090: el interruptor del micrófono persiste y notifica al host por la

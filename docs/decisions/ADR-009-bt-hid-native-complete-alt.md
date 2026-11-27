@@ -5,11 +5,17 @@
 | ID | ADR-009 |
 | Title | Canal Bluetooth HID nativo: alternativa completa + failover automático de inputs |
 | Version | 1.0.0 |
-| Status | `Accepted` |
+| Status | `Amended by ADR-011` |
 | Date | 2026-11-01 |
 | Deciders | Owner del proyecto (usuario, en chat de sesión) |
 | Motivated by | CR-059 (aprobado) |
 | Affects | SPEC-004 §4/§5/§6/§12, DES-004 (por asignar), módulo `hid` (ARCH §2), app Android |
+
+> **Enmienda (ADR-011, 2026-11-27, CR-143):** el punto «Video y audio: nunca
+> viajan por BT» de §4 queda **superseded** por ADR-011, que añade un canal de
+> datos RFCOMM para control y medios. El resto de esta decisión (HID Device
+> role, receptor = stack del SO, failover, HID directo para los juegos) sigue
+> vigente sin cambios. Este ADR no se reescribe: la enmienda vive en ADR-011.
 
 ## 1. Context
 
@@ -131,11 +137,13 @@ necesita recibir algo que su stack Bluetooth entienda sin fricción de setup.
 | Relation | ID |
 |---|---|
 | Motivated by | CR-059 |
+| Amended by | ADR-011 (CR-143) |
 | Relates to | SPEC-004, REQ-003, ADR-002, ADR-003, ADR-007 |
-| Changed by CR | CR-059 |
+| Changed by CR | CR-059; CR-143 (anotación de la enmienda, sin cambiar la decisión) |
 
 ## Changelog
 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0.0 | 2026-11-01 | Owner + Buffy (agente) | Accepted: perfil HID Device role, receptor = stack Windows, handover autom + manual con histéresis 5 s |
+| 1.1.0 | 2026-11-27 | Buffy (agente) (CR-143) | Anotación de enmienda: §4 «Video y audio: nunca viajan por BT» queda superseded por ADR-011 (canal RFCOMM de control y medios); el resto de la decisión no cambia |

@@ -1,6 +1,7 @@
 package com.twinpad.android.app.ui
 
 import android.content.Context
+import com.twinpad.android.app.hid.TransportMode
 
 private const val MIN_STREAM_WIDTH = 960
 private const val MAX_STREAM_WIDTH = 1920
@@ -49,6 +50,9 @@ data class AndroidSettings(
      * la ventana de espera aparece como hoja arrastrable sobre el video
      * (nace ABIERTA, decisión del owner); `false` = no se muestra. */
     val metricsSliderOverStream: Boolean = true,
+    /** CR-142: preferencia de transporte del modal de configuraciones
+     * avanzadas (SPEC-002 R25); AUTO deja la ruta en manos de la política. */
+    val transportMode: TransportMode = TransportMode.AUTO,
 ) {
     /** CR-087: bitrate derivado de la resolución elegida (540p 10 Mbps,
      * 720p 15 Mbps, 1080p 20 Mbps), sin control de usuario en el drawer
@@ -117,6 +121,12 @@ internal class AndroidSettingsStore(context: Context) {
             metricsSourceHost = preferences.getBoolean(KEY_METRICS_SOURCE_HOST, true),
             metricsSliderOverStream =
                 preferences.getBoolean(KEY_METRICS_SLIDER_OVER_STREAM, true),
+            // CR-142: clave ausente = AUTO (sin migración); «Bluetooth» no
+            // se persiste si el valor guardado es desconocido.
+            transportMode =
+                TransportMode.entries.firstOrNull {
+                    it.name == preferences.getString(KEY_TRANSPORT_MODE, null)
+                } ?: TransportMode.AUTO,
         )
 
     fun save(settings: AndroidSettings) {
@@ -148,6 +158,7 @@ internal class AndroidSettingsStore(context: Context) {
             .putBoolean(KEY_ADVANCED_METRICS, settings.showAdvancedMetrics)
             .putBoolean(KEY_METRICS_SOURCE_HOST, settings.metricsSourceHost)
             .putBoolean(KEY_METRICS_SLIDER_OVER_STREAM, settings.metricsSliderOverStream)
+            .putString(KEY_TRANSPORT_MODE, settings.transportMode.name)
             .apply()
     }
 
@@ -168,5 +179,6 @@ internal class AndroidSettingsStore(context: Context) {
         const val KEY_ADVANCED_METRICS = "show_advanced_metrics"
         const val KEY_METRICS_SOURCE_HOST = "metrics_source_host"
         const val KEY_METRICS_SLIDER_OVER_STREAM = "metrics_slider_over_stream"
+        const val KEY_TRANSPORT_MODE = "transport_mode"
     }
 }
