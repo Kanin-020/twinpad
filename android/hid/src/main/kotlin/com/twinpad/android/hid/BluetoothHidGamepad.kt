@@ -63,7 +63,6 @@ class BluetoothHidGamepad(context: Context) {
     }
 
     private val appContext = context.applicationContext
-    private var originalAdapterName: String? = null
     private var hidProfile: BluetoothHidDevice? = null
     private var host: BluetoothDevice? = null
     private val listenerRef = AtomicReference<Listener?>(null)
@@ -105,30 +104,9 @@ class BluetoothHidGamepad(context: Context) {
             channel = Channel.FAILED
             return
         }
-        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        // Si la app se cerró sin restaurar, el nombre actual ya es ADAPTER_NAME: recupera el original.
-        val pending = prefs.getString(KEY_ORIGINAL_NAME, null)
-        if (pending != null) {
-            try {
-                adapter.setName(pending)
-            } catch (e: SecurityException) {
-                Log.i(TAG, "bt-hid: sin permiso para restaurar el nombre pendiente")
-            }
-            prefs.edit().remove(KEY_ORIGINAL_NAME).apply()
-        }
-        try {
-            if (originalAdapterName == null) {
-                originalAdapterName = adapter.name
-                prefs.edit().putString(KEY_ORIGINAL_NAME, originalAdapterName).apply()
-            }
-            // CR-122: solo se renombra si hace falta; un setName innecesario
-            // reinicia el anuncio del adaptador y retrasa la conexión del PC.
-            if (adapter.name != ADAPTER_NAME && !adapter.setName(ADAPTER_NAME)) {
-                Log.i(TAG, "bt-hid: no se pudo poner el nombre $ADAPTER_NAME")
-            }
-        } catch (e: SecurityException) {
-            Log.i(TAG, "bt-hid: sin permiso para leer o cambiar el nombre")
-        }
+        // CR-141: Twinpad ya no renombra el adaptador; solo deshace el cambio
+        // que pudo dejar una versión anterior.
+        restoreLegacyAdapterName()
         val requested =
             adapter.getProfileProxy(appContext, profileListener, BluetoothProfile.HID_DEVICE)
         if (!requested) {
@@ -179,7 +157,7 @@ class BluetoothHidGamepad(context: Context) {
         if (adapter != null && profile != null) {
             adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, profile)
         }
-        restoreAdapterName()
+        restoreLegacyAdapterName()
         hidProfile = null
         host = null
         channel = Channel.IDLE
@@ -561,18 +539,21 @@ class BluetoothHidGamepad(context: Context) {
     /** Preferencias privadas del canal BT HID (nombre original y último host). */
     private fun prefs() = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Devuelve el nombre Bluetooth original del teléfono si se cambió a [ADAPTER_NAME]. */
-    private fun restoreAdapterName() {
-        val original = originalAdapterName ?: FALLBACK_ADAPTER_NAME
+    /**
+     * CR-141: Twinpad ya no cambia el nombre del teléfono. Si una versión
+     * anterior lo dejó renombrado (cierre sin restaurar), devuelve una sola vez
+     * el nombre guardado y borra la marca; en instalaciones nuevas no hace nada.
+     */
+    private fun restoreLegacyAdapterName() {
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val original = prefs.getString(KEY_ORIGINAL_NAME, null) ?: return
         val adapter = appContext.getSystemService(BluetoothManager::class.java)?.adapter
         try {
             adapter?.setName(original)
         } catch (e: SecurityException) {
-            Log.i(TAG, "bt-hid: sin permiso para restaurar el nombre")
+            Log.i(TAG, "bt-hid: sin permiso para restaurar el nombre pendiente")
         }
-        originalAdapterName = null
-        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(KEY_ORIGINAL_NAME).apply()
+        prefs.edit().remove(KEY_ORIGINAL_NAME).apply()
     }
 
     /**
@@ -617,14 +598,10 @@ class BluetoothHidGamepad(context: Context) {
         /** Identidad SDP de la app HID. */
         private const val APP_NAME = "Twinpad Gamepad"
 
-        /** Nombre Bluetooth del teléfono mientras Twinpad está activo (Steam lo muestra). */
-        private const val ADAPTER_NAME = "Twinpad"
-
-        /** Nombre Bluetooth del teléfono de prueba; respaldo si no hay original guardado. */
-        private const val FALLBACK_ADAPTER_NAME = "Android"
-
-        /** Preferencias para recuperar el nombre original tras un cierre sin restaurar. */
+        /** Preferencias del canal BT HID (host recordado y marca heredada del nombre). */
         private const val PREFS = "twinpad_bt_hid"
+
+        /** CR-141: nombre guardado por versiones que renombraban el adaptador. */
         private const val KEY_ORIGINAL_NAME = "original_adapter_name"
 
         /** CR-122: último host que conectó el canal HID (va primero al reconectar). */

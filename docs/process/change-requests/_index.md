@@ -4,7 +4,7 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-141 |
+| CR | CR-142 |
 
 ## Open / In review
 
@@ -72,6 +72,7 @@
 |---|---|---|---|---|---|
 | CR-129 | Simplificar las opciones del menú del tray: «Abrir interfaz de gestión» sin icono y quitar «¿Dónde está el URI?» | SPEC-010 0.6.0 (§4/§5 W1/W3), DES-005 0.5.0, `server/src/tray.rs` | Approved / applied (2026-11-26) | Buffy (agente) | [CR-129-tray-management-menu.md](CR-129-tray-management-menu.md) |
 | CR-133 | Android: «Sesión actual» y «Nueva conexión» dejan de compartir vista — sin sesión viva la vista de sesión muestra su estado vacío (nunca el panel de QR/código) y al perder la sesión se vuelve al panel con error/Reintentar | DES-002, `ui/ConnectionTabsController.kt`, `activity_pairing.xml`, `strings.xml`, traceability (TEST-0232) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-133-session-view-independent-from-pairing-panel.md](CR-133-session-view-independent-from-pairing-panel.md) |
+| CR-141 | Android: el canal HID deja de renombrar el adaptador Bluetooth a «Twinpad»; el nombre del teléfono permanece el del usuario y solo se deshace una vez el renombrado heredado | SPEC-004, `hid/BluetoothHidGamepad`, traceability (historial) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-141-no-adapter-rename.md](CR-141-no-adapter-rename.md) |
 | CR-140 | Android: el panel de conexión deja de mostrar el texto «Vinculado»; solo quedan los avisos de escaneo y de enlace pendiente | DES-002, `ui/PairingActivity`, `strings.xml`, traceability (historial) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-140-remove-linked-label.md](CR-140-remove-linked-label.md) |
 | CR-139 | Android: micrófono, cámara y NFC quedan en un solo apartado del drawer, «Envío de datos del dispositivo» | DES-002, `drawer_settings.xml`, `strings.xml`, traceability (historial) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-139-device-send-section.md](CR-139-device-send-section.md) |
 | CR-138 | Android: la lista de conexiones guardadas marca la conexión activa con un punto verde siempre que la sesión esté vigente (U4/U6), no solo con la transmisión en marcha | DES-002, `ui/ConnectionTabsController`, `ui/SavedDevicesRenderer`, `ui/PairingActivity`, `item_saved_device.xml`, traceability (TEST-0236) | Approved / applied (2026-11-27) | Buffy (agente) | [CR-138-active-connection-dot.md](CR-138-active-connection-dot.md) |

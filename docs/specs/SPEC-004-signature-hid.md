@@ -4,7 +4,7 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.21.0 |
+| Version | 1.22.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
@@ -123,9 +123,10 @@ Invariant: dentro de `H1`, dos cambios del mismo elemento siempre producen repor
   omitiendo los equipos `AUDIO_VIDEO` (radio de coche, auriculares) mientras
   quede algún candidato plausible, porque no aceptan HID y cada uno gasta un
   page timeout; si ningún enlace cuaja, la ronda se reintenta con backoff de
-  1,5 s a 8 s sin reprogramar el reintento ya pendiente. El nombre del adaptador
-  pasa a «Twinpad» solo si es distinto, para no reiniciar el anuncio Bluetooth
-  en cada arranque.
+  1,5 s a 8 s sin reprogramar el reintento ya pendiente. La app **no cambia el
+  nombre Bluetooth del teléfono** (CR-141): conserva el que tenga configurado.
+  Solo se deshace, una única vez, el renombrado que pudo dejar una versión
+  anterior que se cerró sin restaurarlo.
 - **Watchdog de conexión (CR-125):** cada ronda de conexión HID —también la que
   inicia el host— arma una ventana de 10 s. Si vence sin llegar a `CONNECTED`,
   la app aborta los enlaces pendientes con `disconnect()` y reprograma la ronda
@@ -307,3 +308,4 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.19.0 | 2026-11-26 | Owner + Buffy (agente) (CR-128) | §8.3/§8.4: con el Plugin Cemu (`game_id` `cemu`) y sesión Linked la ruta del gamepad es LAN (el Plugin no consume el HID del sistema); BT como respaldo sin sesión; TEST-0225 |
 | 1.20.0 | 2026-11-26 | Owner + Buffy (agente) (CR-130) | §8.3/§8.4: el estado del mando virtual suspende el HID BT del teléfono, fuerza inputs por LAN al DualSense y restaura BT al apagarse o terminar la sesión; TEST-0227 |
 | 1.21.0 | 2026-11-26 | Owner + Buffy (agente) (CR-131) | §8.4/§16: el Servidor lee el output report `0x02` del DualSense virtual y reenvía `motor_left`/`motor_right` al dueño de inputs como `rumble_motors`; TEST-0228/0229/0230 |
+| 1.22.0 | 2026-11-27 | Owner + Buffy (agente) (CR-141) | §8.3: el canal HID deja de renombrar el adaptador Bluetooth a «Twinpad»; el nombre del teléfono permanece el del usuario y solo se deshace una vez el renombrado heredado |
