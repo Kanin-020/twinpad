@@ -4,7 +4,7 @@
 |---|---|
 | ID | DES-004 |
 | Title | Realización del adaptador experimental Cemu bidireccional |
-| Version | 1.20.0 |
+| Version | 1.21.0 |
 | Status | `Draft` |
 | Owner | Eng |
 | Realizes | SPEC-003 §4–§16; SPEC-004 §4/§7/§12; SPEC-005 §8.4; SPEC-006 §3/§4/§7/§9/§12/§16 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-014/CR-015/CR-016/CR-017/CR-018/CR-019/CR-020/CR-021/CR-119/CR-126) |
@@ -174,6 +174,22 @@ log `[TwinpadPerf]`). En cada flush (hilo FrameLoop, misma pasada
 y la encola en la cola de envío del canal primario con la política drop-old
 del video: es telemetría, nunca bloquea al encoder; si se pierde, la ventana
 siguiente de 5 s repone datos.
+
+CR-147 separa la cadencia del log de la del HUD. La ventana de 5 s sigue
+siendo la del log (`[TwinpadPerf]`, resumen mic incluido), pero los detalles
+de la línea se refrescan cada ≤1 000 ms (`kHudRefreshIntervalMs`) y además al
+cerrar cada ventana: `TwinpadVideoMetrics::BuildStatsLine` es el único lugar
+que compone la línea, con `hw` = `IsHardwareEncoderActive()` en el instante
+del envío, `E`/`S` de la última fuente/escala conocida y las etapas y eventos
+de la última ventana cerrada (una línea de solo detalles ocultaría el chip de
+etapas, que la app sustituye entero). Cada recreación del encoder
+(dimensiones, bitrate, preferencia de aceleración o fallback de hardware a
+CPU) llama a `RestartWindow()`: la ventana arranca vacía, de modo que `hw` y
+la etapa `hardware_encoder` de una misma línea describen siempre el mismo
+backend y la configuración nueva se ve en ≤1 s. Como la cola de envío del
+canal primario es de 4 posiciones con drop-old, una línea de estadísticas
+con la cola llena se descarta a sí misma (CR-147): el refresco siguiente
+repone los datos sin desplazar un AU de vídeo. TEST-0258.
 
 El Servidor valida la línea con la variante `GameMsg::VideoStageStats` (dir:
 ventana 10–10000 ms, catálogos canónicos, `count` 1–100000, `avg_us ≤ max_us`,
@@ -386,4 +402,5 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 | 1.2.0 | 2026-10-23 | Product owner (CR-020) | Encoder hardware opt-in, fallback OpenH264 CPU y contrato AVC constante |
 | 1.3.0 | 2026-10-24 | Product owner + Twinpad team (CR-021) | Mapea muestras inerciales AndroidDSU a la fusión Cemu VPAD y actualiza monitor/test traceability |
 | 1.19.0 | 2026-11-25 | Owner (CR-119) | Cemu: auto-conexión fija al cargar el título, menú Twinpad de solo Configuraciones, sin QR ni inicio manual; H.264 activo por defecto |
+| 1.21.0 | 2026-11-28 | Owner + Buffy (agente) (CR-147) | §7.5: el HUD refresca detalles en ≤1 s (no solo cada 5 s) y `hw` es el backend vigente al enviar; la recreación del encoder reinicia la ventana de métricas para que `hw` y `hardware_encoder` no se contradigan; TEST-0258 |
 | 1.20.0 | 2026-11-26 | Buffy (agente) (CR-126) | Amiibo por NFC: `amiibo_tag` Android→Cemu, copia virtual por UID en `<userData>/twinpad/amiibo/<uid>.bin` (532 B, sin reimportar si existe), montaje con `nnNfp_touchNfcTagFromFile`, refresco de presencia cada ~250 ms y desmontaje al retirar el tag; TEST-0220..0223 |
