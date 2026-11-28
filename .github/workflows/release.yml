@@ -60,6 +60,12 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      # La versión del tag manda: el APK declara ese versionName/versionCode
+      # aunque el repo se haya quedado atrás (scripts/stamp-version.py).
+      - name: Stamp release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: python3 scripts/stamp-version.py "${RELEASE_VERSION#v}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -88,6 +94,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      # El binario del Servidor y el APK declaran la versión del tag
+      # (Cargo workspace + app Android) con el mismo script.
+      - name: Stamp release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: python3 scripts/stamp-version.py "${RELEASE_VERSION#v}"
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Linux build dependencies
         run: |
