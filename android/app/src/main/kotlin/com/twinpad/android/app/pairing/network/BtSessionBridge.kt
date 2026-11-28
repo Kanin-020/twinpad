@@ -57,7 +57,8 @@ class BtSessionBridge(
     @Volatile private var closed = false
 
     /** CR-150: el enlace SPP sirve la sesión viva; lo observa el aviso del
-     * drawer para distinguir una sesión LAN de una sesión por Bluetooth. */
+     * drawer para distinguir una sesión LAN de una sesión por Bluetooth. Es la
+     * ÚNICA fuente de verdad del enlace: [isActive] lee este mismo flujo. */
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active
 
@@ -66,7 +67,7 @@ class BtSessionBridge(
 
     /** `true` mientras el enlace SPP está abierto (SPEC-012 R3). */
     val isActive: Boolean
-        get() = !closed && rfcomm != null
+        get() = _active.value
 
     /**
      * Conecta el canal y deja los listeners de loopback listos. Devuelve el

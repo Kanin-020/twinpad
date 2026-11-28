@@ -856,7 +856,8 @@ internal class PairingViewModel(
          * impone [PairingEvent.ResumeTick]. */
         const val RESUME_RETRY_MS: Long = 2_000L
 
-        /** CR-128: `game_id` del Plugin Cemu, que sólo lee inputs por LAN. */
+        /** CR-128/CR-150: `game_id` del Plugin Cemu, que sólo consume el
+         * `input_report` de la sesión (LAN o canal SPP), nunca el HID. */
         private const val CEMU_GAME_ID = "cemu"
 
         /** Factory de producción: colaboradores con descubrimiento real. */
