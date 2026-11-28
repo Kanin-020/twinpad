@@ -5,7 +5,7 @@
 | ID | CR-094 |
 | Title | Vinculación Android–Servidor persistente y desconexión de dispositivo |
 | Type | `New behavior` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-11 |
 | Decided | 2026-11-11 |
@@ -72,12 +72,12 @@ registro obligan a re-escanear.
 
 ## 5. Acceptance
 
-- [ ] Tras un Handshake exitoso, el dispositivo aparece en el registro persistente.
-- [ ] Reabrir la app reconecta con `pair_resume` sin escanear QR.
-- [ ] Reiniciar el servidor conserva el registro y permite reconectar.
-- [ ] «Desconectar dispositivo» en Android revoca el registro en el servidor.
-- [ ] Un dispositivo revocado vuelve a exigir QR nuevo.
-- [ ] Ningún token ni clave de sesión aparece en logs ni en la UI (SPEC-001 R5/R6).
+- [x] Tras un Handshake exitoso, el dispositivo aparece en el registro persistente — `DeviceStore` persistente; cubierto por TEST-0194.
+- [x] Reabrir la app reconecta con `pair_resume` sin escanear QR — `SavedLinksController.resumeLast`; TEST-0194/0197.
+- [x] Reiniciar el servidor conserva el registro y permite reconectar — registro cifrado en disco (CR-093); TEST-0194.
+- [x] «Desconectar dispositivo» en Android revoca el registro en el servidor — `pair_revoke` (CR-102); TEST-0195 `Passed`.
+- [x] Un dispositivo revocado vuelve a exigir QR nuevo — `pair_resume` posterior da E3; TEST-0195.
+- [ ] Ningún token ni clave de sesión aparece en logs ni en la UI (SPEC-001 R5/R6) — sin test dedicado que lo fije.
 
 ## 6. Changelog
 

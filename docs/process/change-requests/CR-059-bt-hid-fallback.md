@@ -155,6 +155,14 @@ no hay Wi-Fi disponible. Video/audio permanecen en LAN por diseño
 
 ## 8. Estado: paso 2 (banco físico) — PENDIENTE
 
+> **Revisión del owner (2026-11-28):** el enrutado se confirma como está
+> implementado en `HandoverPolicy` — el canal BT HID es la ruta cuando está
+> operativo (receptores del sistema: Steam/SO) y la sesión LAN es el respaldo
+> cuando el BT no lo está; para el receptor Cemu (que no consume el HID del
+> sistema) manda la sesión LAN/SPP con BT de respaldo sin sesión (CR-128/
+> CR-150). Lo único que sigue pendiente es la validación física del rol HID
+> Device en un teléfono que no tenga el stack Bluetooth de MIUI.
+
 **Pendiente del banco físico (2026-11-01):** la conexión BT al PC
 (Fedora/BlueZ) no se establece porque el stack Bluetooth del teléfono
 (MIUI, Android) **no emite el intento L2CAP** del rol HID Device hacia el

@@ -79,7 +79,7 @@ Diagnóstico documentado: el build enlaza `libavcodec` sin backend de dispositiv
 
 - **Outcome:** Applied (owner-requested, 2026-10-29). El owner eligió además el camino del encoder por hardware para el cuello de bottleneck de cadencia CPU (CR-039).
 - **Rationale:** la medición descartó congelado por falta de dibujo del juego y el código ya no recreaba el encoder por cadencia; el defecto real de video ausente (Wind Waker) era el rechazo silencioso del readback por formato BGRA/techo del buffer.
-- **Rollout:** build `Cemu_release` del 2026-10-29 14:0x con el fix + diagnóstico; verificación física pendiente de relanzamiento del emulador por el owner.
+- **Rollout:** build `Cemu_release` del 2026-10-29 14:0x con el fix + diagnóstico. El owner confirma el 2026-11-28 que la imagen vuelve, pero reporta un pequeño corte que persiste (ver §8).
 
 **Reglas vigentes tras el CR:** repetición del último frame del DRC cada ≤100 ms con plugin conectado; sin recreación de encoder por cadencia (solo metadata de rate-control); readback acepta RGB/RGBA/BGRA (unorm/srgb) hasta 4K; todo descarte de readback queda registrado en el log.
 
@@ -92,6 +92,15 @@ Diagnóstico documentado: el build enlaza `libavcodec` sin backend de dispositiv
 - [x] `_index.md` actualizado (CR-039 registrado)
 - [ ] Verificación física del relanzamiento (owner): Wind Waker produce `readback_queued/completed` y frames en el teléfono; sin líneas `READBACK rechazado`/`sin slots`
 - [ ] Smoke del toggle SELECT/documentado si el owner quiere el toggle desde el teléfono (requiere nuevo CR)
+
+## 8. Hallazgo abierto (2026-11-28)
+
+El owner reporta que **persiste un pequeño corte** con la continuidad ya
+aplicada. El CR no se cierra como validado: queda como defecto abierto sobre la
+ruta de captura/publicación (huecos mayores que la repetición de 100 ms y
+descartes de readback), sin cambio de contrato hasta diagnosticarlo con el log
+`[TwinpadPerf]` y `READBACK` del banco. La verificación física de §7 sigue sin
+marcarse.
 
 ## Changelog
 

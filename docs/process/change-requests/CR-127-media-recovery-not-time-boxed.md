@@ -5,7 +5,7 @@
 | ID | CR-127 |
 | Title | Recuperación del canal media no vitalicia: reintento espaciado mientras el `stream_start` siga vigente |
 | Type | `Behavior change` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-26 |
 | Decided | 2026-11-26 |

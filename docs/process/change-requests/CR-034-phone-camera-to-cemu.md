@@ -69,7 +69,7 @@ Games that use the Wii U GamePad camera cannot receive an image from the phone. 
   (Android + Servidor + Cemu) y envío opt-in desde el drawer de Android con
   toggle `Enviar cámara al GamePad` Y selector de lente frontal/trasera
   (frontal por defecto; preferencia persistente).
-- Pendiente de confirmar en hardware: el formato NV12 que espera el juego real.
+- Formato NV12 confirmado en hardware y validado por el owner (2026-11-28).
 
 ## 6. Decision
 

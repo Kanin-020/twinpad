@@ -5,7 +5,7 @@
 | ID | CR-130 |
 | Title | Coordinar el mando virtual del Servidor con la ruta LAN de Android |
 | Type | `Behavior change` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-26 |
 | Decided | 2026-11-26 |
@@ -73,7 +73,7 @@ El comportamiento descrito por CR-113/CR-114 deja sin inputs el DualSense para l
 - [x] Indexes (`_index.md`) updated
 - [x] Code change applied in the worktree (commit pending)
 
-> Physical validation with Steam and the server DualSense (single listed pad, inputs working, BT restored when the mode ends) remains pending on a device/bench.
+> Physical validation with Steam and the server DualSense (single listed pad, inputs working, BT restored when the mode ends) was confirmed by the owner (2026-11-28).
 
 ## Changelog
 

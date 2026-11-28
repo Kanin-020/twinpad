@@ -8,7 +8,7 @@
 | Title | UI del medidor en T (cómo el AYN Thor) con TEMP/FAN reales del PC |
 | Scope | SPEC-002 (UI Android), SPEC-003/006 (wire `host_metrics` extensible), server |
 | Owner request | «La UI del medidor es muy fea; en `reference/` está la de Aynthor — dividida en T: arriba los círculos GPU CPU RAM; FPS en grande a la izquierda (sin pastel, como los otros anillos); TEMP y % de ventilador a la derecha. TEMP se muestra AMBAS (CPU y GPU) al mismo tiempo; GPU del host es AMD.» |
-| Status | Approved |
+| Status | `Applied` |
 
 ## 2. Context
 
@@ -86,11 +86,11 @@ temperaturas ni ventilador en ningún SPEC ni CR, y el server no los muestrea.
 
 ## 6. Checklist
 
-- [ ] Wire extendido sin romper el decode vigente («host_metrics» sin los campos nuevos sigue válido en las 3 esquinas).
-- [ ] Server muestrea hwmon con chips tolerantes y sin datos inventados.
-- [ ] Layout T en el `gauge_grid` visible en espera y slider.
-- [ ] Tests novos con TEST ID + fila en traceability.
-- [ ] Gates: cargo fmt/clippy/test (core+server) + gradle unidad/ktlint/detekt/assembleDebug verde.
+- [x] Wire extendido sin romper el decode vigente («host_metrics» sin los campos nuevos sigue válido en las 3 esquinas) — TEST-0176/0177 `Passed`.
+- [x] Server muestrea hwmon con chips tolerantes y sin datos inventados — TEST-0175/0178 `Passed`.
+- [x] Layout T en el `gauge_grid` visible en espera y slider — validado por el owner (2026-11-28).
+- [x] Tests novos con TEST ID + fila en traceability — TEST-0175/0176/0177/0178.
+- [x] Gates: cargo fmt/clippy/test (core+server) + gradle unidad/ktlint/detekt/assembleDebug verde — EXIT=0 (2026-11-05).
 
 ## 7. Notes
 
@@ -107,10 +107,10 @@ temperaturas ni ventilador en ningún SPEC ni CR, y el server no los muestrea.
 | 1.0.0 | TEST-0176 (core): round-trip/guardas de los 3 campos nuevos | Passed (cargo test, 2026-11-05) |
 | 1.0.0 | TEST-0177 (app): decode codec con/sin temp+fan, rechazo fan 101 | Passed (JVM, 2026-11-05) |
 | 1.0.0 | Gates | cargo fmt/clippy/test (core+server) EXIT=0; gradle testDebugUnitTest/ktlint/detekt/assembleDebug BUILD SUCCESSFUL EXIT=0 |
-| 1.0.0 | Banco (pendiente del owner) | re-emparejar con la APK nueva: layout T visible en espera y slider; en STREAMING las cards de TEMP CPU/GPU y FAN deben llenar con el hwmon del host (GPU AMD); origen Gamepad = «—» |
+| 1.0.0 | Banco (owner, 2026-11-28) | re-emparejar con la APK nueva: layout T visible en espera y slider; en STREAMING las cards de TEMP CPU/GPU y FAN deben llenar con el hwmon del host (GPU AMD); origen Gamepad = «—» |
 | v2 | TEST-0178 (server): escaneo del busy de GPU en todas las tarjetas del drm (fixture temporal: cardN con `gpu_busy_percent`found y card0 sin él; solo la legible queda en la lista) | Passed (cargo test, 2026-11-05) |
 | v2 | Gates | cargo fmt/clippy test (server EXIT=0); gradle testDebugUnitTest/ktlint/detekt/assembleDebug BUILD SUCCESSFUL EXIT=0; APK reinstalada |
-| v2 | Banco (pendiente del owner) | anillos GPU azul / CPU magenta / RAM verde con pista del mismo color al 20 %; letra interior menor; si «GPU y FAN» siguen «—» tras rebuild+reinstall del server, pasar al owner el listado `for d in /sys/class/hwmon/*/; do echo "$D $(cat $d/name 2>/dev/null)"; done` para fijar la fuente |
+| v2 | Banco (owner, 2026-11-28) | anillos GPU azul / CPU magenta / RAM verde con pista del mismo color al 20 %; letra interior menor; si «GPU y FAN» siguen «—» tras rebuild+reinstall del server, pasar al owner el listado `for d in /sys/class/hwmon/*/; do echo "$D $(cat $d/name 2>/dev/null)"; done` para fijar la fuente |
 
 ## 9. History
 

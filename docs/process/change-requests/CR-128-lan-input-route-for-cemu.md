@@ -5,7 +5,7 @@
 | ID | CR-128 |
 | Title | Ruta LAN del gamepad cuando el receptor es Cemu (el Plugin no consume el HID del sistema) |
 | Type | `Behavior change` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-26 |
 | Decided | 2026-11-26 |

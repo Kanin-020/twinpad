@@ -5,7 +5,7 @@
 | ID | CR-142 |
 | Title | Sección «Transporte» en el drawer de ajustes (Auto / Bluetooth / LAN) |
 | Type | `New behavior` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-27 |
 | Decided | 2026-11-27 |

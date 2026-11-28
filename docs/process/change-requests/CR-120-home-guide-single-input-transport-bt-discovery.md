@@ -5,7 +5,7 @@
 | ID | CR-120 |
 | Title | Home físico es el Guide/PS del mando (no un clic de stick), un solo transporte de input por reporte y conexión BT HID a todos los emparejados |
 | Type | `Bug fix / Behavior change` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-26 |
 | Decided | 2026-11-26 |

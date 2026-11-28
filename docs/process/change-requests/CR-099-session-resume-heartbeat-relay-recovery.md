@@ -81,5 +81,6 @@ No hay causa confirmada en un solo lado; el protocolo no define el estado de hea
 - [x] Aprobación del owner
 - [x] Actualizar SPEC-001 y SPEC-003
 - [x] Tests de reanudación en traceability (TEST-0189/0190/0191, `Draft`)
-- [ ] Implementar HB7 y re-JOIN UDP en servidor y app; pasar TEST-0189/0190/0191 a `Passed`
+- [x] HB7: heartbeat por socket tras `pair_resume` — TEST-0189 `Implemented` (`new_control_socket_restarts_ping_counter_and_liveness`) y TEST-0190 `Passed`; funcionamiento del heartbeat validado por el owner (2026-11-28)
+- [ ] Re-JOIN UDP tras `pair_resume` — el servidor re-abre con nonce nuevo e IDR (`media_udp.rs`), pero TEST-0191 sigue `Draft`: falta su test de aceptación
 - [ ] Retirar diagnósticos temporales (servidor `DIAG`, Cemu `TwinpadReconnect`/`TwinpadMediaDiag`, app)

@@ -90,7 +90,7 @@ Medición de CR-036 (2026-10-29): OpenH264 CPU sostiene ~7-8 fps (pipeline ≈20
 - [x] Fallback de driver en `TwinpadClient.cpp` (retry con `LIBVA_DRIVERS_PATH`, log Force)
 - [x] Copia local del driver a `integrations/cemu/bin/va-freeworld`
 - [x] Documentar el procedimiento (instalar `mesa-va-drivers-freeworld` sincronizado con la versión de mesa del sistema, o mantener la copia local)
-- [x] TEST-082 revisado (sin cambio de contrato; verificación física pendiente del usuario)
+- [x] TEST-082 revisado (sin cambio de contrato); verificación física confirmada por el owner (2026-11-28)
 - [x] Verificación física (2026-10-30): `encoder=hardware backend=h264_vaapi` activo en sesión WWHD + teléfono; 3 ventanas de 5 s con `frame_encoded=frame_sent=148–151/5s` (30 fps, 100% de la cadencia del DRC), `hardware_encoder avg 17–19 ms` CPU, 0 fallbacks. Complementos que hicieron fallar la sesión: `profile=main` + `async_depth=1` (CR-041 verificación) y conservación del backend en EAGAIN (documentado en CR-041).
 
 ## Changelog

@@ -5,7 +5,7 @@
 | ID | CR-132 |
 | Title | El panel Decky enciende y apaga el mando virtual con la misma superficie local que la página y el tray |
 | Type | New behavior |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-26 |
 | Decided | 2026-11-26 |

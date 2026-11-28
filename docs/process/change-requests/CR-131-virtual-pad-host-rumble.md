@@ -5,7 +5,7 @@
 | ID | CR-131 |
 | Title | Vibración del DualSense virtual: el output report del host llega al teléfono del dueño de inputs por la sesión LAN |
 | Type | New behavior |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-26 |
 | Decided | 2026-11-26 |

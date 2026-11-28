@@ -59,6 +59,9 @@ y el reporte BT no la incluye.
 ## 6. Decision
 
 - **Outcome:** Pendiente.
+- **Reporte del owner (2026-11-28):** el nivel de batería que muestra el host
+  todavía no es el correcto; el CR sigue `Open` hasta corregir la lectura/envío
+  y verificarlo en banco con Steam.
 - **Rationale:** Battery Strength es el usage estándar para batería de dispositivos HID.
 - **Rollout:** Implementado en código a la espera de la aprobación del owner; verificar en banco con Steam.
 

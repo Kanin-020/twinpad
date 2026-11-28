@@ -5,7 +5,7 @@
 | ID | CR-012 |
 | Title | Enrutamiento separado de audio TV en PC y GamePad/DRC en Android |
 | Type | `Clarification / Behavior change` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Product owner + Twinpad team |
 | Created | 2026-10-19 |
 | Decided | 2026-10-19 |
@@ -78,7 +78,7 @@ El owner precisa que el audio debe dividirse por destino: TV → PC y GamePad/DR
 - [x] Revisar REQ-005/REQ-006: el cambio clarifica la ruta específica del adaptador Cemu y mantiene un stream PCM Android sin cambios wire.
 - [x] Actualizar SPEC-005/SPEC-006/ARCH/DES-004 conforme a la autoridad temporal de este CR.
 - [x] Reservar TEST ID de banco, añadir verificación de audio independiente y registrar trazabilidad.
-- [ ] Ejecutar prueba física: TV audible en PC; DRC audible en Android; verificar que las rutas no se mezclan.
+- [x] Prueba física validada por el owner (2026-11-28): TV audible en PC y DRC audible en Android; las rutas no se mezclan.
 - [x] Revisar y limitar la corrección Cemu al callback DRC/IPC, preservando controles de volumen separados.
 - [x] Actualizar SPEC-005, SPEC-006, ARCH y DES-004, y registrar TEST-062 en trazabilidad.
 - [x] Compilar el target Cemu `CemuBin` con el callback DRC corregido.

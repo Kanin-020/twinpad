@@ -7,12 +7,12 @@
 |---|---|
 | ID | SPEC-002 |
 | Title | App Android: escaneo del QR y pantalla de Pairing |
-| Version | 1.20.0 |
+| Version | 1.21.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002; selección de Plugin de REQ-004/005/006 (CR-010) |
 | Realized by | DES-002 (implementado en `android/app`; decodificador de cámara diferido — §14) |
-| Verified by | TEST-010 … TEST-014, TEST-053, TEST-055, TEST-059, TEST-069, TEST-078, TEST-089, TEST-0124, TEST-0130, TEST-0131, TEST-0134, TEST-0177, TEST-0180, TEST-0181, TEST-0182, TEST-0214, TEST-0237, TEST-0238 (registrados en `testing/traceability.md`) |
+| Verified by | TEST-010 … TEST-014, TEST-053, TEST-055, TEST-059, TEST-069, TEST-078, TEST-089, TEST-0124, TEST-0130, TEST-0131, TEST-0134, TEST-0177, TEST-0180, TEST-0181, TEST-0182, TEST-0214, TEST-0237, TEST-0238, TEST-0263 (registrados en `testing/traceability.md`) |
 | Last updated | 2026-11-28 |
 
 ## 1. Purpose
@@ -63,6 +63,7 @@ Define el comportamiento observable de la app Twinpad en Android para vinculaci�
 | Solicitud elegir Plugin | `game_select {type, game_id}` | al recibirse lista con más de un Plugin, por acción de usuario |
 | Sección «Transporte» | bloque del drawer de ajustes con las opciones Auto, Bluetooth y LAN, más el aviso de canal no operativo (SPEC-002 R25) | siempre visible con el drawer abierto, justo después del escalado |
 | Preferencia de transporte | `transport_mode` local persistente (`AUTO`, `BLUETOOTH`, `LAN`) | al elegir una opción del selector; no viaja por el wire |
+| Botón de teclado de la sesión | `ImageButton` con icono de teclado bajo el botón de ajustes; abre el IME y envía `keyboard_input` por la sesión (R27) | vista de sesión con sesión viva (U4/U6) |
 
 ## 6. States
 
@@ -205,6 +206,7 @@ La app muestra exactamente estas cadenas, no el campo `message` del `pair_error`
   - Bajo el selector, el drawer avisa cuando el transporte elegido no tiene canal operativo: «Bluetooth sin canal operativo: los controles salen por la sesión LAN» cuando falta el canal BT y hay sesión; «Sin sesión LAN: los controles salen por Bluetooth» cuando falta la sesión y hay canal BT; «Sin ruta disponible» cuando no hay ninguno. Auto sólo muestra el aviso de «sin ruta». El aviso se actualiza en vivo con el estado de los canales y desaparece en cuanto el canal elegido está operativo. Ver TEST-0238.
   - **Receptor de sesión (CR-150):** con el transporte en **Bluetooth** y un Plugin que solo consume el `input_report` de la sesión (Cemu, SPEC-004 §8.3), elegir Bluetooth no usa el HID del sistema: si la sesión viva va por LAN, el aviso dice «Cemu recibe los inputs por la sesión: vincula por Bluetooth para enviarlos por ese canal»; si la sesión ya viaja por el canal SPP, no hay aviso. Ver TEST-0238.
 - **R23 (CR-121):** con sesión viva (U4 o U6) la app mantiene el servicio en primer plano de la sesión, que es lo que permite seguir transmitiendo al cambiar de app. Su notificación es la señal visible en segundo plano: al entrar en sesión, en Android 13+ la app pide `POST_NOTIFICATIONS` (negarlo solo deja la sesión sin notificación; el servicio y el stream siguen) y el texto depende del estado del stream (§6 de SPEC-003): «Transmitiendo la Segunda pantalla al teléfono» con frames en V1/V2 y «Segunda pantalla y controles conectados al PC» sin frames (V0). Tocar la notificación vuelve a la app y la notificación desaparece al terminar la sesión. Ver TEST-0214.
+- **R27 (CR-153):** la vista de sesión muestra un botón de teclado con icono justo debajo del botón de ajustes. Al pulsarlo se abre el teclado del teléfono (IME) con el campo de la sesión sin esperar `keyboard_request`, y el texto se envía como `keyboard_input` (SPEC-006 §4, CR-044) por la sesión viva —LAN o canal SPP de Bluetooth—, es decir, por el medio que resuelva la sección «Transporte» (R25); no hay mensaje, transporte ni ruta nuevos. La apertura manual admite hasta 512 caracteres (cabe en `KEYBOARD_TEXT_MAX_BYTES`) y no se cierra por falta de demanda mientras haya sesión con Plugin elegido; con el overlay abierto el botón lo cierra enviando `cancel` (igual que «Cancelar»), y el overlay también se cierra con `keyboard_request on=false` del Plugin, al perder el Plugin o al terminar la sesión. Ver TEST-0263.
 
 ## 12. Contracts
 
@@ -275,6 +277,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | Brillo de carga continuo sobre el arco lleno, sin gasto con la vista oculta (CR-086 v2) | TEST-0182 |
 | Sección «Transporte» del drawer: persistencia de `transport_mode` y efecto Auto/Bluetooth/LAN en la ruta (CR-142) | TEST-0237 |
 | Aviso del drawer cuando el transporte elegido no tiene canal operativo (CR-142) | TEST-0238 |
+| Botón de teclado de la sesión: apertura manual, cierre y visibilidad frente a `keyboard_request` (CR-153) | TEST-0263 |
 
 ## 17. Open questions
 
@@ -307,6 +310,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.17.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | R25 revisada (Bluetooth = solo control e inputs; medios siempre LAN) y R26 nueva: transporte por flujo en «Métricas avanzadas» junto a `HW`/`E`/`S` |
 | 1.18.0 | 2026-11-28 | Owner + Buffy (agente) (CR-147) | R26a: los detalles de «Métricas avanzadas» se refrescan en ≤1 s y `HW` describe el backend vigente (ventana de métricas reiniciada al recrear el encoder) |
 | 1.19.0 | 2026-11-28 | Owner + Buffy (agente) (CR-148) | R26: `Inputs:` rotula la ruta real de los `input_report` (sesión SPP de Bluetooth o HID de Bluetooth), nunca la preferencia del drawer; TEST-0259 |
+| 1.21.0 | 2026-11-28 | Owner + Buffy (agente) (CR-153) | §5 + R27: botón de teclado bajo el botón de ajustes que abre el IME sin `keyboard_request` y envía `keyboard_input` por la sesión (LAN o SPP según «Transporte»)
 | 1.20.0 | 2026-11-28 | Buffy (agente) (CR-150) | R25: aviso cuando el receptor solo consume la sesión (Cemu) y la sesión viva va por LAN con Bluetooth elegido; sin cambio de wire; TEST-0238 |
 | 1.15.0 | 2026-11-26 | Buffy (agente) (CR-102) | R24/§6: «Desconectar dispositivo» envía `pair_revoke` en un socket nuevo y olvida la vinculación sin esperar `pair_ack`; TEST-0195 |
 | 1.16.0 | 2026-11-27 | Buffy (agente) (CR-142) | §5 + R25: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, persistente y aplicada a la ruta de SPEC-004 §8.3, con aviso en vivo cuando la opción elegida no tiene canal operativo; TEST-0237/0238 |

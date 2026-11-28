@@ -8,7 +8,7 @@
 | Título | El token bucket de CR-083 (anclado a 10 000 kbps) descarta AU no-IDR mientras Cemu produce ~13,5 Mbps; el teléfono recibe ~24 fps y ve cortes |
 | Fecha | 2026-11-12 |
 | Reportado por | owner («Render roto… 20 fps recibidos 30 fps renderizados… inputs se cortan en reconexión») |
-| Estado | `Applied` (2026-11-12, pendiente de verificación en vivo) |
+| Estado | `Applied` (2026-11-12; verificación en vivo validada por el owner el 2026-11-28) |
 
 ## 1. Evidencia (2026-11-12, log del servidor `/tmp/twinpad-server.log`)
 
@@ -51,7 +51,7 @@ Opción A aprobada por el owner (2026-11-12). Aplicada: el piso del crédito baj
 - [x] Decidir Opción A o B.
 - [x] Ajustar código del servidor (`media_udp.rs`); TEST-0168 sin cambios, pasa (`cargo test -p twinpad-server --lib token_bucket` EXIT=0).
 - [x] Build release del servidor y reinicio (`cargo build --release -p twinpad-server` EXIT=0).
-- [ ] Verificar en vivo: fps recibidos ≈ renderizados y sin cortes en reconexión. Pendiente: requiere que el teléfono vuelva a estar en `adb` o que el owner confirme en la app.
+- [x] Verificar en vivo: fps recibidos ≈ renderizados y sin cortes en reconexión — validado por el owner (2026-11-28).
 
 ## Changelog
 

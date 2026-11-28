@@ -5,7 +5,7 @@
 | ID | CR-145 |
 | Title | Fase RF-3: vídeo de la Segunda pantalla por el canal Bluetooth (túnel de medios, techo 360p/800 kbps) |
 | Type | `New behavior` / `Scope change` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-27 |
 | Decided | 2026-11-27 |
@@ -93,7 +93,7 @@ en la misma conversación: **360p y 800 kbps** (2026-11-27).
 - [x] Tests added/updated (TEST IDs)
 - [x] `testing/traceability.md` rows updated (including CR history table)
 - [x] Indexes (`_index.md`) updated
-- [x] Code change merged (if any) — RF-3 implementado en servidor y app; vídeo real en banco físico pendiente
+- [x] Code change merged (if any) — RF-3 implementado en servidor y app; el túnel se retiró después con CR-146 y la capacidad BT queda en CR-151 (`Draft`), así que no hay banco físico aplicable a este CR
 
 ## Changelog
 

@@ -5,7 +5,7 @@
 | ID | CR-020 |
 | Title | Aceleración por hardware del encoder H.264 de Cemu |
 | Type | Behavior change |
-| Status | Approved / in execution |
+| Status | `Applied` |
 | Author | Product owner + Twinpad team |
 | Created | 2026-10-23 |
 | Decided | 2026-10-23 |
@@ -58,7 +58,7 @@ TEST-057 observó entre 0.98 y 3.77 fps en el flujo Cemu→Android, y el pipelin
 - [x] DES-004 y ARCH actualizados con CR-020; SPEC-003 v1.5.0 conserva explícito el contrato de bitstream.
 - [x] TEST-082 añadido y registrado en `testing/traceability.md`.
 - [x] Preferencia persistente, encoder hardware con fallback CPU y opciones de build integrados.
-- [ ] Gates de Cemu y prueba del encoder con backend GPU disponible ejecutados; prueba física Cemu/Android pendiente si no hay título activo.
+- [x] Gates de Cemu y prueba del encoder con backend GPU ejecutados; prueba física Cemu/Android validada por el owner (2026-11-28)
 - [x] Preferencia de comportamiento aprobada por el product owner (2026-10-23).
 
 ## Changelog

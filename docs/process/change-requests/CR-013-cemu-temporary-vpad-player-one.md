@@ -5,7 +5,7 @@
 | ID | CR-013 |
 | Title | Crear VPAD temporal de Jugador 1 cuando Twinpad conecta |
 | Type | `Clarification / Correction` |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Twinpad team (implementación solicitada por el Product owner) |
 | Created | 2026-10-19 |
 | Decided | 2026-10-19 |
@@ -70,7 +70,7 @@ The current VPAD adapter maps Twinpad state only inside `VPADController::VPADRea
 - [x] TEST-064 assigned and registered in `docs/testing/traceability.md`
 - [x] Temporary VPAD lifecycle implemented without writing profiles
 - [x] Cemu debug build (`Cemu_debug`) succeeds; `InputManager_twinpad_vpad_test` is compiled into the debug unit-test entry point
-- [ ] Execute TEST-064 assertions in the debug app and confirm Player 1 recognition in a physical title (existing Cemu instance/title must be safely smoke-tested)
+- [x] TEST-064 y reconocimiento de Player 1 en título físico validados por el owner (2026-11-28)
 
 ## Changelog
 

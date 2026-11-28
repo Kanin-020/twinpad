@@ -95,10 +95,13 @@ Petición del owner (2026-11-27): jugar una sesión completa por Bluetooth, sin 
 - [x] ADR-011 creado y aceptado
 - [x] ADR-002 y ADR-009 anotados como enmendados
 - [x] Índices de ADR/CR y `testing/traceability.md` actualizados
-- [ ] Contratos de canal y QR (RF-1) — CR propio
-- [ ] Implementación del canal de control (RF-2) — CR propio
-- [ ] Medios por RFCOMM con calidad adaptativa (RF-3) — CR propio
+- [x] Contratos de canal y QR (RF-1) — cubierto por CR-144 (SPEC-012: canal SPP con el wire de SPEC-001)
+- [x] Implementación del canal de control (RF-2) — cubierto por CR-144 (servidor y app sobre SPP)
+- [ ] Medios por RFCOMM con calidad adaptativa (RF-3) — implementado en CR-145 y retirado por CR-146; la capacidad se conserva en CR-151 (`Draft`)
 - [ ] Banco físico (RF-4) — pendiente de hardware
+
+> **Aprobación del owner (2026-11-28):** la fase RFCOMM queda aprobada como
+> plan; RF-1/RF-2 ya están entregados por CR-144 y RF-4 exige hardware.
 
 ## Changelog
 

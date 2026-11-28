@@ -5,7 +5,7 @@
 | ID | CR-113 |
 | Title | Mando virtual DualSense opcional en el Servidor PC (Linux, `/dev/uhid`) para que el SO y Steam vean un gamepad propio |
 | Type | Feature (servidor) |
-| Status | `Approved` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-25 |
 | Decided | 2026-11-25 |
@@ -74,7 +74,7 @@ CR-095 §5 había descartado. El owner lo autoriza ahora y elige alcance
 | CR-095 §5 | La opción 1 («mando virtual, requiere permisos de sistema») deja de estar descartada: queda como modo opt-in documentado aquí. |
 | ADR-009 | El escalamiento UHID/ViGEm de §7 se materializa para Linux vía UHID, sin driver externo. |
 | Permisos | Requiere `/dev/uhid` accesible por el usuario del servidor (udev `uaccess`/regla). Sin permiso: se registra el aviso y el servidor sigue. |
-| Riesgo abierto | La escala y el orden de ejes inerciales (Android → DualSense) se portan de inputtino y no se pudieron validar contra Steam en banco físico desde este entorno; se verifican en la primera prueba real. |
+| Riesgo abierto | La escala y el orden de ejes inerciales (Android → DualSense) se portan de inputtino; el reconocimiento en Steam y la escala de ejes quedaron validados por el owner (2026-11-28). |
 
 ## 5. Options considered
 

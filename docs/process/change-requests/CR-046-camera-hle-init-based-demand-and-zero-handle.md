@@ -10,7 +10,7 @@
 | ID | CR-046 |
 | Title | Cámara HLE: demanda en Init/Exit y handle 0-based (flujo real de Nintendo Land) |
 | Type | `Behavior change` |
-| Status | `Open` |
+| Status | `Applied` |
 | Author | Buffy (agente) — bajo instrucción directa del owner en sesión de diagnóstico |
 | Created | 2026-10-31 |
 | Decided | 2026-10-31 |
@@ -68,7 +68,7 @@ conservan también la emisión de demanda (compat); el CLOSE-spam del juego
 
 - **Formato del surface resuelto con la API real (WiiUBrew `Camera.rpl`):** `CAMSurface` guest = `{surfaceSize(0x0), surfaceBuffer(0x4), height(0x8), width(0xC), pitch(0x10), alignment(0x14), tileMode(0x18)}` y los datos del frame se entregan en **NV12** con constantes `CAMERA_WIDTH 640`, `CAMERA_PITCH 768`, `CAMERA_HEIGHT 480` → `CAMERA_YUV_BUFFER_SIZE = 768×480×1.5 = 552960` (cuadra con el `surfaceSize` del juego). El HLE ahora llena el buffer con pitch/height/width leídos de la propia CAMSurface del guest (fallback a la geometría reportada en CAMInit con pitch=width si no son válidos); el escalado NV12 320×240 del teléfono escribe las columnas visibles y deja el padding de fila en cero.
 - **Iteración empírica del llenado (2026-10-31):** stride 576×640 → imagen "triplicada y rota"; 480×640 → mitad superior con imagen y mitad inferior verde. Ambos sintomas son coherentes con filas mal alineadas respecto del pitch real 768.
-- La verificación física final del render en Nintendo Land queda en el banco (pendiente de confirmación del usuario con el binario del 2026-10-31 14:34).
+- La verificación física del render en Nintendo Land quedó validada por el owner (2026-11-28) con el binario del 2026-10-31 14:34: la cámara del teléfono se ve correctamente en el juego.
 
 | | |
 |---|---|
