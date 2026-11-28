@@ -300,6 +300,23 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- CR-153: abre el teclado del teléfono por pedido del usuario, justo
+         debajo de ajustes. Lo escrito sale por la sesión (LAN o canal SPP
+         de Bluetooth, según el transporte elegido en el drawer). -->
+    <ImageButton
+        android:id="@+id/btn_keyboard"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_margin="8dp"
+        android:background="@drawable/bg_hud_chip"
+        android:contentDescription="@string/keyboard_toggle"
+        android:padding="8dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_keyboard"
+        app:tint="@color/design_misted_slate"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/btn_settings" />
+
     <!-- CR-044: overlay del teclado del juego; el IME del teléfono
          reemplaza al teclado del juego (ese overlay no se dibuja
          mientras Twinpad esté conectado). -->

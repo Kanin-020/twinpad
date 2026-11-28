@@ -10,6 +10,44 @@ import com.twinpad.android.app.wire.KeyboardAction
 import com.twinpad.android.app.wire.KeyboardInputCodec
 import com.twinpad.android.app.wire.KeyboardRequestMessage
 
+/** CR-153: techo de la apertura manual. UTF-8 usa ≤4 B por unidad UTF-16, así
+ * que 512 nunca supera `KEYBOARD_TEXT_MAX_BYTES` (2048) al codificar. */
+private const val MANUAL_MAX_CHARS: Int = 512
+
+/** CR-153: resultado de resolver la visibilidad del overlay en un cambio de estado. */
+internal sealed interface KeyboardOverlayDemand {
+    /** Cierra el overlay sin avisar al juego. */
+    data object Close : KeyboardOverlayDemand
+
+    /** Mantiene la apertura manual vigente. */
+    data object Keep : KeyboardOverlayDemand
+
+    /** Abre el overlay con la demanda del juego. */
+    data class Open(val request: KeyboardRequestMessage) : KeyboardOverlayDemand
+}
+
+/**
+ * CR-153: regla pura del overlay — la demanda del juego (`keyboard_request`
+ * con «cemu» seleccionado) manda; sin demanda, una apertura manual solo se
+ * mantiene mientras haya juego elegido, y el fin de sesión cierra el overlay.
+ */
+internal object KeyboardOverlayPolicy {
+    fun resolve(
+        request: KeyboardRequestMessage?,
+        gameSelected: Boolean,
+        manual: Boolean,
+    ): KeyboardOverlayDemand {
+        val demand = request?.takeIf { it.on && gameSelected }
+        return when {
+            demand != null -> KeyboardOverlayDemand.Open(demand)
+            // El juego cerró su teclado: la apertura manual ya no tiene destino.
+            request?.on == false && gameSelected -> KeyboardOverlayDemand.Close
+            manual && gameSelected -> KeyboardOverlayDemand.Keep
+            else -> KeyboardOverlayDemand.Close
+        }
+    }
+}
+
 /**
  * CR-044: overlay de teclado de la sesión; reemplaza al teclado en pantalla de
  * Cemu mientras Twinpad esté conectado (el HLE `swkbd` no dibuja su overlay y
@@ -21,9 +59,15 @@ import com.twinpad.android.app.wire.KeyboardRequestMessage
  * botón del teclado (acción Done) y «Aceptar» envían `confirm`; «Cancelar»
  * envía `cancel`. El desaparecer gobernado por Cemu (`on=false`) solo
  * oculta el overlay (ya conoce el cierre: no se replica hacia el wire).
+ *
+ * CR-153: el botón de teclado de la sesión abre el mismo overlay a mano,
+ * sin esperar `keyboard_request`. Lo escrito sigue saliendo como
+ * `keyboard_input` por la sesión viva, así que viaja por LAN o por el canal
+ * SPP de Bluetooth según el transporte elegido en el drawer; no hay wire
+ * nuevo ni ruta propia.
  */
 class KeyboardOverlayController(
-    activity: Activity,
+    private val activity: Activity,
     private val onLine: (String) -> Unit,
 ) {
     private val overlay = activity.findViewById<android.view.View>(R.id.keyboard_overlay)
@@ -38,6 +82,9 @@ class KeyboardOverlayController(
 
     /** True mientras se aplica texto remoto: evita eco de la sync al wire. */
     private var applyingRemote = false
+
+    /** CR-153: true cuando la apertura fue del usuario, no de `keyboard_request`. */
+    private var manual = false
 
     init {
         input.addTextChangedListener(
@@ -71,6 +118,9 @@ class KeyboardOverlayController(
         }
         accept.setOnClickListener { accept() }
         cancel.setOnClickListener { dismiss() }
+        // CR-153: botón de teclado de la sesión (debajo de ajustes).
+        activity.findViewById<android.widget.ImageButton>(R.id.btn_keyboard)
+            .setOnClickListener { toggleManual() }
         // El overlay muere con la actividad; no hay nada que liberar.
     }
 
@@ -79,19 +129,41 @@ class KeyboardOverlayController(
         request: KeyboardRequestMessage?,
         gameSelected: Boolean,
     ) {
-        val demand = request?.takeIf { it.on && gameSelected }
-        if (demand == null) {
-            // Cierre gobernado por Cemu (`on=false` o demanda nula): sin eco.
-            close(notifyGame = false)
-        } else {
-            open(demand)
+        val demand = KeyboardOverlayPolicy.resolve(request, gameSelected, manual)
+        when (demand) {
+            KeyboardOverlayDemand.Close -> close(notifyGame = false)
+            KeyboardOverlayDemand.Keep -> Unit
+            is KeyboardOverlayDemand.Open -> {
+                manual = false
+                open(demand.request)
+            }
         }
+    }
+
+    /**
+     * CR-153: botón de teclado de la sesión. Abre el overlay a mano (texto
+     * vacío y sin techo del juego); con el overlay ya abierto, lo cierra como
+     * «Cancelar».
+     */
+    fun toggleManual() {
+        if (openState) {
+            dismiss()
+            return
+        }
+        manual = true
+        show("", MANUAL_MAX_CHARS)
     }
 
     /** Cierre por el usuario (botón «Cancelar»): informa de `cancel` a Cemu. */
     fun dismiss() = close(notifyGame = true)
 
-    private fun open(demand: KeyboardRequestMessage) {
+    private fun open(demand: KeyboardRequestMessage) = show(demand.text, demand.maxLength)
+
+    /** Muestra el overlay y sincroniza texto/techo sin pisar el IME si no cambian. */
+    private fun show(
+        text: String,
+        maxLength: Int,
+    ) {
         if (!openState) {
             overlay.visibility = android.view.View.VISIBLE
             openState = true
@@ -99,12 +171,12 @@ class KeyboardOverlayController(
         // Aplica texto/techo solo si difieren: el eco de Cemu tras aplicar
         // cada update no debe reiniciar cursor ni composición del IME.
         applyingRemote = true
-        if (input.text?.toString() != demand.text) {
-            input.setText(demand.text)
+        if (input.text?.toString() != text) {
+            input.setText(text)
             input.setSelection(input.text?.length ?: 0)
         }
         applyingRemote = false
-        input.filters = arrayOf(InputFilter.LengthFilter(demand.maxLength))
+        input.filters = arrayOf(InputFilter.LengthFilter(maxLength))
         input.requestFocus()
         inputManager.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
     }
@@ -112,6 +184,7 @@ class KeyboardOverlayController(
     private fun close(notifyGame: Boolean) {
         if (!openState) return
         openState = false
+        manual = false
         inputManager.hideSoftInputFromWindow(input.windowToken, 0)
         overlay.visibility = android.view.View.GONE
         if (notifyGame) send(KeyboardAction.Cancel, "")

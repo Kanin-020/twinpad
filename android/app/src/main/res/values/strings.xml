@@ -113,6 +113,7 @@
     <string name="settings_show_advanced_metrics">Mostrar métricas avanzadas</string>
     <!-- CR-044: overlay del teclado del juego; la escritura vive en el IME. -->
     <string name="keyboard_hint">Teclado del juego…</string>
+    <string name="keyboard_toggle">Abrir teclado</string>
 
     <!-- Servicio en primer plano de la sesión: cara visible al cambiar de
          app; el owner lo pidió para no cortar la transmisión. -->
