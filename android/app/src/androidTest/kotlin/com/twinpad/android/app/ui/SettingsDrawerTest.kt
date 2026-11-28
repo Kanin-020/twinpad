@@ -41,8 +41,10 @@ class SettingsDrawerTest {
             }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
-                val includedDrawer = activity.findViewById<View>(R.id.settings_drawer_content)
-                val scroll = includedDrawer as androidx.core.widget.NestedScrollView
+                // El contenedor `settings_drawer_content` aloja la navegación y el
+                // formulario; el desplazamiento vive en el NestedScrollView incluido.
+                val scroll =
+                    activity.findViewById<androidx.core.widget.NestedScrollView>(R.id.drawer_scroll)
                 val drawerContent = scroll.getChildAt(0)
                 assertTrue(
                     "Drawer content should exceed its viewport",
