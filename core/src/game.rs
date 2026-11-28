@@ -381,9 +381,6 @@ pub const MIC_MIN_SAMPLES: u16 = 32;
 /// Bytes del volcado NFC completo de un NTAG215 (135 páginas × 4 B, CR-126).
 pub const AMIIBO_DUMP_BYTES: usize = 540;
 
-/// Bytes de la memoria NTAG215 que consume Cemu (`AmiiboRawNFCData`, CR-126).
-pub const AMIIBO_NFC_DATA_BYTES: usize = 532;
-
 /// Longitud en hex del UID NTAG215 de 7 bytes (CR-126).
 pub const AMIIBO_UID_HEX_CHARS: usize = 14;
 

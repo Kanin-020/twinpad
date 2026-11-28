@@ -211,7 +211,7 @@ pub fn seal_data_datagram(
     frag_total: u16,
     plaintext: &[u8],
 ) -> Result<Vec<u8>, MediaCryptoError> {
-    if flags & !(FLAG_FIRST | FLAG_LAST) != 0 || plaintext.len() > MAX_PAYLOAD_BYTES {
+    if flags & FLAG_DATA_RESERVED_MASK != 0 || plaintext.len() > MAX_PAYLOAD_BYTES {
         return Err(MediaCryptoError::InvalidLength);
     }
     seal_envelope(
@@ -634,7 +634,7 @@ impl UdpReassembler {
         if !self.in_window(env.seq) || !self.seen.insert(env.seq) {
             return Ok(None);
         }
-        if env.au_id != FEC_AU_ID && env.flags & !(FLAG_FIRST | FLAG_LAST) != 0 {
+        if env.au_id != FEC_AU_ID && env.flags & FLAG_DATA_RESERVED_MASK != 0 {
             return Err(MediaCryptoError::InvalidLength);
         }
         let delivered = if env.au_id != FEC_AU_ID {
@@ -763,7 +763,7 @@ impl UdpReassembler {
             &restored,
         );
         let env_restored = open_datagram(&self.key, &datagram).ok()?;
-        if env_restored.flags & !(FLAG_FIRST | FLAG_LAST) != 0 {
+        if env_restored.flags & FLAG_DATA_RESERVED_MASK != 0 {
             return None;
         }
         self.seen.insert(env_restored.seq);

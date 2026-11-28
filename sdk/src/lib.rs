@@ -466,7 +466,7 @@ impl TwinpadGame {
         ts_capture_us: Option<u64>,
         idr: Option<bool>,
     ) -> Result<(), SdkError> {
-        // `jpeg`/`h264` tienen tamaño comprimido libre; los formatos crudos deben
+        // `h264` tiene tamaño comprimido libre; los formatos crudos deben
         // medir exactamente w×h×bpp.
         let size_ok = match fmt.bytes_per_pixel() {
             Some(bpp) => data.len() == usize::from(w) * usize::from(h) * bpp,

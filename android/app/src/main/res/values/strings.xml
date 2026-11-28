@@ -33,8 +33,6 @@
     <!-- CR-126: aviso en el teléfono de que la lectura NFC se detectó. -->
     <string name="amiibo_nfc_detected">NFC detectado: Amiibo %1$s</string>
     <string name="second_screen_active">Segunda pantalla</string>
-    <string name="second_screen_inactive">Sin segunda pantalla activa</string>
-    <string name="second_screen_reconnecting">Reconectando segunda pantalla…</string>
     <string name="game_select_title">Selecciona el juego</string>
     <!-- CR-075: sección final del drawer con instrumentación de diagnóstico. -->
     <string name="settings_debug">Debug</string>

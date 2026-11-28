@@ -10,9 +10,6 @@ use serde::Deserialize;
 use serde::Serialize;
 
 /// Límites de la Signature HID (SPEC-004 §2/§4).
-pub const STICK_MIN: i8 = -127;
-pub const STICK_MAX: i8 = 127;
-pub const TRIGGER_MAX: u8 = 255;
 pub const DPAD_NEUTRAL: u8 = 8;
 pub const BUTTON_COUNT: u16 = 12;
 pub const GYRO_AXES: usize = 3;
