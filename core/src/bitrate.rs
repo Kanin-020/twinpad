@@ -9,7 +9,7 @@
 //!   descartadas (reemplazadas sin escribirse al socket).
 //! - Congestionada si `D/P ≥ 0,25` y `P ≥ 10` en la ventana.
 //! - Sale de congestión si `D/P < 0,05` durante 10 000 ms continuados.
-//! - Escalera: `[config → 1/2 → 1/4 → 1/8 → suelo 500 kbps]`; ≥ 2 ventanas
+//! - Escalera: `[config → 1/2 → 1/4 → 1/8 → suelo 1 000 kbps]`; ≥ 2 ventanas
 //!   congestionadas consecutivas bajan un rung; 10 s sin congestión suben
 //!   un rung (nunca por encima del bitrate del usuario). Todo cambio exige
 //!   IDR.
@@ -26,8 +26,8 @@ pub const CLEAR_RATIO: f64 = 0.05;
 pub const CLEAR_HOLD_MS: u64 = 10_000;
 /// Ventanas congestionadas consecutivas antes de bajar de rung (§4.3).
 pub const CONGESTED_WINDOWS_TO_DROP: u32 = 2;
-/// Suelo de la escalera (kbps).
-pub const LADDER_FLOOR_KBPS: u32 = 500;
+/// Suelo de la escalera (kbps): el mínimo de SPEC-003 §4.1 (CR-146).
+pub const LADDER_FLOOR_KBPS: u32 = 1_000;
 /// Run escalada/desescalada.
 pub const LADDER_STEPS: u32 = 3; // /2, /4, /8
 
@@ -181,11 +181,6 @@ impl BitrateLadder {
             self.congested_streak = 0;
         }
     }
-
-    /// Clasificación de la ventana para el caller (agregación entre sesiones).
-    pub fn last_window_congested(stats: WindowStats) -> bool {
-        stats.is_congested()
-    }
 }
 
 impl Default for BitrateLadder {
@@ -247,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn ladder_floors_at_500_kbps_and_never_exceeds_configured() {
+    fn ladder_floors_at_1000_kbps_and_never_exceeds_configured() {
         let mut ladder = BitrateLadder::new();
         let congested = stats(40, 30); // 0.75
         // 6 ventanas congestionadas: bajaría hasta el suelo.
@@ -259,7 +254,7 @@ mod tests {
         ladder.on_window(congested, 10_500);
         assert_eq!(ladder.rung(), LADDER_STEPS);
         assert!(ladder.take_change_pending());
-        // Suelo 500: 3000 → 1500 → 750 → max(375, 500) = 500; y al
+        // Suelo 1 000: 3000 → 1500 → 750 → max(375, 1000) = 1000; y al
         // recuperar nunca por encima del bitrate configurado.
         let configured = 3_000;
         let effective = ladder.effective_kbps(configured);

@@ -1176,9 +1176,9 @@ fn parse_video_config(
             .unwrap_or(current.height),
         // CR-027: bitrate objetivo del encoder H.264 del Plugin (kbps).
         // CR-029: un `fps` heredado de apps antiguas se ignora.
-        // CR-145 (SPEC-003 1.19.0): suelo 500 para el techo de 800 de la ruta BT.
+        // SPEC-003 §4.1 (CR-146): 1 000–30 000 kbps.
         bitrate_kbps: extract("bitrate_kbps")
-            .map(|v| v.clamp(500, 30_000))
+            .map(|v| v.clamp(1_000, 30_000))
             .unwrap_or(current.bitrate_kbps),
     })
 }

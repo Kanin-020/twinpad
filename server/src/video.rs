@@ -50,7 +50,8 @@ pub struct VideoConfig {
 impl VideoConfig {
     /// Lee `TWINPAD_WIDTH`/`TWINPAD_HEIGHT`/`TWINPAD_VIDEO_BITRATE_KBPS`
     /// (720p por defecto). Los valores fuera de rango de SPEC-003 §4 se
-    /// clampean (16–3840×16–2160, 500–30000 kbps desde CR-145). `TWINPAD_FPS` quedó
+    /// clampean (16–3840×16–2160, 1 000–30 000 kbps según SPEC-003 §4.1 y
+    /// CR-146). `TWINPAD_FPS` quedó
     /// discontinuado por CR-029: el framerate no se configura.
     #[must_use]
     pub fn from_env() -> Self {
@@ -58,7 +59,7 @@ impl VideoConfig {
             width: clamp_env_u16("TWINPAD_WIDTH", 1280),
             height: clamp_env_u16("TWINPAD_HEIGHT", 720),
             bitrate_kbps: clamp_env_u32("TWINPAD_VIDEO_BITRATE_KBPS", DEFAULT_VIDEO_BITRATE_KBPS)
-                .clamp(500, 30_000),
+                .clamp(1_000, 30_000),
         }
     }
 }
