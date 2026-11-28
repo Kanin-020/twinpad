@@ -4,7 +4,7 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.24.0 |
+| Version | 1.24.1 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
@@ -143,17 +143,19 @@ Invariant: dentro de `H1`, dos cambios del mismo elemento siempre producen repor
   solo usa LAN. La preferencia nunca activa una ruta inexistente (H0) ni cambia
   el wire ni la ruta de la vibración.
 - **Flow:** cada reporte sale por **una sola** ruta (CR-120). El modo mando virtual de CR-130 tiene prioridad: si está activo y la sesión está Linked, el reporte va por LAN aunque BT hubiera estado listo. Fuera de ese modo, con un receptor que
-  **no consume el HID del sistema** —el Plugin Cemu (`game_id` `cemu`) lee los
-  inputs por LAN— y la sesión Linked, la ruta es **LAN** aunque el canal BT esté
-  operativo (CR-128); sin sesión, el BT sigue siendo la ruta. Para el resto de
+  **no consume el HID del sistema** —el Plugin Cemu (`game_id` `cemu`) lee el
+  `input_report` que viaja por la sesión— y la sesión Linked, la ruta es la
+  **sesión**, sea LAN o el canal SPP de Bluetooth (SPEC-012), aunque el canal BT
+  HID esté operativo (CR-128/CR-150); sin sesión, el BT HID sigue siendo la ruta. Para el resto de
   receptores, con el canal BT HID operativo el reporte se envía por BT y la sesión
   LAN no recibe `input_report`; si el canal BT no está operativo y la sesión está
   Linked, el reporte completo (botones, sticks, gatillos, D-pad, touch e inercia)
   sale por LAN. Nunca se envían las dos rutas para el mismo reporte: el juego vería
   dos mandos. La vibración va por BT. Sin ninguna ruta operativa, el gamepad está
   en H0 y no envía.
-- **Result:** con Cemu los inputs llegan por LAN (el Plugin los consume) y el BT
-  queda como respaldo sin sesión; para el resto, los inputs salen por Bluetooth
+- **Result:** con Cemu los inputs llegan al Plugin por la sesión —LAN o
+  Bluetooth, según el medio con el que se vinculó— y el BT HID queda como
+  respaldo sin sesión; para el resto, los inputs salen por Bluetooth
   HID y, si no está operativo, por LAN; mientras el canal BT está operativo, touch
   DRC e inercia no llegan al Plugin (no viajan por BT; extender el descriptor exige
   otro CR). La Segunda pantalla, el audio y el micrófono siguen por la LAN cuando
@@ -317,6 +319,7 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.18.0 | 2026-11-26 | Owner + Buffy (agente) (CR-125) | §8.3: watchdog de la ronda de conexión HID — 10 s sin `CONNECTED` aborta los enlaces pendientes y reintenta con el backoff existente; TEST-0218 |
 | 1.19.0 | 2026-11-26 | Owner + Buffy (agente) (CR-128) | §8.3/§8.4: con el Plugin Cemu (`game_id` `cemu`) y sesión Linked la ruta del gamepad es LAN (el Plugin no consume el HID del sistema); BT como respaldo sin sesión; TEST-0225 |
 | 1.24.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §8.4: el mando virtual nace activado por defecto; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva y la preferencia guardada sigue mandando |
+| 1.24.1 | 2026-11-28 | Buffy (agente) (CR-150) | §8.3: la ruta de Cemu es la sesión —LAN o canal SPP de Bluetooth—, no «LAN» como medio; el aviso del drawer queda en SPEC-002 R25; TEST-0238 |
 | 1.20.0 | 2026-11-26 | Owner + Buffy (agente) (CR-130) | §8.3/§8.4: el estado del mando virtual suspende el HID BT del teléfono, fuerza inputs por LAN al DualSense y restaura BT al apagarse o terminar la sesión; TEST-0227 |
 | 1.21.0 | 2026-11-26 | Owner + Buffy (agente) (CR-131) | §8.4/§16: el Servidor lee el output report `0x02` del DualSense virtual y reenvía `motor_left`/`motor_right` al dueño de inputs como `rumble_motors`; TEST-0228/0229/0230 |
 | 1.22.0 | 2026-11-27 | Owner + Buffy (agente) (CR-141) | §8.3: el canal HID deja de renombrar el adaptador Bluetooth a «Twinpad»; el nombre del teléfono permanece el del usuario y solo se deshace una vez el renombrado heredado |

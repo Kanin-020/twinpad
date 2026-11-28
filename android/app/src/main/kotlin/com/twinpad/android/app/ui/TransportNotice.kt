@@ -6,11 +6,16 @@ import com.twinpad.android.app.hid.TransportMode
 /**
  * CR-142: canales operativos que el modal necesita para avisar cuando el
  * transporte elegido no tiene ruta (SPEC-002 R25). `btReady` es el canal BT
- * HID operativo; `lanLinked` la sesión LAN en estado Linked.
+ * HID operativo; `lanLinked` la sesión en estado Linked, sea cual sea su medio.
+ * CR-150: `btSession` marca que esa sesión viaja por el canal SPP de Bluetooth
+ * y `sessionReceiver` que el Plugin seleccionado sólo consume el
+ * `input_report` de la sesión (Cemu), nunca el HID del sistema.
  */
 internal data class TransportAvailability(
     val btReady: Boolean = false,
     val lanLinked: Boolean = false,
+    val btSession: Boolean = false,
+    val sessionReceiver: Boolean = false,
 ) {
     val anyRoute: Boolean
         get() = btReady || lanLinked
@@ -22,6 +27,10 @@ internal enum class TransportNotice {
     BT_FALLBACK_LAN,
     LAN_FALLBACK_BT,
     NO_ROUTE,
+
+    /** CR-150: Cemu con sesión LAN y Bluetooth elegido: los inputs salen por la
+     * sesión (que es lo único que el Plugin consume), no por el HID. */
+    BT_SESSION_NEEDED,
 }
 
 /**
@@ -37,6 +46,8 @@ internal fun transportNotice(
         TransportMode.AUTO -> if (availability.anyRoute) TransportNotice.NONE else TransportNotice.NO_ROUTE
         TransportMode.BLUETOOTH ->
             when {
+                availability.btSession -> TransportNotice.NONE
+                availability.sessionReceiver && availability.lanLinked -> TransportNotice.BT_SESSION_NEEDED
                 availability.btReady -> TransportNotice.NONE
                 availability.lanLinked -> TransportNotice.BT_FALLBACK_LAN
                 else -> TransportNotice.NO_ROUTE

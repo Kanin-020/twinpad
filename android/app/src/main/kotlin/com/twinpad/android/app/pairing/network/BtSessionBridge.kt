@@ -5,6 +5,8 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import com.twinpad.android.app.wire.ProtocolConstants
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -54,6 +56,11 @@ class BtSessionBridge(
 
     @Volatile private var closed = false
 
+    /** CR-150: el enlace SPP sirve la sesión viva; lo observa el aviso del
+     * drawer para distinguir una sesión LAN de una sesión por Bluetooth. */
+    private val _active = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = _active
+
     /** Cerrojo de escritura al canal BT: cada línea sale completa. */
     private val writeLock = Any()
 
@@ -78,6 +85,7 @@ class BtSessionBridge(
         }
         rfcomm = socket
         server = local
+        _active.value = true
         Thread({ acceptAndPump(socket, local) }, "twinpad-bt-session").start()
         return local.localPort
     }
@@ -117,6 +125,7 @@ class BtSessionBridge(
         runCatching { rfcomm?.close() }
         server = null
         rfcomm = null
+        _active.value = false
     }
 
     /** `BluetoothSocket.connect()` no admite timeout: se acota cerrando el

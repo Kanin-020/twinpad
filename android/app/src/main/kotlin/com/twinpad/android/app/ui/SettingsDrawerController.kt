@@ -206,6 +206,7 @@ internal class SettingsDrawerController(
                 TransportNotice.BT_FALLBACK_LAN -> R.string.settings_transport_warning_bt
                 TransportNotice.LAN_FALLBACK_BT -> R.string.settings_transport_warning_lan
                 TransportNotice.NO_ROUTE -> R.string.settings_transport_warning_none
+                TransportNotice.BT_SESSION_NEEDED -> R.string.settings_transport_warning_bt_session
             }
         warning.isVisible = messageRes != null
         if (messageRes != null) warning.setText(messageRes)

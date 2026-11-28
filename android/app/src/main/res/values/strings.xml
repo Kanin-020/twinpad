@@ -57,6 +57,8 @@
     <string name="settings_transport_warning_bt">Bluetooth sin canal operativo: los controles salen por la sesión LAN.</string>
     <string name="settings_transport_warning_lan">Sin sesión LAN: los controles salen por Bluetooth.</string>
     <string name="settings_transport_warning_none">Sin ruta disponible: ni Bluetooth ni la sesión LAN están operativos.</string>
+    <!-- CR-150: Cemu sólo consume los inputs de la sesión; el HID no le llega. -->
+    <string name="settings_transport_warning_bt_session">Cemu recibe los inputs por la sesión: vincula por Bluetooth para enviarlos por ese canal.</string>
     <string name="settings_resolution">Resolución</string>
     <string name="settings_gyro">Giroscopio</string>
     <string name="settings_show_gyro_monitor">Mostrar monitor de orientación</string>

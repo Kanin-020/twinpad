@@ -4,7 +4,7 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-150 |
+| CR | CR-151 |
 
 ## Open / In review
 
@@ -154,6 +154,7 @@
 | CR-148 | `Inputs:` de «Métricas avanzadas» rotula el medio real de los `input_report` (SPP o HID de Bluetooth), no la preferencia de transporte | SPEC-002 R26 | 2026-11-28 | [CR-148-hud-inputs-route-label.md](CR-148-hud-inputs-route-label.md) |
 | CR-147 | «Métricas avanzadas» en tiempo real: detalles del HUD cada ≤1 s y `HW` = backend vigente (ventana de métricas reiniciada al recrear el encoder) | SPEC-002 R26a, DES-004 §7.5 | 2026-11-28 | [CR-147-hud-metrics-realtime-details.md](CR-147-hud-metrics-realtime-details.md) |
 | CR-149 | Fallback BT del modo `AUTO` acotado al intento de conexión (se desarma al completar el Handshake) y framing del canal BT endurecido: tope de 65 536 bytes por línea y descarte del payload binario sin reservarlo | SPEC-012 §4, R4, R5, R9 | 2026-11-28 | [CR-149-android-review-bt-fallback-framing.md](CR-149-android-review-bt-fallback-framing.md) |
+| CR-150 | Cemu recibe los inputs por la sesión —LAN o canal SPP de Bluetooth— y el drawer avisa cuando esa sesión va por LAN con Bluetooth elegido | SPEC-004 §8.3, SPEC-002 R25, DES-002 | 2026-11-28 | [CR-150-cemu-inputs-over-the-session.md](CR-150-cemu-inputs-over-the-session.md) |
 | CR-146 | BT solo control e inputs: se retira el túnel de medios, medios siempre por LAN, HUD con transporte por flujo y mando virtual activo por defecto | SPEC-013, SPEC-012, SPEC-003, SPEC-005, SPEC-002, SPEC-004, SPEC-010 | 2026-11-28 | [CR-146-bt-inputs-only-media-lan.md](CR-146-bt-inputs-only-media-lan.md) |
 | CR-006 | Conexión Twinpad de Cemu configurable | SPEC-006, ARCH, DES-004 | 2026-10-18 | [CR-006-configurable-cemu-connection.md](CR-006-configurable-cemu-connection.md) |
 | CR-007 | Iniciar servidor Twinpad y mostrar QR en Cemu | SPEC-006, ARCH, DES-004 | 2026-10-18 | [CR-007-cemu-start-server-and-show-qr.md](CR-007-cemu-start-server-and-show-qr.md) |

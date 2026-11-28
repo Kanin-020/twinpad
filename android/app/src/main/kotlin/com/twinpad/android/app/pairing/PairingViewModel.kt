@@ -148,17 +148,9 @@ internal class PairingViewModel(
     private val _uiState = MutableStateFlow<PairingUiState>(machine.state)
     val uiState: StateFlow<PairingUiState> = _uiState
 
-    /** CR-142: canales operativos (BT HID listo y sesión LAN Linked) para el
-     * aviso del selector de transporte del modal (SPEC-002 R25). */
+    /** CR-142: canal BT HID listo, uno de los dos canales operativos del
+     * aviso del selector de transporte (SPEC-002 R25). */
     private val btReadySource = MutableStateFlow(false)
-    val transportAvailability: StateFlow<TransportAvailability> =
-        combine(btReadySource, _uiState) { btReady, state ->
-            TransportAvailability(btReady = btReady, lanLinked = state is PairingUiState.Linked)
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(TRANSPORT_AVAILABILITY_STOP_MS),
-            TransportAvailability(),
-        )
 
     /** CR-108 (decisión del owner): un enlace pedido con sesión viva se guarda
      * y se ejecuta cuando la sesión termina; la sesión activa no se toca. */
@@ -201,8 +193,9 @@ internal class PairingViewModel(
                 btReadySource.value = ready
                 armGamepadChannel()
             },
-            // CR-128: Cemu consume el `input_report` de LAN (plugin Twinpad),
-            // no el HID del sistema; con él la ruta LAN manda sobre el BT.
+            // CR-128/CR-150: Cemu consume el `input_report` de la sesión
+            // (plugin Twinpad), no el HID del sistema; con él manda la sesión,
+            // que puede ir por LAN o por el canal SPP de Bluetooth.
             { games.selectedGameId.value == CEMU_GAME_ID },
             // CR-142: preferencia del modal de configuraciones avanzadas
             // (SPEC-002 R25); se lee de memoria, no del almacén, porque el
@@ -282,6 +275,24 @@ internal class PairingViewModel(
     val availableGames: StateFlow<List<GameInfo>> = games.availableGames
     val selectedGameId: StateFlow<String?> = games.selectedGameId
     val selectionRequest: SharedFlow<List<com.twinpad.android.app.wire.GameInfo>> = games.selectionRequest
+
+    /** CR-142: canales operativos (BT HID listo, sesión Linked y su
+     * medio) para el aviso del selector de transporte (SPEC-002 R25).
+     * CR-150: Cemu con sesión LAN y Bluetooth elegido avisa de que los inputs
+     * salen por la sesión, porque su Plugin no consume el HID del sistema. */
+    val transportAvailability: StateFlow<TransportAvailability> =
+        combine(btReadySource, _uiState, btBridge.active, games.selectedGameId) { btReady, state, btSession, gameId ->
+            TransportAvailability(
+                btReady = btReady,
+                lanLinked = state is PairingUiState.Linked,
+                btSession = btSession,
+                sessionReceiver = gameId == CEMU_GAME_ID,
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(TRANSPORT_AVAILABILITY_STOP_MS),
+            TransportAvailability(),
+        )
 
     /** CR-038: demanda vigente del video de cámara emitida por Cemu
      * (`camera_request`); gobernada por el uso real del juego (HLE

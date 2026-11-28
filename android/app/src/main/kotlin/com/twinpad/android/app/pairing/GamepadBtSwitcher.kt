@@ -25,8 +25,9 @@ internal class GamepadBtSwitcher(
     /** CR-142: recibe el nuevo estado del canal (`true` = operativo) para que
      * el modal pueda avisar cuando el transporte elegido no tiene ruta. */
     private val onBtStateChanged: (Boolean) -> Unit = {},
-    /** CR-128: receptor que sólo lee el `input_report` de LAN (Plugin Cemu). */
-    private val preferLan: () -> Boolean = { false },
+    /** CR-128: receptor que sólo consume el `input_report` de la sesión
+     * (Plugin Cemu); la sesión puede ir por LAN o por el canal SPP (CR-150). */
+    private val sessionReceiver: () -> Boolean = { false },
     /** CR-142: preferencia del modal de configuraciones avanzadas (SPEC-002 R25). */
     private val transportMode: () -> TransportMode = { TransportMode.AUTO },
 ) {
@@ -100,14 +101,14 @@ internal class GamepadBtSwitcher(
         }
     }
 
-    /** Ruta de transporte del gamepad: LAN mientras el mando virtual del
-     * Servidor esté activo; si no, BT si está listo, o LAN cuando el receptor
-     * la exija (CR-128) o el BT no esté operativo. */
+    /** Ruta de transporte del gamepad: la sesión mientras el mando virtual del
+     * Servidor esté activo; si no, BT si está listo, o la sesión cuando el
+     * receptor la exija (CR-128) o el BT no esté operativo. */
     fun route(): InputTransport =
         HandoverPolicy.route(
             lanLinked = isLinked(),
             btReady = btReady,
-            preferLan = preferLan(),
+            sessionReceiver = sessionReceiver(),
             virtualPadActive = virtualPadActive,
             transportMode = transportMode(),
         )

@@ -6,8 +6,9 @@ import org.junit.Test
 /**
  * TEST-0127 — CR-111 (revierte CR-098): el gamepad sale por el canal Bluetooth
  * HID cuando está operativo (por defecto); la LAN es respaldo (SPEC-004 §8.3).
- * TEST-0225 — CR-128: con receptor Cemu (sólo lee `input_report` de LAN) la
- * ruta LAN manda mientras la sesión esté Linked.
+ * TEST-0225 — CR-128: con receptor Cemu (sólo lee el `input_report` de la
+ * sesión) la ruta de la sesión manda mientras esté Linked; CR-150: esa sesión
+ * puede ser el canal SPP de Bluetooth.
  * TEST-0227 — CR-130: con el mando virtual del Servidor activo la única ruta
  * es LAN con sesión; el HID local suspendido no se usa como respaldo.
  * TEST-0237 — CR-142: la preferencia del modal (Auto/Bluetooth/LAN) ordena
@@ -31,14 +32,14 @@ class HandoverPolicyTest {
     }
 
     @Test
-    fun cemuReceiverRoutesToLanWhileLinked() {
+    fun cemuReceiverRoutesToTheSessionWhileLinked() {
         assertEquals(
             InputTransport.LAN,
-            HandoverPolicy.route(lanLinked = true, btReady = true, preferLan = true),
+            HandoverPolicy.route(lanLinked = true, btReady = true, sessionReceiver = true),
         )
         assertEquals(
             InputTransport.LAN,
-            HandoverPolicy.route(lanLinked = true, btReady = false, preferLan = true),
+            HandoverPolicy.route(lanLinked = true, btReady = false, sessionReceiver = true),
         )
     }
 
@@ -73,14 +74,14 @@ class HandoverPolicyTest {
                 transportMode = TransportMode.BLUETOOTH,
             ),
         )
-        // Cemu solo consume inputs por LAN: esa ruta prevalece incluso con
-        // Bluetooth elegido, para no enviar el mando al HID que Cemu no lee.
+        // Cemu solo consume inputs por la sesión: esa ruta prevalece incluso
+        // con Bluetooth elegido, para no enviar el mando al HID que Cemu no lee.
         assertEquals(
             InputTransport.LAN,
             HandoverPolicy.route(
                 lanLinked = true,
                 btReady = true,
-                preferLan = true,
+                sessionReceiver = true,
                 transportMode = TransportMode.BLUETOOTH,
             ),
         )
@@ -148,7 +149,7 @@ class HandoverPolicyTest {
             HandoverPolicy.route(
                 lanLinked = true,
                 btReady = true,
-                preferLan = true,
+                sessionReceiver = true,
                 transportMode = TransportMode.AUTO,
             ),
         )
@@ -163,14 +164,14 @@ class HandoverPolicyTest {
     }
 
     @Test
-    fun cemuReceiverFallsBackToBtWithoutLan() {
+    fun cemuReceiverFallsBackToBtWithoutSession() {
         assertEquals(
             InputTransport.BT,
-            HandoverPolicy.route(lanLinked = false, btReady = true, preferLan = true),
+            HandoverPolicy.route(lanLinked = false, btReady = true, sessionReceiver = true),
         )
         assertEquals(
             InputTransport.NONE,
-            HandoverPolicy.route(lanLinked = false, btReady = false, preferLan = true),
+            HandoverPolicy.route(lanLinked = false, btReady = false, sessionReceiver = true),
         )
     }
 }

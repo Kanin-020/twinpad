@@ -81,6 +81,35 @@ class TransportNoticeTest {
     }
 
     @Test
+    fun cemuWarnsThatItsInputsTravelOnTheSessionNotOnHid() {
+        // CR-150: con Cemu y sesión LAN, el HID operativo no alimenta al Plugin:
+        // el aviso dice que los inputs salen por la sesión y cómo usar BT.
+        assertEquals(
+            TransportNotice.BT_SESSION_NEEDED,
+            transportNotice(
+                TransportMode.BLUETOOTH,
+                TransportAvailability(btReady = true, lanLinked = true, sessionReceiver = true),
+            ),
+        )
+        // Con la sesión ya por SPP, Bluetooth está operativo y no hay aviso.
+        assertEquals(
+            TransportNotice.NONE,
+            transportNotice(
+                TransportMode.BLUETOOTH,
+                TransportAvailability(lanLinked = true, btSession = true, sessionReceiver = true),
+            ),
+        )
+        // Un receptor que usa el HID del sistema conserva BT sin aviso.
+        assertEquals(
+            TransportNotice.NONE,
+            transportNotice(
+                TransportMode.BLUETOOTH,
+                TransportAvailability(btReady = true, lanLinked = true),
+            ),
+        )
+    }
+
+    @Test
     fun lanWarnsAndNamesTheBluetoothFallback() {
         assertEquals(
             TransportNotice.NONE,

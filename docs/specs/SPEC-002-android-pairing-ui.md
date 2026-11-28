@@ -7,7 +7,7 @@
 |---|---|
 | ID | SPEC-002 |
 | Title | App Android: escaneo del QR y pantalla de Pairing |
-| Version | 1.19.0 |
+| Version | 1.20.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002; selección de Plugin de REQ-004/005/006 (CR-010) |
@@ -203,6 +203,7 @@ La app muestra exactamente estas cadenas, no el campo `message` del `pair_error`
   - El selector nunca activa una ruta inexistente (sin canal operativo los controles no se envían, H0 de SPEC-004) ni altera el wire: no se reenvía `video_config` por cambiar de transporte. El mando virtual del Servidor (CR-130) sigue teniendo prioridad y solo usa LAN.
   - El cambio aplica en caliente a la ruta del siguiente `input_report`; no reinicia sesión, stream ni canal BT. Ver TEST-0237.
   - Bajo el selector, el drawer avisa cuando el transporte elegido no tiene canal operativo: «Bluetooth sin canal operativo: los controles salen por la sesión LAN» cuando falta el canal BT y hay sesión; «Sin sesión LAN: los controles salen por Bluetooth» cuando falta la sesión y hay canal BT; «Sin ruta disponible» cuando no hay ninguno. Auto sólo muestra el aviso de «sin ruta». El aviso se actualiza en vivo con el estado de los canales y desaparece en cuanto el canal elegido está operativo. Ver TEST-0238.
+  - **Receptor de sesión (CR-150):** con el transporte en **Bluetooth** y un Plugin que solo consume el `input_report` de la sesión (Cemu, SPEC-004 §8.3), elegir Bluetooth no usa el HID del sistema: si la sesión viva va por LAN, el aviso dice «Cemu recibe los inputs por la sesión: vincula por Bluetooth para enviarlos por ese canal»; si la sesión ya viaja por el canal SPP, no hay aviso. Ver TEST-0238.
 - **R23 (CR-121):** con sesión viva (U4 o U6) la app mantiene el servicio en primer plano de la sesión, que es lo que permite seguir transmitiendo al cambiar de app. Su notificación es la señal visible en segundo plano: al entrar en sesión, en Android 13+ la app pide `POST_NOTIFICATIONS` (negarlo solo deja la sesión sin notificación; el servicio y el stream siguen) y el texto depende del estado del stream (§6 de SPEC-003): «Transmitiendo la Segunda pantalla al teléfono» con frames en V1/V2 y «Segunda pantalla y controles conectados al PC» sin frames (V0). Tocar la notificación vuelve a la app y la notificación desaparece al terminar la sesión. Ver TEST-0214.
 
 ## 12. Contracts
@@ -306,6 +307,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.17.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | R25 revisada (Bluetooth = solo control e inputs; medios siempre LAN) y R26 nueva: transporte por flujo en «Métricas avanzadas» junto a `HW`/`E`/`S` |
 | 1.18.0 | 2026-11-28 | Owner + Buffy (agente) (CR-147) | R26a: los detalles de «Métricas avanzadas» se refrescan en ≤1 s y `HW` describe el backend vigente (ventana de métricas reiniciada al recrear el encoder) |
 | 1.19.0 | 2026-11-28 | Owner + Buffy (agente) (CR-148) | R26: `Inputs:` rotula la ruta real de los `input_report` (sesión SPP de Bluetooth o HID de Bluetooth), nunca la preferencia del drawer; TEST-0259 |
+| 1.20.0 | 2026-11-28 | Buffy (agente) (CR-150) | R25: aviso cuando el receptor solo consume la sesión (Cemu) y la sesión viva va por LAN con Bluetooth elegido; sin cambio de wire; TEST-0238 |
 | 1.15.0 | 2026-11-26 | Buffy (agente) (CR-102) | R24/§6: «Desconectar dispositivo» envía `pair_revoke` en un socket nuevo y olvida la vinculación sin esperar `pair_ack`; TEST-0195 |
 | 1.16.0 | 2026-11-27 | Buffy (agente) (CR-142) | §5 + R25: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, persistente y aplicada a la ruta de SPEC-004 §8.3, con aviso en vivo cuando la opción elegida no tiene canal operativo; TEST-0237/0238 |
 | 1.13.0 | 2026-11-06 | Buffy (agente) (CR-085 + CR-086) | R22 definitiva: cuatro anillos compactos GPU · CPU · RAM · VRAM con color propio, FPS grande y temps CPU/GPU; FAN se retira de la UI; VRAM como RAM (usada al centro, arco usada/total) con «—» sin par válido, transición circular de 700 ms y brillo de carga continuo de 1800 ms que solo corre con dato y vista visible (v2); TEST-0177/0180/0181/0182 |
