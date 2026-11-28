@@ -36,17 +36,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.ChipGroup
 import com.twinpad.android.app.R
-import com.twinpad.android.app.audio.AudioState
 import com.twinpad.android.app.core.Effect
 import com.twinpad.android.app.core.PairingEvent
 import com.twinpad.android.app.core.PairingUiState
 import com.twinpad.android.app.hid.PhysicalAxes
-import com.twinpad.android.app.hid.TransportMode
 import com.twinpad.android.app.pairing.PairingViewModel
 import com.twinpad.android.app.session.SessionForegroundService
 import com.twinpad.android.app.session.SessionNotificationSync
 import com.twinpad.android.app.stream.StreamState
-import com.twinpad.android.app.wire.StreamRoutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -1008,19 +1005,3 @@ fun com.twinpad.android.app.core.PairingError.resId(): Int =
 internal fun isGamepadSource(source: Int): Boolean =
     (source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
         (source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
-
-/** CR-146 (SPEC-002 R26): transporte de cada flujo para «Métricas avanzadas».
- * El vídeo solo existe por LAN; el audio, con el stream de audio activo; los
- * inputs, por la ruta real de los `input_report` (CR-148), no por la
- * preferencia de transporte elegida en el drawer. */
-private fun hudRoutes(viewModel: PairingViewModel): StreamRoutes =
-    StreamRoutes(
-        video = viewModel.mediaTransport.value?.let { if (it) "LAN·UDP" else "LAN·TCP" },
-        audio = if (viewModel.audioState.value != AudioState.INACTIVE) "LAN" else null,
-        inputs =
-            when (viewModel.inputsTransport()) {
-                TransportMode.BLUETOOTH -> "BT"
-                TransportMode.LAN -> "LAN"
-                else -> null
-            },
-    )

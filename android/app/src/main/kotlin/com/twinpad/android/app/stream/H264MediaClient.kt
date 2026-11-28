@@ -1,6 +1,7 @@
 package com.twinpad.android.app.stream
 
 import com.twinpad.android.app.wire.MediaCrypto
+import com.twinpad.android.app.wire.ProtocolConstants
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
@@ -8,7 +9,6 @@ import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
-private const val CONNECT_TIMEOUT_MS = 5_000
 private const val READ_TIMEOUT_MS = 2_000
 private const val NONCE_BYTES = 32
 private const val MEDIA_HEADER_BYTES = Int.SIZE_BYTES
@@ -69,7 +69,7 @@ internal class H264MediaClient(
             val connection = Socket()
             socket = connection
             connection.tcpNoDelay = true
-            connection.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+            connection.connect(InetSocketAddress(host, port), ProtocolConstants.CONNECT_TIMEOUT_MS)
             connection.soTimeout = READ_TIMEOUT_MS
             val input = DataInputStream(connection.getInputStream())
             val output = DataOutputStream(connection.getOutputStream())

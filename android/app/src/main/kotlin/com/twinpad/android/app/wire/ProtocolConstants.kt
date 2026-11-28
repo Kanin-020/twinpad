@@ -15,6 +15,10 @@ object ProtocolConstants {
      * de declarar la conexión terminada; el Servidor hace `ping` cada 5 s. */
     const val SESSION_HEARTBEAT_DEADLINE_MS: Int = 15_000
 
+    /** Timeout de apertura del canal (TCP, SPP o media) y de la primera
+     * respuesta del Handshake: 5 s (SPEC-002 §9 E1; SPEC-012 R3/BT-2). */
+    const val CONNECT_TIMEOUT_MS: Int = 5_000
+
     // Límites del stream de video (SPEC-003 §4).
     const val MIN_DIM: Int = 16
     const val MAX_WIDTH: Int = 3840

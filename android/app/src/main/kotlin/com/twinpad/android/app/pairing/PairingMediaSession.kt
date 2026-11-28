@@ -195,18 +195,16 @@ internal class PairingMediaSession(
         connectionGeneration: Long,
     ): H264SurfaceDecoder? {
         val newDecoder =
-            try {
+            runCatching {
                 H264SurfaceDecoder(connection.output) { frameNumber ->
                     onFramePresented(connectionGeneration, frameNumber, connection.frameSize)
                 }
-            } catch (_: Exception) {
-                return null
-            }
-        return try {
-            // CR-029: sin frameRate del wire; el decoder usa el metadata real.
+            }.getOrNull() ?: return null
+        // CR-029: sin frameRate del wire; el decoder usa el metadata real.
+        return runCatching {
             newDecoder.configure(connection.frameSize.first, connection.frameSize.second)
             newDecoder
-        } catch (_: Exception) {
+        }.getOrElse {
             newDecoder.close()
             null
         }

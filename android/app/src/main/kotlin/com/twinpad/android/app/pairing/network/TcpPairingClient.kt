@@ -20,9 +20,6 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Timeout de conexión y de respuesta: 5 s (SPEC-002 §9, E1). */
-private const val FIVE_SECONDS_MS: Int = 5_000
-
 /**
  * Conexión TCP del lado app sobre WiFi LAN (ADR-002). Envía líneas NDJSON
  * y expone las recibidas como `Flow<String?>` (el `null` cierra: conexión
@@ -58,6 +55,11 @@ class TcpPairingClient(
      * reanuda antes que el resto de [pendingWrites]. */
     @Volatile private var heldWrite: String? = null
 
+    /** Cerrojo del FIFO de escritura: retirar de la cola, retener y escribir
+     * comparten sección crítica para que un escritor de un intento anterior no
+     * duplique ni reordene líneas del intento vigente. */
+    private val writeLock = Any()
+
     @Volatile private var connectedHost: String? = null
 
     fun remoteHost(): String? = connectedHost
@@ -87,9 +89,9 @@ class TcpPairingClient(
             // primer intento y sobrevive al fallo (el socket nunca llegó a
             // asignarse). Se sustituye por esta copia explícita; si no, el
             // servidor vería dos Handshakes con el mismo token (el segundo, E3).
-            heldWrite = null
-            while (true) {
-                if (pendingWrites.tryReceive().getOrNull() == null) break
+            synchronized(writeLock) {
+                heldWrite = null
+                drainPendingWrites()
             }
         }
         readerJob =
@@ -98,8 +100,12 @@ class TcpPairingClient(
                 // `finally` lo referencia por intento, fuera del try).
                 val pairingSocket = Socket()
                 try {
-                    pairingSocket.connect(InetSocketAddress(addr, port), FIVE_SECONDS_MS)
-                    pairingSocket.soTimeout = FIVE_SECONDS_MS // sin respuesta en 5 s → E1
+                    // E1 (SPEC-002 §9): 5 s para conectar y otros 5 s de respuesta.
+                    pairingSocket.connect(
+                        InetSocketAddress(addr, port),
+                        ProtocolConstants.CONNECT_TIMEOUT_MS,
+                    )
+                    pairingSocket.soTimeout = ProtocolConstants.CONNECT_TIMEOUT_MS
                     // CR-049: Nagle absent — sin esto, los input_report (y las
                     // líneas mic_chunk/camera_frame) pueden esperar el ACK diferido
                     // del segmento anterior (paridad: H264MediaClient línea 60).
@@ -196,22 +202,40 @@ class TcpPairingClient(
     ): Boolean {
         // La línea retenida por un escritor anterior va primero; si no, espera la
         // siguiente (suspende hasta que `send` encole algo).
-        val line = heldWrite ?: pendingWrites.receiveCatching().getOrNull() ?: return false
-        heldWrite = null
+        val line = nextWrite() ?: return false
         // Tráfico de sesión viejo (gamepad, video_config) nunca se escribe antes de
         // pair_ack: el servidor exige pair_resume como primera línea y responde E4.
         val isHandshake = HANDSHAKE_TYPES.any { line.contains("\"type\":\"$it\"") }
         val escribible = handshakeSocket === s || isHandshake
-        if (socket !== s) {
-            heldWrite = line
-            return false
-        }
-        if (escribible) {
-            writer.write(line)
-            writer.write("\n")
-            writer.flush()
+        // Decisión y escritura bajo el mismo cerrojo: el reemplazo de intento
+        // (`connect(initialLine)`) no puede drenar en medio y la línea nunca
+        // queda retenida dos veces.
+        synchronized(writeLock) {
+            if (socket !== s) {
+                heldWrite = line
+                return false
+            }
+            if (escribible) {
+                writer.write(line)
+                writer.write("\n")
+                writer.flush()
+            }
         }
         return true
+    }
+
+    /** Siguiente línea: la retenida por un escritor anterior o la primera de la
+     * cola; suspende si no hay ninguna. */
+    private suspend fun nextWrite(): String? {
+        val held = synchronized(writeLock) { heldWrite.also { heldWrite = null } }
+        return held ?: pendingWrites.receiveCatching().getOrNull()
+    }
+
+    /** Vacía la cola: sin conexión las escrituras pendientes no tienen destino. */
+    private fun drainPendingWrites() {
+        while (pendingWrites.tryReceive().isSuccess) {
+            // drena
+        }
     }
 
     /** Encola una línea NDJSON con `\n` final (SPEC-001 §4.2); el escritor
@@ -251,8 +275,11 @@ class TcpPairingClient(
                         HandshakeMessage.Revoke(sessionId, HandshakeCrypto.encodeB64(proof)),
                     )
                 Socket().use { revokeSocket ->
-                    revokeSocket.connect(InetSocketAddress(addr, port), FIVE_SECONDS_MS)
-                    revokeSocket.soTimeout = FIVE_SECONDS_MS
+                    revokeSocket.connect(
+                        InetSocketAddress(addr, port),
+                        ProtocolConstants.CONNECT_TIMEOUT_MS,
+                    )
+                    revokeSocket.soTimeout = ProtocolConstants.CONNECT_TIMEOUT_MS
                     revokeSocket.tcpNoDelay = true
                     val writer =
                         BufferedWriter(OutputStreamWriter(revokeSocket.getOutputStream(), Charsets.UTF_8))
@@ -283,9 +310,9 @@ class TcpPairingClient(
         connectedHost = null
         sessionMode.set(false)
         handshakeSocket = null
-        heldWrite = null
-        while (true) {
-            if (pendingWrites.tryReceive().getOrNull() == null) break
+        synchronized(writeLock) {
+            heldWrite = null
+            drainPendingWrites()
         }
     }
 
@@ -300,9 +327,9 @@ class TcpPairingClient(
             connectedHost = null
             sessionMode.set(false)
             handshakeSocket = null
-            heldWrite = null
-            while (true) {
-                if (pendingWrites.tryReceive().getOrNull() == null) break
+            synchronized(writeLock) {
+                heldWrite = null
+                drainPendingWrites()
             }
         }
     }

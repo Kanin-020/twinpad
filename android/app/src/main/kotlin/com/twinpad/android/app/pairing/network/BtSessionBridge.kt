@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import com.twinpad.android.app.wire.ProtocolConstants
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -38,14 +39,17 @@ class BtSessionBridge(
         /** Host del puente local: el cliente de sesión apunta aquí. */
         const val LOOPBACK: String = "127.0.0.1"
 
-        /** BT-2: el intento se rinde a los 5 s (SPEC-012 §6). */
-        const val CONNECT_TIMEOUT_MS: Long = 5_000
+        /** BT-2: el intento se rinde a los 5 s (SPEC-012 R3/§6). */
+        val CONNECT_TIMEOUT_MS: Long = ProtocolConstants.CONNECT_TIMEOUT_MS.toLong()
 
         /** Tamaño de bloque del puente de control (no altera el wire). */
         private const val BUFFER_BYTES: Int = 16 * 1024
     }
 
+    @Volatile
     private var rfcomm: BluetoothSocket? = null
+
+    @Volatile
     private var server: ServerSocket? = null
 
     @Volatile private var closed = false
@@ -84,6 +88,10 @@ class BtSessionBridge(
         val socket =
             runCatching {
                 val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+                // Un descubrimiento en curso retrasa (y a veces hace fallar) el
+                // SPP: se cancela antes de conectar. Mejor esfuerzo: sin el
+                // permiso de escaneo la llamada puede lanzar y el intento sigue.
+                runCatching { adapter?.cancelDiscovery() }
                 adapter?.getRemoteDevice(btAddr)?.createRfcommSocketToServiceRecord(SERVICE_UUID)
             }.getOrNull() ?: return null
         return if (connect(socket)) {
@@ -94,7 +102,7 @@ class BtSessionBridge(
         }
     }
 
-    /** Listener de loopback para que los clientes de sesión y media hablen TCP local. */
+    /** Listener de loopback por el que habla [TcpPairingClient] (solo sesión). */
     private fun listenLocal(socket: BluetoothSocket): ServerSocket? =
         runCatching { ServerSocket(0, 1, InetAddress.getByName(LOOPBACK)) }
             .getOrElse {
@@ -168,8 +176,12 @@ class BtSessionBridge(
         try {
             var unit = BtFrameCodec.read(buffered)
             while (unit != null && !closed) {
-                val line = (unit as? BtFrameCodec.Unit.Control)?.line ?: break
-                writeChannel(output, line)
+                // SPEC-012 R4/BT-5: un frame binario o un byte desconocido se
+                // descarta sin cerrar el canal, también en este sentido.
+                when (unit) {
+                    is BtFrameCodec.Unit.Control -> writeChannel(output, unit.line)
+                    BtFrameCodec.Unit.Ignored -> Unit
+                }
                 unit = BtFrameCodec.read(buffered)
             }
         } catch (e: IOException) {

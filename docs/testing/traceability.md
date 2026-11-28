@@ -7,7 +7,7 @@
 
 | Type | Next |
 |---|---|
-| TEST | TEST-0260 |
+| TEST | TEST-0262 |
 
 > 💡 TEST IDs are reserved here and defined physically in the test code (see test-strategy.md §4).
 
@@ -263,6 +263,8 @@
 | REQ-005 | SPEC-013 | DES-002 | TEST-0252 | Superseded by CR-146 | CR-145: `BtMediaTunnelWireDeviceTest` verificaba el cruce de bytes por el loopback de medios del túnel; el túnel ya no existe ni en el servidor ni en la app |
 | REQ-005 | SPEC-003 | DES-002 | TEST-0253 | Passed (host, 2026-11-28) | CR-146: test Rust `parse_media_route_maps_lan_and_bt_and_discards_unknown` — `media_route` con `lan` deja los medios activos, `bt` los corta y una ruta desconocida o ausente se descarta sin cambiar el valor vigente (SPEC-003 §4.1) |
 | REQ-002 | SPEC-012 | DES-002 | TEST-0254 | Passed (JVM, 2026-11-28) | CR-146: test JVM `BtFrameCodecTest` (3 casos) — líneas de control y frames binarios en orden (los frames se consumen y descartan), cierre con longitud sobredimensionada o frame truncado (SPEC-012 R4/R7, BT-3) |
+| REQ-002 | SPEC-012 | DES-002 | TEST-0260 | Passed (JVM, 2026-11-28) | CR-149: `BtFrameCodecTest` — una línea de control de 65 536 bytes justos se entrega y otra que supera el tope cierra el canal en vez de acumular bytes sin límite (SPEC-012 §4, BT-3) |
+| REQ-002 | SPEC-012 | DES-002 | TEST-0261 | Passed (JVM, 2026-11-28) | CR-149: test JVM `AutoBtFallbackTest` (3 casos) — el fallback BT del modo `AUTO` se consume una sola vez y se desarma al completar el Handshake, así una caída de la sesión sigue HB5 en vez de reintentar por BT con un Handshake consumido (SPEC-012 R5/R9) |
 | REQ-005 | SPEC-002 | DES-002 | TEST-0255 | Passed (JVM, 2026-11-28) | CR-146: test JVM `formats_details_line_with_each_flow_transport` — la línea de «Métricas avanzadas» rotula `Vídeo: LAN·UDP`/`LAN·TCP` o `—`, `Audio: LAN` o `—` e `Inputs: BT`/`LAN` o `—`, junto a `HW`/`E`/`S` (SPEC-002 R26) |
 | REQ-003 | SPEC-004 | DES-002 | TEST-0256 | Passed (host, 2026-11-28) | CR-146: test Rust `env_defaults_to_on_unless_explicitly_disabled` — sin preferencia guardada el mando virtual nace activado; `0`/`off`/`none` lo desactivan, `dualsense` sigue valiendo y un valor desconocido no decide (SPEC-004 §8.4) |
 | REQ-002 | SPEC-002 | DES-002 | TEST-0259 | Passed (JVM, 2026-11-28) | CR-148: test JVM `inputsLabelFollowsTheRealRouteNotThePreference` — «Métricas avanzadas» rotula `BT` con la sesión por el canal SPP y con la ruta HID de Bluetooth, `LAN` con la ruta de sesión y `—` sin ruta, sin mirar la preferencia de transporte (SPEC-002 R26) |

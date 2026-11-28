@@ -15,19 +15,28 @@ import com.twinpad.android.app.core.Effect
 import com.twinpad.android.app.core.PairingEvent
 import com.twinpad.android.app.core.PairingStateMachine
 import com.twinpad.android.app.core.PairingUiState
+import com.twinpad.android.app.core.PendingLink
 import com.twinpad.android.app.core.PendingLinkRequest
+import com.twinpad.android.app.hid.GamepadState
 import com.twinpad.android.app.hid.InputTransport
 import com.twinpad.android.app.hid.TransportMode
 import com.twinpad.android.app.pairing.network.BtSessionBridge
 import com.twinpad.android.app.pairing.network.TcpPairingClient
+import com.twinpad.android.app.stream.StreamUiState
 import com.twinpad.android.app.ui.AndroidSettingsStore
+import com.twinpad.android.app.ui.PairingLinkStore
+import com.twinpad.android.app.ui.SavedLink
 import com.twinpad.android.app.ui.TransportAvailability
 import com.twinpad.android.app.ui.applyPhoneAudioRoute
 import com.twinpad.android.app.ui.bitrateForResolution
 import com.twinpad.android.app.ui.inputsTransportMode
 import com.twinpad.android.app.wire.CameraRequestCodec
+import com.twinpad.android.app.wire.GameInfo
 import com.twinpad.android.app.wire.GameListCodec
+import com.twinpad.android.app.wire.HostMetrics
 import com.twinpad.android.app.wire.HostMetricsCodec
+import com.twinpad.android.app.wire.InputCodec
+import com.twinpad.android.app.wire.InputReport
 import com.twinpad.android.app.wire.KeyboardRequestCodec
 import com.twinpad.android.app.wire.KeyboardRequestMessage
 import com.twinpad.android.app.wire.MicRequestCodec
@@ -103,9 +112,9 @@ internal class PairingViewModel(
     /** CR-144 (SPEC-012): canal SPP cuando el medio elegido es Bluetooth. */
     private val btBridge = BtSessionBridge(getApplication())
 
-    /** CR-144: datos que permiten repetir el Handshake por BT si falla LAN en AUTO. */
-    private var autoFallbackBt: String? = null
-    private var autoFallbackHandshake: String? = null
+    /** CR-144/CR-149: fallback BT del modo AUTO, válido solo para el intento
+     * de conexión en curso (SPEC-012 R9). */
+    private val autoFallback = AutoBtFallback()
     private val streamMachine = collaborators.streamMachine
     private val audioMachine = collaborators.audioMachine
     private val gamepad = collaborators.gamepad
@@ -114,7 +123,7 @@ internal class PairingViewModel(
     val streamStats = collaborators.streamStats
     private val rumblePlayer = RumblePlayer(app)
     private val linkStore =
-        collaborators.linkStore?.invoke(app) ?: com.twinpad.android.app.ui.PairingLinkStore(app) // CR-094
+        collaborators.linkStore?.invoke(app) ?: PairingLinkStore(app) // CR-094
     private val savedLinks =
         SavedLinksController(
             machine = machine,
@@ -153,14 +162,14 @@ internal class PairingViewModel(
 
     /** CR-108 (decisión del owner): un enlace pedido con sesión viva se guarda
      * y se ejecuta cuando la sesión termina; la sesión activa no se toca. */
-    private val pendingLink = com.twinpad.android.app.core.PendingLink()
+    private val pendingLink = PendingLink()
     private val _pendingLinkWaiting = MutableStateFlow(false)
 
     /** `true` mientras hay un enlace esperando el final de la sesión viva. */
     val pendingLinkWaiting: StateFlow<Boolean> = _pendingLinkWaiting
 
-    /** CR-059: demanda del permiso BT que el falllover necesita en caliente;
-     * la Activity lo lanza al dialógo del SO y devuelve el resultado por
+    /** CR-059: demanda del permiso BT que el failover necesita en caliente;
+     * la Activity lo lanza al diálogo del SO y devuelve el resultado por
      * [onBluetoothPermissionResult] (el TAG/TwinpadBt lo narra). */
     private val _btPermissionRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val btPermissionRequests: SharedFlow<Unit> = _btPermissionRequests
@@ -206,9 +215,8 @@ internal class PairingViewModel(
     val cameraEffects: SharedFlow<Effect> = _cameraEffects
 
     /** Estado de la Segunda pantalla (SPEC-003 §5) para la vista de stream. */
-    private val _streamState =
-        MutableStateFlow(com.twinpad.android.app.stream.StreamUiState())
-    val streamState: StateFlow<com.twinpad.android.app.stream.StreamUiState> = _streamState
+    private val _streamState = MutableStateFlow(StreamUiState())
+    val streamState: StateFlow<StreamUiState> = _streamState
 
     /** CR-075: transporte media vigente de la conexión (true=UDP, false=TCP).
      * `null`: sin decisión o sesión cerrada (el HUD de métricas lo oculta). */
@@ -219,10 +227,10 @@ internal class PairingViewModel(
      * la clase 540p por defecto hasta conocer el tamaño real; sin este
      * registro se reenviaría `video_config` en cada `stream_start` (cada
      * reenvío reinicia el encoder y fuerza IDR). */
-    private var lastNativeBitrateSentKbps: Int? = null
+    @Volatile private var lastNativeBitrateSentKbps: Int? = null
 
     /** Sesión cuya `media_route` ya se declaró (SPEC-003 §4.1, CR-146). */
-    private var mediaRouteSession: String? = null
+    @Volatile private var mediaRouteSession: String? = null
 
     /** `video_config` del drawer (SPEC-003 §4.1); solo tiene sentido en LAN. */
     private val sendVideoConfig: (Int?) -> Unit = { fallbackBitrate ->
@@ -271,7 +279,7 @@ internal class PairingViewModel(
             network = network,
             clearMediaForSelectionChange = { clearMediaForSelectionChange() },
         )
-    val availableGames: StateFlow<List<com.twinpad.android.app.wire.GameInfo>> = games.availableGames
+    val availableGames: StateFlow<List<GameInfo>> = games.availableGames
     val selectedGameId: StateFlow<String?> = games.selectedGameId
     val selectionRequest: SharedFlow<List<com.twinpad.android.app.wire.GameInfo>> = games.selectionRequest
 
@@ -302,8 +310,8 @@ internal class PairingViewModel(
     /** CR-076 v2: consumo del HOST (CPU/GPU/RAM/FPS del juego) para los
      * gauges de la ventana de espera (`host_metrics` emite el server cada
      * 2 s). `null`: sin muestra recibida o sesión cerrada. */
-    private val _hostMetrics = MutableStateFlow<com.twinpad.android.app.wire.HostMetrics?>(null)
-    val hostMetrics: StateFlow<com.twinpad.android.app.wire.HostMetrics?> = _hostMetrics
+    private val _hostMetrics = MutableStateFlow<HostMetrics?>(null)
+    val hostMetrics: StateFlow<HostMetrics?> = _hostMetrics
 
     /** Audio del stream (SPEC-005 §5), ver [AudioSessionController]. */
     private val audio =
@@ -322,18 +330,17 @@ internal class PairingViewModel(
                 // CR-144: en AUTO la LAN puede no existir (Wi-Fi apagado) aunque
                 // el QR traiga canal BT. Un `null` es el fallo del intento LAN:
                 // se abre el SPP y se reconecta por el loopback antes de
-                // declarar E1.
-                val fallbackBt = autoFallbackBt
-                if (line == null && fallbackBt != null) {
-                    Log.i("TwinpadBtSession", "LAN sin respuesta: reintento por BT")
-                    val handshakeLine = autoFallbackHandshake
-                    // Se marca antes de lanzar: dos `null` seguidos no abren dos SPP.
-                    autoFallbackBt = null
-                    autoFallbackHandshake = null
-                    viewModelScope.launch(Dispatchers.IO) {
-                        retryOverBluetooth(fallbackBt, handshakeLine)
+                // declarar E1. `claim()` retira el fallback antes de lanzar IO:
+                // dos `null` seguidos no abren dos SPP.
+                if (line == null) {
+                    val fallback = autoFallback.claim()
+                    if (fallback != null) {
+                        Log.i("TwinpadBtSession", "LAN sin respuesta: reintento por BT")
+                        viewModelScope.launch(Dispatchers.IO) {
+                            retryOverBluetooth(fallback.btAddr, fallback.handshakeLine)
+                        }
+                        return@collect
                     }
-                    return@collect
                 }
                 // CR-055 HB2: el heartbeat vive en la máquina de estados.
                 // La ruta de medios de U4 no debe tragarse el `ping`: el server
@@ -381,15 +388,17 @@ internal class PairingViewModel(
             return
         }
         declareMediaRoute()
-        // La ruta rápida separa `type` sin parsear payloads grandes de medios.
-        when (lineType(line)) {
+        // La ruta rápida separa `type` sin parsear payloads grandes de medios,
+        // una sola vez por línea.
+        val type = lineType(line) ?: return
+        when (type) {
             "games_available" -> {
                 val decoded = GameListCodec.decode(line)
                 decoded?.let(games::onGamesAvailable)
             }
             "game_selected" -> GameListCodec.selectedGameId(line)?.let(games::onGameSelected)
-            "audio_start", "audio_chunk", "audio_stop" -> audio.handleLine(line, lineType(line))
-            "stream_start", "stream_stop" -> handleStreamControlLine(line)
+            "audio_start", "audio_chunk", "audio_stop" -> audio.handleLine(line, type)
+            "stream_start", "stream_stop" -> handleStreamControlLine(line, type)
             "video_frame", "video_patch" -> streamStats.onFrameRejected()
             "rumble" -> RumbleCodec.decode(line)?.let(rumblePlayer::play)
             // CR-131: rumble que Steam/SO escriben al DualSense virtual.
@@ -398,15 +407,15 @@ internal class PairingViewModel(
             // CR-130: el Servidor activó/apagó su mando virtual.
             "virtual_pad_state" -> handleVirtualPadState(line)
             "camera_request", "mic_request", "keyboard_request", "video_stage_stats", "host_metrics" ->
-                handleRequestLine(line)
+                handleRequestLine(line, type)
             else -> Unit
         }
     }
 
     /** Demandas vigentes del juego (CR-038 cámara, CR-035 micrófono, CR-044
      * teclado) y CR-053: HUD de etapas del pipeline de video del Plugin. */
-    private val handleRequestLine: (String) -> Unit = { line ->
-        when (lineType(line)) {
+    private val handleRequestLine: (String, String) -> Unit = { line, type ->
+        when (type) {
             "camera_request" -> CameraRequestCodec.decode(line)?.let { _cameraRequested.value = it.on }
             "mic_request" -> MicRequestCodec.decode(line)?.let { _micRequested.value = it.on }
             "keyboard_request" -> handleKeyboardRequest(line)
@@ -444,7 +453,7 @@ internal class PairingViewModel(
     private fun clearStreamSession() {
         mediaSession.clearForSessionEnd()
         streamMachine.reset()
-        _streamState.value = com.twinpad.android.app.stream.StreamUiState()
+        _streamState.value = StreamUiState()
         audio.reset()
         streamStats.reset()
         rumblePlayer.play(RumbleMessage(ByteArray(0)))
@@ -462,21 +471,21 @@ internal class PairingViewModel(
         gamepadSwitcher.setVirtualPadActive(false)
     }
 
-    private fun handleStreamControlLine(line: String) {
-        when (lineType(line)) {
+    private fun handleStreamControlLine(
+        line: String,
+        type: String,
+    ) {
+        when (type) {
             "stream_start" -> {
                 val message =
                     runCatching { StreamCodec.decode(line) as? StreamMessage.Start }.getOrNull()
                 if (message == null) {
                     streamStats.onFrameRejected()
                 } else {
+                    // CR-146: el vídeo solo existe en sesión LAN; sobre BT el
+                    // canvas es «Nativa» y sigue la clase del `stream_start`.
                     mediaSession.onStreamStart(message, line)
-                    if (btBridge.isActive) {
-                        // SPEC-013 R4: ruta BT → techo fijo, sin escalar a 1080p.
-                        sendVideoConfig(null)
-                    } else {
-                        adjustNativeBitrate(message.width, message.height)
-                    }
+                    adjustNativeBitrate(message.width, message.height)
                 }
             }
             "stream_stop" -> {
@@ -494,7 +503,7 @@ internal class PairingViewModel(
     private fun clearMediaForSelectionChange() {
         mediaSession.clearForSessionEnd()
         streamMachine.reset()
-        _streamState.value = com.twinpad.android.app.stream.StreamUiState()
+        _streamState.value = StreamUiState()
         audio.reset()
         // CR-038/035: sin sesión no hay demanda vigente que gobierne la
         // cámara ni el micrófono del teléfono. CR-044: idem el teclado.
@@ -541,7 +550,7 @@ internal class PairingViewModel(
      * del gamepad (R2). */
     fun setAudioVolume(volume: Float) = audio.setVolume(volume)
 
-    fun onGamepadInput(report: com.twinpad.android.app.wire.InputReport) {
+    fun onGamepadInput(report: InputReport) {
         val updated = gamepad.onElementChanged(report)
         if (updated != null) {
             updated.motion?.takeIf { updated.seq % GYRO_LOG_REPORT_INTERVAL == 0 }?.let { motion ->
@@ -551,14 +560,7 @@ internal class PairingViewModel(
                         "accel=${motion.accel.joinToString(",")} gyro=${motion.gyro.joinToString(",")}",
                 )
             }
-            // CR-120: una sola ruta por reporte. Además de BT, enviar el mismo
-            // reporte por LAN duplicaba el mando: Steam/SO aplicaba el HID
-            // Bluetooth y Cemu el snapshot del plugin (dos gamepads a la vez).
-            when (gamepadSwitcher.route()) {
-                InputTransport.BT -> gamepadSwitcher.sendOverBt(updated)
-                InputTransport.LAN -> network.send(com.twinpad.android.app.wire.InputCodec.encode(updated))
-                InputTransport.NONE -> Unit
-            }
+            sendInputReport(gamepadSwitcher, network, updated)
         }
     }
 
@@ -582,7 +584,7 @@ internal class PairingViewModel(
     fun onAppBackgrounded() = feed(PairingEvent.AppBackgrounded)
 
     /** Vinculaciones guardadas, para la columna de dispositivos. */
-    internal fun savedLinks(): List<com.twinpad.android.app.ui.SavedLink> = savedLinks.all()
+    internal fun savedLinks(): List<SavedLink> = savedLinks.all()
 
     /** Identificador de la vinculación actualmente conectada (si la hay). */
     fun activeSessionId(): String? = (_uiState.value as? PairingUiState.Linked)?.sessionId
@@ -613,7 +615,10 @@ internal class PairingViewModel(
         if (active != null) {
             savedLinks.forget(active)
         } else {
-            network.disconnect()
+            // CR-102/CR-149: primero la máquina sale de la sesión y después se
+            // cierra el socket (lo hace `Effect.Disconnect`). Al revés, el EOF
+            // del cierre se procesa como caída y programa un `pair_resume`
+            // espurio que el usuario no pidió.
             feed(PairingEvent.Cancelled)
         }
     }
@@ -630,9 +635,15 @@ internal class PairingViewModel(
         }
     }
 
+    @Synchronized
     private fun feed(event: PairingEvent) {
         val effects = machine.onEvent(event)
         _uiState.value = machine.state
+        // CR-149: el fallback BT vale solo para el intento en curso. Con el
+        // Handshake completado se desarma, así una caída de la sesión sigue el
+        // camino de HB5 en vez de abrir un SPP con un Handshake consumido
+        // (SPEC-012 R5/R9).
+        if (_uiState.value is PairingUiState.Linked) autoFallback.clear()
         runPendingLink()
         if (_uiState.value is PairingUiState.Linked) {
             // CR-055 HB5: en U4 el watchdog de silencio (15 s sin ninguna línea)
@@ -693,7 +704,7 @@ internal class PairingViewModel(
     }
 
     /** CR-056: trabajo vivo del temporizador de reanudación U6. */
-    private var resumeJob: kotlinx.coroutines.Job? = null
+    @Volatile private var resumeJob: kotlinx.coroutines.Job? = null
 
     /** SPEC-004 §6 H0→H1: arma el canal del gamepad con salida por la ruta
      * vigente (LAN de la sesión, o el canal BT del switcher sin LAN); si no
@@ -702,16 +713,10 @@ internal class PairingViewModel(
     private val armGamepadChannel: () -> Unit = {
         val linked = _uiState.value is PairingUiState.Linked
         val ready = linked || gamepadSwitcher.isBtReady()
-        if (gamepad.state == com.twinpad.android.app.hid.GamepadState.OFFLINE) {
+        if (gamepad.state == GamepadState.OFFLINE) {
             if (ready) {
-                gamepad.onChannelReady()?.let {
-                    // CR-120: el reporte inicial sale por la misma ruta única.
-                    when (gamepadSwitcher.route()) {
-                        InputTransport.BT -> gamepadSwitcher.sendOverBt(it)
-                        InputTransport.LAN -> network.send(com.twinpad.android.app.wire.InputCodec.encode(it))
-                        InputTransport.NONE -> Unit
-                    }
-                }
+                // CR-120: el reporte inicial sale por la misma ruta única.
+                gamepad.onChannelReady()?.let { sendInputReport(gamepadSwitcher, network, it) }
             }
         } else if (!ready) {
             gamepad.onChannelDown() // §6 H1→H0: sin LAN ni BT los controles dejan de enviar
@@ -759,9 +764,10 @@ internal class PairingViewModel(
                 val overBt = btAddr != null && transportMode.value == TransportMode.BLUETOOTH
                 // Configurar sincrónicamente antes de lanzar la conexión: un
                 // rechazo rápido de LAN puede emitir `null` antes de que corra IO.
-                autoFallbackBt =
-                    if (!overBt && transportMode.value == TransportMode.AUTO) btAddr else null
-                autoFallbackHandshake = effect.handshakeLine
+                autoFallback.arm(
+                    if (!overBt && transportMode.value == TransportMode.AUTO) btAddr else null,
+                    effect.handshakeLine,
+                )
                 // CR-057 (SPEC-009 §6): la conexión pasa por el resolver en
                 // cada intento (also en la reanudación CR-056). Falla del
                 // resolver con timeout = señal E1 determinista.
@@ -774,8 +780,7 @@ internal class PairingViewModel(
                             "modo=${transportMode.value} host=${effect.addr}:${effect.port}",
                     )
                     if (overBt) {
-                        autoFallbackBt = null
-                        autoFallbackHandshake = null
+                        autoFallback.clear()
                         val localPort = btBridge.start(btAddr)
                         Log.i("TwinpadBtSession", "canal SPP local puerto=$localPort")
                         if (localPort != null) {
@@ -786,11 +791,11 @@ internal class PairingViewModel(
                         }
                     } else {
                         val target = collaborators.resolveServerHost(effect.addr, effect.port)
-                        val fallback = autoFallbackBt
+                        val fallback = autoFallback.claim()
                         if (target != null) {
                             network.connect(target.first, target.second)
                         } else if (fallback != null) {
-                            retryOverBluetooth(fallback, effect.handshakeLine)
+                            retryOverBluetooth(fallback.btAddr, fallback.handshakeLine)
                         } else {
                             feed(PairingEvent.WireMessage(null))
                         }
@@ -799,8 +804,7 @@ internal class PairingViewModel(
             }
             is Effect.SendLine -> network.send(effect.line)
             is Effect.Disconnect -> {
-                autoFallbackBt = null
-                autoFallbackHandshake = null
+                autoFallback.clear()
                 btBridge.stop()
                 network.disconnect()
             }
@@ -866,6 +870,21 @@ internal class PairingViewModel(
                     )
                 }
             }
+    }
+}
+
+/** CR-120: una sola ruta por reporte. Además de BT, enviar el mismo reporte
+ * por LAN duplicaba el mando: Steam/SO aplicaba el HID Bluetooth y Cemu el
+ * snapshot del plugin (dos gamepads a la vez). */
+private fun sendInputReport(
+    switcher: GamepadBtSwitcher,
+    network: TcpPairingClient,
+    report: InputReport,
+) {
+    when (switcher.route()) {
+        InputTransport.BT -> switcher.sendOverBt(report)
+        InputTransport.LAN -> network.send(InputCodec.encode(report))
+        InputTransport.NONE -> Unit
     }
 }
 
