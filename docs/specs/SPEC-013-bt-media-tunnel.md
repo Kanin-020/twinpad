@@ -1,6 +1,6 @@
 # SPEC-013 — Vídeo de la Segunda pantalla por el canal Bluetooth (RF-3)
 
-> ⚠️ DEPRECATED — superseded por CR-146: el canal BT queda en control e inputs y el vídeo/audio viajan siempre por LAN. El contrato de este documento NO se aplica.
+> 🔜 DRAFT (capacidad conservada, CR-151) — el vídeo de la Segunda pantalla por Bluetooth **no se descarta**, pero no se implementa hasta medir perfil y cadencia en banco. Mientras este documento no vuelva a `Approved`, el contrato vigente es el de CR-146: el vídeo y el audio exigen sesión LAN y el canal BT lleva solo control e inputs (SPEC-012 R7).
 
 > **What this is:** the precise, testable behavior the system must exhibit for one capability. It is the contract that both tests and implementation must satisfy, and the reference an AI agent implements against.
 > **What it is NOT:** a description of code structure (see `design/`) or of why the capability exists (see the REQ it implements).
@@ -9,12 +9,12 @@
 |---|---|---|
 | ID | SPEC-013 |
 | Title | Vídeo de la Segunda pantalla sobre el canal BT: túnel del canal media TCP y techo de calidad |
-| Version | 1.1.0 |
-| Status | `Deprecated` |
+| Version | 1.2.0 |
+| Status | `Draft` |
 | Owner | Eng lead |
 | Implements | REQ-005 (Segunda pantalla sin Wi‑Fi) · REQ-002 (transporte alternativo) |
-| Realized by | `server::bt_channel` (§4–§6), `BtSessionBridge` y `PairingMediaSession` de la app, `AndroidSettings` (techo de calidad) |
-| Verified by | TEST-0247 … TEST-0252 (registrados en `testing/traceability.md`) |
+| Realized by | — (capacidad sin implementación vigente: el túnel se retiró en CR-146 y `server::bt_channel` solo publica la dirección de la sesión) |
+| Verified by | — (sin tests vigentes; TEST-0247 … TEST-0252 quedaron superseded por CR-146) |
 | Last updated | 2026-11-28 |
 
 ## 1. Purpose
@@ -125,8 +125,13 @@ más allá del corte observable.
 
 ## 8. Open questions
 
-- Ninguna para RF-3 con techo fijo. La escalera adaptativa por caudal medido
-  (más de un escalón) queda para una revisión posterior de este SPEC.
+- **Perfil y cadencia de la ruta BT (CR-151):** por fijar con medición. El
+  banco de CR-146 midió ~1,4 Mbps multiplexados en el enlace EDR y 640×360 a
+  ~31 fps ocupaba ~1,3 Mbps, con el audio compitiendo; el caso que reabre la
+  capacidad es contenido poco exigente (menús, 1–10 fps), que es la referencia
+  a medir, no una cadencia fijada. RF-4 de ADR-011 decide con esos datos.
+- Ninguna otra para RF-3 con el techo de §5; la escalera adaptativa por caudal
+  medido (más de un escalón) queda para una revisión posterior de este SPEC.
 
 ## 9. Self-check
 
@@ -148,3 +153,4 @@ más allá del corte observable.
 | 1.0.1 | 2026-11-27 | Buffy (agente) | R2: frame `0x01` de longitud 0 como aviso de cierre del canal media y reenganche de la reconexión de SPEC-003 §6 (BT-9); verificado en dispositivo (TEST-0252) |
 | 1.0.2 | 2026-11-27 | Buffy (agente) | R4: se documenta que el reenvío no recorta el perfil BT y que el suelo de 1.000 kbps lo aplica el encoder de los plugins (SPEC-006) |
 | 1.1.0 | 2026-11-28 | Owner + Buffy (agente) | `Deprecated` (CR-146): se retira el túnel de medios; BT solo transporta control e inputs |
+| 1.2.0 | 2026-11-28 | Owner + Buffy (agente) | `Draft` (CR-151): el vídeo por BT se conserva como capacidad; perfil y cadencia por medir (§8); el contrato de CR-146 sigue vigente hasta que este SPEC vuelva a `Approved` |
