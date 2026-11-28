@@ -499,7 +499,10 @@ impl GameRegistry {
             clamp_or_native(width, twinpad_core::stream::MAX_WIDTH),
             clamp_or_native(height, twinpad_core::stream::MAX_HEIGHT),
         );
-        let bitrate_kbps = bitrate_kbps.clamp(1_000, 30_000);
+        // CR-145 (SPEC-013 R4): suelo 500 kbps para admitir el techo de la ruta
+        // BT (800) y el suelo de la escalera de CR-058, que antes se recortaba
+        // a 1 000 al reenviarse.
+        let bitrate_kbps = bitrate_kbps.clamp(500, 30_000);
         let line = format!(
             "{{\"type\":\"video_config\",\"w\":{width},\"h\":{height},\"bitrate_kbps\":{bitrate_kbps}}}"
         );
@@ -1307,7 +1310,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             line,
-            "{\"type\":\"video_config\",\"w\":3840,\"h\":2160,\"bitrate_kbps\":1000}\n"
+            "{\"type\":\"video_config\",\"w\":3840,\"h\":2160,\"bitrate_kbps\":500}\n"
         );
         assert!(registry.unregister("cemu"));
         assert!(!registry.send_cemu_video_config(1280, 720, 8_000));

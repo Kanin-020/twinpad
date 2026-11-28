@@ -33,11 +33,13 @@ object HandoverPolicy {
      * (por defecto); si no, LAN si la sesión está Linked; sin ninguna, H0.
      * CR-128: con un receptor que no consume el HID del sistema —el Plugin
      * Cemu lee los inputs por LAN— la ruta LAN manda mientras haya sesión y
-     * el BT queda como respaldo sin LAN.
+     * el BT queda como respaldo sin LAN, incluso con preferencia Bluetooth.
      * CR-130: con el mando virtual del Servidor activo el perfil HID local
      * está suspendido: la única ruta es LAN con sesión; sin sesión, H0.
-     * CR-142: la preferencia del modal (SPEC-002 R25) ordena los dos canales
-     * operativos; el mando virtual del Servidor sigue teniendo prioridad. */
+     * CR-142: la preferencia del drawer (SPEC-002 R25) ordena los dos canales
+     * operativos excepto el receptor Cemu: su Plugin no consume HID, así que
+     * CR-128 fuerza LAN mientras la sesión esté Linked. El mando virtual del
+     * Servidor también mantiene prioridad. */
     fun route(
         lanLinked: Boolean,
         btReady: Boolean,
@@ -48,6 +50,7 @@ object HandoverPolicy {
         when {
             virtualPadActive && lanLinked -> InputTransport.LAN
             virtualPadActive -> InputTransport.NONE
+            preferLan && lanLinked -> InputTransport.LAN
             else -> preferredRoute(lanLinked, btReady, preferLan, transportMode)
         }
 

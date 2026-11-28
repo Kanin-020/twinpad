@@ -9,13 +9,13 @@
 |---|---|
 | ID | SPEC-010 |
 | Title | Interfaz local de gestión del Servidor PC |
-| Version | 0.6.0 |
+| Version | 0.7.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-001 (AC-1, AC-2) y operación/detención de CR-061 |
 | Realized by | DES-005 |
 | Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205 |
-| Last updated | 2026-11-26 |
+| Last updated | 2026-11-28 |
 
 ## 1. Purpose
 
@@ -132,7 +132,8 @@ usuario y parada con gracia (CR-061).
   leyendo siempre el estado vigente del servidor.
   La elección se persiste en la carpeta de datos (fichero `virtual-pad` con
   `on`/`off`) y manda sobre la variable de entorno en el siguiente arranque;
-  sin fichero, `TWINPAD_VIRTUAL_PAD` decide. Si el HID no se puede crear
+  sin fichero, el mando nace activado y `TWINPAD_VIRTUAL_PAD=0|off|none` lo
+  desactiva (CR-146). Si el HID no se puede crear
   (`/dev/uhid` ausente o sin permiso), la respuesta es 500 con el motivo, el
   estado no cambia y la nota del panel muestra el error (E9). El mismo
   interruptor, con su marca de verificación, está en el menú del tray
@@ -222,5 +223,6 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 | 0.4.0 | 2026-11-04 | Buffy (agente) | W9: continuidad del QR sin recargar (contador + regeneración automática/manual, `GET /qr`, E7/AC-5; NFR-003 reescrito); CR-073; TEST-0146 |
 | 0.4.1 | 2026-11-04 | Buffy (agente) | W9 manual corregido por decisión del owner: «Regenerar QR» ROTA el token (`GET /qr/rotate`; §8.3 reutilizada; el vencimiento automático no rota); AC-6; CR-073 0.2.0; TEST-0147/0148 |
 | 0.5.0 | 2026-11-25 | Owner + Buffy (agente) (CR-114) | W10: mando virtual DualSense on/off desde la página y el menú del tray (`POST /virtual-pad`, preferencia persistida, E9/AC-7); W1/W7: la bandeja espera al host SNI y se re-registra si reaparece |
+| 0.7.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | W10: sin preferencia guardada el mando virtual nace activado; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva |
 | 0.6.0 | 2026-11-26 | Owner + Buffy (agente) (CR-129) | Menú del tray: «Abrir interfaz de gestión» sin icono y eliminación de «¿Dónde está el URI?»; la página local y el URI de arranque no cambian |
 | 0.7.0 | 2026-11-26 | Owner + Buffy (agente) (CR-132) | W10: el panel Decky añade el interruptor «Mando virtual (DualSense)» reutilizando `GET /` y `POST /virtual-pad`; TEST-0231 |

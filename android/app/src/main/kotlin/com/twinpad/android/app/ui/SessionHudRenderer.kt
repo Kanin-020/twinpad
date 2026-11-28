@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 import com.twinpad.android.app.R
 import com.twinpad.android.app.stream.StreamStats
+import com.twinpad.android.app.wire.StreamRoutes
 import com.twinpad.android.app.wire.VideoStageStatsCodec
 import com.twinpad.android.app.wire.VideoStageStatsMessage
 
@@ -20,7 +21,7 @@ internal class SessionHudRenderer(
     private val findView: (Int) -> View,
     private val stats: StreamStats,
     private val stageStats: () -> VideoStageStatsMessage?,
-    private val mediaTransport: () -> Boolean?,
+    private val routes: () -> StreamRoutes,
 ) {
     fun render(
         hudVisible: Boolean,
@@ -59,16 +60,16 @@ internal class SessionHudRenderer(
         }
     }
 
-    /** Segunda línea con SOLO lo conocido: backend del encoder (hw), transporte
-     * media (UDP/TCP) y las resoluciones de entrada/salida del Plugin. */
+    /** CR-146 (SPEC-002 R26): transporte de cada flujo (`Vídeo`/`Audio`/
+     * `Inputs`) más lo que reporta el Plugin: backend del encoder (`HW`) y las
+     * resoluciones de entrada (`E`, pre-escala) y salida (`S`). */
     private fun renderStageDetails(advancedVisible: Boolean) {
         val details = findView(R.id.hud_stage_details) as TextView
         if (!advancedVisible) {
             details.isVisible = false
             return
         }
-        val transport = mediaTransport()?.let { if (it) "UDP" else "TCP" }
-        val detailsText = stageStats()?.let { VideoStageStatsCodec.formatDetails(it, transport) }
+        val detailsText = stageStats()?.let { VideoStageStatsCodec.formatDetails(it, routes()) }
         if (detailsText == null) {
             details.isVisible = false
         } else {

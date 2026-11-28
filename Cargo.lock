@@ -2283,6 +2283,7 @@ dependencies = [
 name = "twinpad-server"
 version = "0.1.0"
 dependencies = [
+ "async-io",
  "base64",
  "getrandom 0.3.4",
  "image",
@@ -2296,6 +2297,7 @@ dependencies = [
  "twinpad-capture",
  "twinpad-core",
  "twinpad-sdk",
+ "zbus",
 ]
 
 [[package]]

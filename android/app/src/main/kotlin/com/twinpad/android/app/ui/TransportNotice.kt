@@ -1,5 +1,6 @@
 package com.twinpad.android.app.ui
 
+import com.twinpad.android.app.hid.InputTransport
 import com.twinpad.android.app.hid.TransportMode
 
 /**
@@ -46,4 +47,23 @@ internal fun transportNotice(
                 availability.btReady -> TransportNotice.LAN_FALLBACK_BT
                 else -> TransportNotice.NO_ROUTE
             }
+    }
+
+/**
+ * CR-148 (SPEC-002 R26): medio real por el que viajan los `input_report`, que
+ * es lo que rotula «Métricas avanzadas». `btSession` = la sesión enlazada va
+ * por el canal SPP de Bluetooth (CR-144), así que el wire entero va por BT;
+ * `gamepadRoute` = ruta que decide `HandoverPolicy`, el camino del HID BT o de
+ * la sesión. La preferencia del drawer no aparece aquí: si el canal elegido no
+ * está operativo, manda la ruta vigente. `null` = H0, no salen inputs.
+ */
+internal fun inputsTransportMode(
+    btSession: Boolean,
+    gamepadRoute: InputTransport,
+): TransportMode? =
+    when {
+        btSession -> TransportMode.BLUETOOTH
+        gamepadRoute == InputTransport.BT -> TransportMode.BLUETOOTH
+        gamepadRoute == InputTransport.LAN -> TransportMode.LAN
+        else -> null
     }

@@ -44,8 +44,16 @@ sealed class Effect {
     /** Liberar la cámara. */
     data object StopCamera : Effect()
 
-    /** Abrir TCP a server_addr:server_port (SPEC-001 §7 paso 4). */
-    data class Connect(val addr: String, val port: Int) : Effect()
+    /** Abrir la conexión de sesión (SPEC-001 §7 paso 4): TCP a
+     * `addr:port` o, con `btAddr` y medio Bluetooth elegido, el canal SPP de
+     * SPEC-012 (CR-144). */
+    data class Connect(
+        val addr: String,
+        val port: Int,
+        val btAddr: String? = null,
+        /** Línea de Handshake a repetir si AUTO necesita abrir el otro medio. */
+        val handshakeLine: String? = null,
+    ) : Effect()
 
     /** Cerrar la conexión TCP. */
     data object Disconnect : Effect()
@@ -106,6 +114,10 @@ class PairingStateMachine {
      * MISMO host:port sin re-escanear (§8.2). */
     private var lastConnect: Pair<String, Int>? = null
 
+    /** CR-144: dirección BT del QR vigente; la reanudación vuelve por el
+     * mismo medio mientras el enlace exista. */
+    private var lastBtAddr: String? = null
+
     /** Intento de `pair_resume` enviado y aún sin `pair_ack` ni caída (U6). */
     private var attemptInFlight: Boolean = false
 
@@ -122,6 +134,9 @@ class PairingStateMachine {
      * en vez de fijar la IP ya resuelta. */
     fun lastConnectHost(): String? = lastConnect?.first
 
+    /** CR-144: medio BT del último intento (para guardar la vinculación). */
+    fun lastBtAddrOrNull(): String? = lastBtAddr
+
     /** CR-094: al abrir la app, reanuda la vinculación guardada sin QR. Entra en
      * U6 (Reconectando) con el mismo session_id y clave; el temporizador de la VM
      * envía `pair_resume`. Solo desde Idle. */
@@ -130,10 +145,12 @@ class PairingStateMachine {
         sessionKey: ByteArray,
         addr: String,
         port: Int,
+        btAddr: String? = null,
     ): Boolean {
         if (state != PairingUiState.Idle) return false
         client = ClientHandshake.resumeWith(sessionKey)
         lastConnect = addr to port
+        lastBtAddr = btAddr
         state = PairingUiState.Reconnecting(sessionId)
         return true
     }
@@ -208,11 +225,13 @@ class PairingStateMachine {
         this.client = client
         // CR-056: recordado para la reanudación U6 (§8.2, mismo host:port).
         lastConnect = payload.serverAddr to payload.serverPort
+        lastBtAddr = payload.btAddr
         state = PairingUiState.Handshaking
+        val requestLine = HandshakeCodec.encode(request)
         return cameraStop +
             listOf(
-                Effect.Connect(payload.serverAddr, payload.serverPort),
-                Effect.SendLine(HandshakeCodec.encode(request)),
+                Effect.Connect(payload.serverAddr, payload.serverPort, payload.btAddr, requestLine),
+                Effect.SendLine(requestLine),
             )
     }
 
@@ -328,7 +347,7 @@ class PairingStateMachine {
                     attemptInFlight = true
                     listOf(
                         Effect.Disconnect,
-                        Effect.Connect(addr, port),
+                        Effect.Connect(addr, port, lastBtAddr, resumeLine),
                         Effect.SendLine(resumeLine),
                     )
                 }

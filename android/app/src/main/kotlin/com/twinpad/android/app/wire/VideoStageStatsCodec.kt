@@ -88,6 +88,17 @@ private const val VIDEO_COUNT_MAX = 100_000
 private const val US_PER_MS = 1_000
 
 /**
+ * Transporte vigente de cada flujo para «Métricas avanzadas» (SPEC-002 R26,
+ * CR-146). `null` = sin dato; el HUD lo rotula «—». El vídeo llega como
+ * `LAN·UDP`/`LAN·TCP`, el audio como `LAN` y los inputs como `BT`/`LAN`.
+ */
+data class StreamRoutes(
+    val video: String? = null,
+    val audio: String? = null,
+    val inputs: String? = null,
+)
+
+/**
  * Decodificador de `video_stage_stats` (CR-053). Estricto, paridad con
  * `core::game`: `type` distinto, ventana fuera de 10–10000 ms, etapa/evento
  * fuera del catálogo, campo faltante, `count` < 1 o > 100000, `avg_us` >
@@ -99,6 +110,9 @@ object VideoStageStatsCodec {
             .getOrNull()
             ?.takeIf { it["type"]?.jsonPrimitive?.contentOrNull == "video_stage_stats" }
             ?.let(::decodeBody)
+
+    /** Rotulación de un flujo sin dato de transporte (SPEC-002 R26). */
+    private const val NO_ROUTE = "—"
 
     /** Rótulo compacto de una etapa para el HUD. */
     fun shortLabel(stage: String): String = STAGE_SHORT_LABELS[stage] ?: stage
@@ -123,17 +137,21 @@ object VideoStageStatsCodec {
         return if (us >= US_PER_MS) "%.1f ms".format(us / US_PER_MS.toDouble()) else "$us µs"
     }
 
-    /** CR-075: línea de detalles del HUD con solo lo conocido: `Acel. HW: sí ·
-     * Trans: UDP · E: 854×480 · S: 960×540`; null sin ningún dato. `transport`
-     * ya llega rotulada por el llamante (UDP/TCP o null sin decisión). */
+    /** CR-146 (SPEC-002 R26): línea de detalles del HUD con el transporte de
+     * cada flujo y solo lo conocido: `Vídeo: LAN·UDP · Audio: LAN · Inputs: BT
+     * · HW: sí · E: 854×480 · S: 960×540`. Un flujo sin dato se rotula «—».
+     * `HW` es el backend del encoder activo del Plugin, `E` la entrada al
+     * encoder (pre-escala) y `S` la salida del stream. */
     fun formatDetails(
         metrics: VideoStageStatsMessage,
-        transport: String? = null,
+        routes: StreamRoutes = StreamRoutes(),
     ): String? {
         val parts =
             buildList {
+                add("Vídeo: ${routes.video ?: NO_ROUTE}")
+                add("Audio: ${routes.audio ?: NO_ROUTE}")
+                add("Inputs: ${routes.inputs ?: NO_ROUTE}")
                 metrics.hardwareEncoder?.let { add("HW: ${if (it) "sí" else "no"}") }
-                transport?.let { add("Trans: $it") }
                 dimsText(metrics.inputWidth, metrics.inputHeight)?.let { add("E: $it") }
                 dimsText(metrics.outputWidth, metrics.outputHeight)?.let { add("S: $it") }
             }

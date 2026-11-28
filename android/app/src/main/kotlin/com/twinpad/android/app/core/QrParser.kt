@@ -10,6 +10,8 @@ data class QrPayload(
     val serverAddr: String,
     val serverPort: Int,
     val token: String,
+    /** CR-144 (SPEC-012 R2): dirección BT del Servidor; `null` = sin canal BT. */
+    val btAddr: String? = null,
 )
 
 object QrParser {
@@ -29,6 +31,13 @@ object QrParser {
     private const val KEY_ADDR: String = "s"
     private const val KEY_PORT: String = "p"
     private const val KEY_TOKEN: String = "t"
+    private const val KEY_BT: String = "b"
+
+    /** Longitud de `AA:BB:CC:DD:EE:FF` (SPEC-001 §4.1, CR-144). */
+    private const val BT_ADDR_LEN: Int = 17
+
+    /** Forma canónica de la dirección BT: 6 pares hexadecimales en mayúsculas. */
+    private val BT_ADDR_PATTERN: Regex = Regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
 
     /** Valida el contenido crudo del QR y devuelve el payload (E5 si falla). */
     fun parse(raw: String): QrPayload {
@@ -41,7 +50,15 @@ object QrParser {
         validateAddr(addr)
         validatePort(port)
         validateToken(token)
-        return QrPayload(serverAddr = addr, serverPort = port, token = token)
+        pairs.btAddr?.let(::validateBtAddr)
+        return QrPayload(serverAddr = addr, serverPort = port, token = token, btAddr = pairs.btAddr)
+    }
+
+    /** `b` opcional: MAC canónica en mayúsculas; cualquier otra forma → E5. */
+    private fun validateBtAddr(addr: String) {
+        if (addr.length != BT_ADDR_LEN || !BT_ADDR_PATTERN.matches(addr)) {
+            throw PairingException(PairingError.QrInvalid)
+        }
     }
 
     /** Valida el token: base64url sin relleno, decodifica exactamente 32 bytes. */
@@ -54,6 +71,7 @@ object QrParser {
         var addr: String? = null
         var port: Int? = null
         var token: String? = null
+        var btAddr: String? = null
     }
 
     /** Extrae s/p/t; clave duplicada, extra o valor vacío → E5 (§4.1). */
@@ -74,6 +92,7 @@ object QrParser {
                 KEY_ADDR -> pairs.addr = value
                 KEY_PORT -> pairs.port = value.toIntOrNull()
                 KEY_TOKEN -> pairs.token = value
+                KEY_BT -> pairs.btAddr = value
                 else -> throw PairingException(PairingError.QrInvalid) // clave extra
             }
         }

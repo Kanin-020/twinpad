@@ -7,13 +7,13 @@
 |---|---|
 | ID | SPEC-002 |
 | Title | App Android: escaneo del QR y pantalla de Pairing |
-| Version | 1.16.0 |
+| Version | 1.18.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002; selección de Plugin de REQ-004/005/006 (CR-010) |
 | Realized by | DES-002 (implementado en `android/app`; decodificador de cámara diferido — §14) |
 | Verified by | TEST-010 … TEST-014, TEST-053, TEST-055, TEST-059, TEST-069, TEST-078, TEST-089, TEST-0124, TEST-0130, TEST-0131, TEST-0134, TEST-0177, TEST-0180, TEST-0181, TEST-0182, TEST-0214, TEST-0237, TEST-0238 (registrados en `testing/traceability.md`) |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-11-28 |
 
 ## 1. Purpose
 
@@ -192,7 +192,9 @@ La app muestra exactamente estas cadenas, no el campo `message` del `pair_error`
   - Con dato, un brillo de 36° recorre el arco lleno en sentido horario de forma continua, una vuelta cada 1800 ms (estilo carga de batería): es la señal de que la lectura sigue viva aunque el valor no cambie. El brillo nunca se dibuja sobre la pista vacía; con «—» el anillo queda quieto. Se detiene mientras el gauge no está visible (hoja plegada, vista oculta o actividad en segundo plano) y se reanuda al volver a mostrarse.
   - Ver TEST-0177, TEST-0180, TEST-0181, TEST-0182.
 - **R24 (CR-102):** «Desconectar dispositivo» envía `pair_revoke` (SPEC-001 §4.2/§8.3) con `session_id` y proof HMAC "twinpad.v1 revoke" en un socket nuevo como primera línea y a continuación olvida la vinculación local; la UI vuelve a U1 sin esperar el `pair_ack`. El envío es best-effort: si la red falla, la vinculación local se olvida igual y el servidor conserva la ligadura hasta que se revoque desde la PC. Ver TEST-0195.
-- **R25 (CR-142):** el drawer de ajustes incluye la sección «Transporte» con las opciones Auto, Bluetooth y LAN; el resto de los ajustes del drawer conserva su sitio y su comportamiento (resolución R17, escalado R12, volumen de audio, HUD y controles R18, distribución Nintendo R19).
+- **R25 (CR-142, revisado por CR-146):** el drawer de ajustes incluye la sección «Transporte» con las opciones Auto, Bluetooth y LAN; el resto de los ajustes del drawer conserva su sitio y su comportamiento (resolución R17, escalado R12, volumen de audio, HUD y controles R18, distribución Nintendo R19). La opción decide la ruta de control e inputs (SPEC-004 §8.3) y la sesión (SPEC-012): Bluetooth es solo control e inputs; el vídeo y el audio de la Segunda pantalla viajan siempre por LAN (SPEC-003/SPEC-005) y la app declara la ruta con `media_route` (SPEC-003 §4.1).
+- **R26 (CR-146):** la línea de detalles de «Métricas avanzadas» atribuye cada flujo a su transporte con solo lo conocido — `Vídeo: LAN·UDP`, `Vídeo: LAN·TCP` o `Vídeo: —`; `Audio: LAN` o `Audio: —`; `Inputs: BT`, `Inputs: LAN` o `Inputs: —` — junto a `HW: sí|no` (backend del encoder activo del Plugin), `E: ancho×alto` (entrada al encoder, pre-escala) y `S: ancho×alto` (salida del stream). Un dato ausente no se inventa y la línea no se muestra sin datos.
+  - **`Inputs` (CR-148)** rotula el medio real de los `input_report`: `BT` cuando la sesión enlazada viaja por el canal SPP de Bluetooth (SPEC-012) o cuando la ruta del gamepad es el HID de Bluetooth (SPEC-004 §8.3), `LAN` cuando la ruta es la sesión, `—` sin ruta. La preferencia de R25 no se rotula: si el canal elegido no está operativo, se muestra la ruta vigente.
   - «Transporte» es preferencia local persistente `transport_mode` con default **Auto**; una clave ausente o desconocida equivale a Auto (sin migración).
   - **Auto** conserva la política de ruta vigente (SPEC-004 §8.3): BT HID operativo primero, LAN como respaldo.
   - **Bluetooth** prefiere la ruta BT mientras el canal HID esté operativo y cae a LAN con sesión viva cuando no lo esté.
@@ -300,6 +302,8 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.11.0 | 2026-11-01 | Buffy (agente) (CR-060) | Entrada manual del código de vinculación sin cámara (§3, §4, §8.4, §9-E5, §10, §11-R20); wire y criptografía sin cambios; TEST-0124 |
 | 1.12.0 | 2026-11-01 | Buffy (agente) (CR-056 + CR-057) | U6 «Reconectando»: corte en U4 entra a U6 e intenta `pair_resume` mientras la retención de 60 000 ms viva (SPEC-001 §8.2); U2→U3 y U1→U3 resuelta `s` vía mDNS (SPEC-009) antes de abrir TCP; TEST-0130/0131/0134 |
 | 1.14.0 | 2026-11-26 | Buffy (agente) (CR-121) | R23: notificación de la sesión visible en segundo plano — permiso `POST_NOTIFICATIONS` pedido al entrar en sesión y texto que distingue transmisión (V1/V2) de sesión conectada; TEST-0214 |
+| 1.17.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | R25 revisada (Bluetooth = solo control e inputs; medios siempre LAN) y R26 nueva: transporte por flujo en «Métricas avanzadas» junto a `HW`/`E`/`S` |
+| 1.18.0 | 2026-11-28 | Owner + Buffy (agente) (CR-148) | R26: `Inputs:` rotula la ruta real de los `input_report` (sesión SPP de Bluetooth o HID de Bluetooth), nunca la preferencia del drawer; TEST-0259 |
 | 1.15.0 | 2026-11-26 | Buffy (agente) (CR-102) | R24/§6: «Desconectar dispositivo» envía `pair_revoke` en un socket nuevo y olvida la vinculación sin esperar `pair_ack`; TEST-0195 |
 | 1.16.0 | 2026-11-27 | Buffy (agente) (CR-142) | §5 + R25: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, persistente y aplicada a la ruta de SPEC-004 §8.3, con aviso en vivo cuando la opción elegida no tiene canal operativo; TEST-0237/0238 |
 | 1.13.0 | 2026-11-06 | Buffy (agente) (CR-085 + CR-086) | R22 definitiva: cuatro anillos compactos GPU · CPU · RAM · VRAM con color propio, FPS grande y temps CPU/GPU; FAN se retira de la UI; VRAM como RAM (usada al centro, arco usada/total) con «—» sin par válido, transición circular de 700 ms y brillo de carga continuo de 1800 ms que solo corre con dato y vista visible (v2); TEST-0177/0180/0181/0182 |

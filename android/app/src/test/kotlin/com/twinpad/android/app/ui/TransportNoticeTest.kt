@@ -1,5 +1,6 @@
 package com.twinpad.android.app.ui
 
+import com.twinpad.android.app.hid.InputTransport
 import com.twinpad.android.app.hid.TransportMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -49,6 +50,33 @@ class TransportNoticeTest {
         assertEquals(
             TransportNotice.NO_ROUTE,
             transportNotice(TransportMode.BLUETOOTH, TransportAvailability()),
+        )
+    }
+
+    /**
+     * TEST-0259 — CR-148 (SPEC-002 R26): «Métricas avanzadas» rotula el medio
+     * real de los `input_report`. La sesión por el canal SPP de BT manda sobre
+     * la ruta del gamepad (todo el wire va por BT) y, con sesión LAN, el HID
+     * BT operativo se rotula BT aunque la preferencia sea otra; sin ninguna
+     * ruta no hay rótulo.
+     */
+    @Test
+    fun inputsLabelFollowsTheRealRouteNotThePreference() {
+        assertEquals(
+            TransportMode.BLUETOOTH,
+            inputsTransportMode(btSession = true, gamepadRoute = InputTransport.LAN),
+        )
+        assertEquals(
+            TransportMode.BLUETOOTH,
+            inputsTransportMode(btSession = false, gamepadRoute = InputTransport.BT),
+        )
+        assertEquals(
+            TransportMode.LAN,
+            inputsTransportMode(btSession = false, gamepadRoute = InputTransport.LAN),
+        )
+        assertEquals(
+            null,
+            inputsTransportMode(btSession = false, gamepadRoute = InputTransport.NONE),
         )
     }
 

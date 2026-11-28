@@ -1,8 +1,8 @@
 //! Codec del payload del QR de vinculación — contrato canónico SPEC-001 §4.1.
 //!
-//! Formato: `twinpad://v1#s=<server_addr>&p=<server_port>&t=<token>`.
-//! Gramática estricta: claves `s`, `p`, `t` exactas, sin duplicados ni
-//! extras; token base64url sin relleno de 32 bytes. Violación → E5.
+//! Formato: `twinpad://v1#s=<server_addr>&p=<server_port>&t=<token>[&b=<bt_addr>]`.
+//! Gramática estricta: claves `s`, `p`, `t` y la opcional `b` (CR-144), sin
+//! duplicados ni extras; token base64url sin relleno de 32 bytes. Violación → E5.
 
 use crate::error::{PairError, PairResult};
 use base64::Engine;
@@ -23,17 +23,27 @@ pub struct QrPayload {
     pub server_port: u16,
     /// Token de sesión en base64url canónico (decodifica 32 bytes).
     pub token: String,
+    /// Dirección MAC del adaptador Bluetooth del Servidor PC (CR-144,
+    /// SPEC-012). `None` = el Servidor no publica el canal BT.
+    pub bt_addr: Option<String>,
 }
+
+/// Longitud exacta de una dirección MAC con separadores (`AA:BB:CC:DD:EE:FF`).
+pub const BT_ADDR_LEN: usize = 17;
 
 /// Codifica el payload al URI canónico (orden fijo `s`, `p`, `t`).
 ///
 /// # Panics
 /// Nunca: `format!` sobre strings ya validadas en `parse`/construcción.
 pub fn format(payload: &QrPayload) -> String {
-    format!(
+    let base = format!(
         "{}s={}&p={}&t={}",
         SCHEME, payload.server_addr, payload.server_port, payload.token
-    )
+    );
+    match &payload.bt_addr {
+        Some(bt) => format!("{base}&b={bt}"),
+        None => base,
+    }
 }
 
 /// Decodifica y valida estrictamente el URI del QR (SPEC-001 §4.1).
@@ -46,6 +56,7 @@ pub fn parse(raw: &str) -> PairResult<QrPayload> {
     let mut server_addr: Option<String> = None;
     let mut server_port: Option<String> = None;
     let mut token: Option<String> = None;
+    let mut bt_addr: Option<String> = None;
 
     for part in rest.split('&') {
         let (key, value) = part.split_once('=').ok_or(PairError::MalformedQr)?;
@@ -71,6 +82,12 @@ pub fn parse(raw: &str) -> PairResult<QrPayload> {
                 }
                 token = Some(value.to_string());
             }
+            "b" => {
+                if bt_addr.is_some() {
+                    return Err(PairError::MalformedQr);
+                }
+                bt_addr = Some(value.to_string());
+            }
             _ => return Err(PairError::MalformedQr), // clave extra
         }
     }
@@ -87,12 +104,35 @@ pub fn parse(raw: &str) -> PairResult<QrPayload> {
         return Err(PairError::MalformedQr);
     }
     validate_token(&token)?;
+    if let Some(bt) = &bt_addr {
+        validate_bt_addr(bt)?;
+    }
 
     Ok(QrPayload {
         server_addr,
         server_port,
         token,
+        bt_addr,
     })
+}
+
+/// Valida la dirección BT del QR (CR-144): `AA:BB:CC:DD:EE:FF` canónica,
+/// hexadecimal en mayúsculas. Cualquier otra forma → E5.
+pub fn validate_bt_addr(addr: &str) -> PairResult<()> {
+    if addr.len() != BT_ADDR_LEN {
+        return Err(PairError::MalformedQr);
+    }
+    for (index, byte) in addr.bytes().enumerate() {
+        let is_separator = matches!(index, 2 | 5 | 8 | 11 | 14);
+        if is_separator {
+            if byte != b':' {
+                return Err(PairError::MalformedQr);
+            }
+        } else if !byte.is_ascii_digit() && !(b'A'..=b'F').contains(&byte) {
+            return Err(PairError::MalformedQr);
+        }
+    }
+    Ok(())
 }
 
 /// Decodifica el token (base64url sin relleno) a bytes crudos.
@@ -134,6 +174,7 @@ mod tests {
             server_addr: ADDR.to_string(),
             server_port: 8420,
             token: TOKEN.to_string(),
+            bt_addr: None,
         }
     }
 
@@ -206,6 +247,47 @@ mod tests {
     fn token_non_base64url_is_e5() {
         let uri = format!("{SCHEME}s={ADDR}&p=8420&t=not@base64!!");
         assert_eq!(parse(&uri), Err(PairError::MalformedQr));
+    }
+
+    // TEST-0240 — verifies SPEC-001 §4.1 (`b` opcional) y SPEC-012 R2 (CR-144).
+    const BT: &str = "F8:89:D2:AE:DE:7A";
+
+    #[test]
+    fn bt_addr_is_optional_and_canonical() {
+        let with_bt = QrPayload {
+            bt_addr: Some(BT.to_string()),
+            ..sample()
+        };
+        let uri = format(&with_bt);
+        assert_eq!(uri, format!("{SCHEME}s={ADDR}&p=8420&t={TOKEN}&b={BT}"));
+        assert_eq!(parse(&uri).unwrap(), with_bt);
+        // Sin `b` el URI no cambia respecto a la versión anterior.
+        assert!(!format(&sample()).contains("&b="), "sin BT no se publica b");
+        assert_eq!(parse(&format(&sample())).unwrap().bt_addr, None);
+    }
+
+    #[test]
+    fn bt_addr_order_is_free() {
+        let uri = format!("{SCHEME}b={BT}&t={TOKEN}&s={ADDR}&p=8420");
+        assert_eq!(parse(&uri).unwrap().bt_addr, Some(BT.to_string()));
+    }
+
+    #[test]
+    fn malformed_bt_addr_is_e5() {
+        let bad = [
+            "f8:89:d2:ae:de:7a",    // minúsculas no canónicas
+            "F8-89-D2-AE-DE-7A",    // separador incorrecto
+            "F8:89:D2:AE:DE",       // corta
+            "F8:89:D2:AE:DE:7A:00", // larga
+            "F8:89:D2:AE:DE:ZZ",    // no hexadecimal
+            "F889D2AEDE7A0000",     // sin separadores
+        ];
+        for value in bad {
+            let uri = format!("{SCHEME}s={ADDR}&p=8420&t={TOKEN}&b={value}");
+            assert_eq!(parse(&uri), Err(PairError::MalformedQr), "{value}");
+        }
+        let duplicate = format!("{SCHEME}s={ADDR}&p=8420&t={TOKEN}&b={BT}&b={BT}");
+        assert_eq!(parse(&duplicate), Err(PairError::MalformedQr));
     }
 
     #[test]

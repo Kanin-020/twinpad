@@ -80,7 +80,18 @@ class TcpPairingClient(
     fun connect(
         addr: String,
         port: Int,
+        initialLine: String? = null,
     ) {
+        if (initialLine != null) {
+            // AUTO LAN→BT: `pair_request`/`pair_resume` ya estaba encolado por el
+            // primer intento y sobrevive al fallo (el socket nunca llegó a
+            // asignarse). Se sustituye por esta copia explícita; si no, el
+            // servidor vería dos Handshakes con el mismo token (el segundo, E3).
+            heldWrite = null
+            while (true) {
+                if (pendingWrites.tryReceive().getOrNull() == null) break
+            }
+        }
         readerJob =
             scope.launch {
                 // CR-056: la vida del socket abarca TODO el bloque (el closing
@@ -96,6 +107,10 @@ class TcpPairingClient(
                     socket = pairingSocket
                     connectedHost = addr
                     startWriter(pairingSocket)
+                    // AUTO LAN→BT: el primer intento ya pudo vaciar la cola al
+                    // cerrarse; al reconectar, repite explícitamente el primer
+                    // mensaje de Handshake por el nuevo socket.
+                    if (initialLine != null) send(initialLine)
                     val reader = pairingSocket.getInputStream().bufferedReader()
                     readSessionLines(pairingSocket, reader)
                 } catch (e: java.io.IOException) {

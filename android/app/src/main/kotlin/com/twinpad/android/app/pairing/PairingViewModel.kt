@@ -18,11 +18,13 @@ import com.twinpad.android.app.core.PairingUiState
 import com.twinpad.android.app.core.PendingLinkRequest
 import com.twinpad.android.app.hid.InputTransport
 import com.twinpad.android.app.hid.TransportMode
+import com.twinpad.android.app.pairing.network.BtSessionBridge
 import com.twinpad.android.app.pairing.network.TcpPairingClient
 import com.twinpad.android.app.ui.AndroidSettingsStore
 import com.twinpad.android.app.ui.TransportAvailability
 import com.twinpad.android.app.ui.applyPhoneAudioRoute
 import com.twinpad.android.app.ui.bitrateForResolution
+import com.twinpad.android.app.ui.inputsTransportMode
 import com.twinpad.android.app.wire.CameraRequestCodec
 import com.twinpad.android.app.wire.GameListCodec
 import com.twinpad.android.app.wire.HostMetricsCodec
@@ -97,6 +99,13 @@ internal class PairingViewModel(
 ) : AndroidViewModel(app) {
     private val machine = collaborators.machine
     private val network = collaborators.network
+
+    /** CR-144 (SPEC-012): canal SPP cuando el medio elegido es Bluetooth. */
+    private val btBridge = BtSessionBridge(getApplication())
+
+    /** CR-144: datos que permiten repetir el Handshake por BT si falla LAN en AUTO. */
+    private var autoFallbackBt: String? = null
+    private var autoFallbackHandshake: String? = null
     private val streamMachine = collaborators.streamMachine
     private val audioMachine = collaborators.audioMachine
     private val gamepad = collaborators.gamepad
@@ -212,6 +221,21 @@ internal class PairingViewModel(
      * reenvío reinicia el encoder y fuerza IDR). */
     private var lastNativeBitrateSentKbps: Int? = null
 
+    /** Sesión cuya `media_route` ya se declaró (SPEC-003 §4.1, CR-146). */
+    private var mediaRouteSession: String? = null
+
+    /** `video_config` del drawer (SPEC-003 §4.1); solo tiene sentido en LAN. */
+    private val sendVideoConfig: (Int?) -> Unit = { fallbackBitrate ->
+        val settings = AndroidSettingsStore(getApplication()).load()
+        network.send(
+            if (fallbackBitrate == null) {
+                settings.videoConfigLine()
+            } else {
+                settings.videoConfigLine(fallbackBitrate)
+            },
+        )
+    }
+
     /** CR-087: «Nativa» (0/0) no fija resolución propia, así que el bitrate
      * sigue a la dimensión anunciada en `stream_start`. Función-propiedad por
      * el umbral de funciones de detekt. */
@@ -220,7 +244,7 @@ internal class PairingViewModel(
         val target = bitrateForResolution(width, height)
         if ((settings.width == 0 && settings.height == 0) && target != lastNativeBitrateSentKbps) {
             lastNativeBitrateSentKbps = target
-            network.send(settings.videoConfigLine(target))
+            sendVideoConfig(target)
         }
     }
 
@@ -233,6 +257,8 @@ internal class PairingViewModel(
                 streamMachine,
                 streamStats,
                 { AndroidSettingsStore(getApplication()).load().videoConfigLine() },
+                // CR-146: por BT la sesión no abre canal media.
+                { btBridge.isActive },
             ),
             currentStreamState = { _streamState.value },
             setStreamState = { state -> _streamState.value = state },
@@ -280,7 +306,8 @@ internal class PairingViewModel(
     val hostMetrics: StateFlow<com.twinpad.android.app.wire.HostMetrics?> = _hostMetrics
 
     /** Audio del stream (SPEC-005 §5), ver [AudioSessionController]. */
-    private val audio = AudioSessionController(audioMachine, playback, streamStats)
+    private val audio =
+        AudioSessionController(audioMachine, playback, streamStats, ensurePhoneRoute = { applyPlaybackRoute() })
     val audioState: StateFlow<com.twinpad.android.app.audio.AudioState> = audio.audioState
 
     init {
@@ -292,6 +319,22 @@ internal class PairingViewModel(
         // Main (ENG P10: el efecto pesado vive en el hilo correcto).
         viewModelScope.launch(Dispatchers.Default) {
             network.lines.collect { line ->
+                // CR-144: en AUTO la LAN puede no existir (Wi-Fi apagado) aunque
+                // el QR traiga canal BT. Un `null` es el fallo del intento LAN:
+                // se abre el SPP y se reconecta por el loopback antes de
+                // declarar E1.
+                val fallbackBt = autoFallbackBt
+                if (line == null && fallbackBt != null) {
+                    Log.i("TwinpadBtSession", "LAN sin respuesta: reintento por BT")
+                    val handshakeLine = autoFallbackHandshake
+                    // Se marca antes de lanzar: dos `null` seguidos no abren dos SPP.
+                    autoFallbackBt = null
+                    autoFallbackHandshake = null
+                    viewModelScope.launch(Dispatchers.IO) {
+                        retryOverBluetooth(fallbackBt, handshakeLine)
+                    }
+                    return@collect
+                }
                 // CR-055 HB2: el heartbeat vive en la máquina de estados.
                 // La ruta de medios de U4 no debe tragarse el `ping`: el server
                 // vence HB4 a los 15 s si la app no contesta y mata la sesión.
@@ -337,6 +380,7 @@ internal class PairingViewModel(
             onSessionDisconnected()
             return
         }
+        declareMediaRoute()
         // La ruta rápida separa `type` sin parsear payloads grandes de medios.
         when (lineType(line)) {
             "games_available" -> {
@@ -427,7 +471,12 @@ internal class PairingViewModel(
                     streamStats.onFrameRejected()
                 } else {
                     mediaSession.onStreamStart(message, line)
-                    adjustNativeBitrate(message.width, message.height)
+                    if (btBridge.isActive) {
+                        // SPEC-013 R4: ruta BT → techo fijo, sin escalar a 1080p.
+                        sendVideoConfig(null)
+                    } else {
+                        adjustNativeBitrate(message.width, message.height)
+                    }
                 }
             }
             "stream_stop" -> {
@@ -482,7 +531,7 @@ internal class PairingViewModel(
         AndroidSettingsStore(getApplication()).save(settings)
         // CR-087: un envío explícito del drawer rearma el ajuste de «Nativa».
         lastNativeBitrateSentKbps = null
-        network.send(settings.videoConfigLine())
+        sendVideoConfig(null)
     }
 
     /** SPEC-004 §7: un cambio de la superficie táctil genera un
@@ -566,6 +615,18 @@ internal class PairingViewModel(
         } else {
             network.disconnect()
             feed(PairingEvent.Cancelled)
+        }
+    }
+
+    /** Abre BT una sola vez después de fallar LAN en AUTO y reenvía el Handshake.
+     * Bloquea: solo se invoca desde IO. (Propiedad de función: detekt
+     * TooManyFunctions.) */
+    private val retryOverBluetooth: (String, String?) -> Unit = { btAddr, handshakeLine ->
+        val localPort = btBridge.start(btAddr)
+        if (localPort != null) {
+            network.connect(BtSessionBridge.LOOPBACK, localPort, handshakeLine)
+        } else {
+            feed(PairingEvent.WireMessage(null))
         }
     }
 
@@ -657,6 +718,26 @@ internal class PairingViewModel(
         }
     }
 
+    /** CR-146 (SPEC-002 R26) / CR-148: medio real de los `input_report` — el
+     * canal de la sesión (SPP = BT) o la ruta HID que elige `HandoverPolicy`.
+     * No es la preferencia del drawer: si el canal elegido no está operativo,
+     * la ruta vigente manda (CR-142). `AUTO` nunca es un resultado. */
+    val inputsTransport: () -> TransportMode? = {
+        inputsTransportMode(btBridge.isActive, gamepadSwitcher.route())
+    }
+
+    /** CR-146 (SPEC-003 §4.1): declara una vez por sesión qué transporte
+     * consume medios. Con el canal SPP activo la sesión es BT y el Servidor
+     * no emite audio ni vídeo para ella; si no, la ruta es LAN. */
+    private val declareMediaRoute: () -> Unit = {
+        val linked = _uiState.value as? PairingUiState.Linked
+        if (linked != null && mediaRouteSession != linked.sessionId) {
+            mediaRouteSession = linked.sessionId
+            val route = if (btBridge.isActive) "bt" else "lan"
+            network.send("{\"type\":\"media_route\",\"route\":\"$route\"}")
+        }
+    }
+
     /** Ejecuta los [Effect]s de la máquina en orden (DES-002 §4).
      * (Lambda, patrón de [handleKeyboardRequest]: detekt TooManyFunctions.) */
     private val executeEffect: (Effect) -> Unit = { effect ->
@@ -673,20 +754,56 @@ internal class PairingViewModel(
                     _cameraEffects.tryEmit(effect) // Activity lanza el diálogo del SO
                 }
 
-            is Effect.Connect ->
+            is Effect.Connect -> {
+                val btAddr = effect.btAddr
+                val overBt = btAddr != null && transportMode.value == TransportMode.BLUETOOTH
+                // Configurar sincrónicamente antes de lanzar la conexión: un
+                // rechazo rápido de LAN puede emitir `null` antes de que corra IO.
+                autoFallbackBt =
+                    if (!overBt && transportMode.value == TransportMode.AUTO) btAddr else null
+                autoFallbackHandshake = effect.handshakeLine
                 // CR-057 (SPEC-009 §6): la conexión pasa por el resolver en
                 // cada intento (also en la reanudación CR-056). Falla del
                 // resolver con timeout = señal E1 determinista.
                 viewModelScope.launch(Dispatchers.IO) {
-                    val target = collaborators.resolveServerHost(effect.addr, effect.port)
-                    if (target != null) {
-                        network.connect(target.first, target.second)
+                    // CR-144 (SPEC-012 R3): con medio Bluetooth y `b` en el QR,
+                    // la sesión va por SPP; el wire y los timeouts no cambian.
+                    Log.i(
+                        "TwinpadBtSession",
+                        "conexión: medio=${if (overBt) "BT" else "LAN"} bt=${btAddr ?: "-"} " +
+                            "modo=${transportMode.value} host=${effect.addr}:${effect.port}",
+                    )
+                    if (overBt) {
+                        autoFallbackBt = null
+                        autoFallbackHandshake = null
+                        val localPort = btBridge.start(btAddr)
+                        Log.i("TwinpadBtSession", "canal SPP local puerto=$localPort")
+                        if (localPort != null) {
+                            network.connect(BtSessionBridge.LOOPBACK, localPort)
+                        } else {
+                            // BT-2: sin enlace no hay servidor alcanzable (E1).
+                            feed(PairingEvent.WireMessage(null))
+                        }
                     } else {
-                        feed(PairingEvent.WireMessage(null))
+                        val target = collaborators.resolveServerHost(effect.addr, effect.port)
+                        val fallback = autoFallbackBt
+                        if (target != null) {
+                            network.connect(target.first, target.second)
+                        } else if (fallback != null) {
+                            retryOverBluetooth(fallback, effect.handshakeLine)
+                        } else {
+                            feed(PairingEvent.WireMessage(null))
+                        }
                     }
                 }
+            }
             is Effect.SendLine -> network.send(effect.line)
-            is Effect.Disconnect -> network.disconnect()
+            is Effect.Disconnect -> {
+                autoFallbackBt = null
+                autoFallbackHandshake = null
+                btBridge.stop()
+                network.disconnect()
+            }
             is Effect.StartCamera, is Effect.StopCamera, is Effect.ShowError ->
                 _cameraEffects.tryEmit(effect)
         }
@@ -711,6 +828,7 @@ internal class PairingViewModel(
         resumeJob?.cancel()
         mediaSession.close()
         playback.release()
+        btBridge.stop()
         network.shutdown()
         // CR-059: liberar el perfil BT HID si quedó armado.
         gamepadSwitcher.shutdown()

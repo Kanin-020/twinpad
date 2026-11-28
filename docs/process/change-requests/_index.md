@@ -4,7 +4,7 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-144 |
+| CR | CR-149 |
 
 ## Open / In review
 
@@ -149,6 +149,11 @@
 | CR-003 | PCM de audio del juego vía SDK: canal IPC separado, callback y prioridad video/drop-old | SPEC-005, SPEC-006, REQ-006 | 2026-10-17 | [CR-003-sdk-audio-pcm.md](CR-003-sdk-audio-pcm.md) |
 | CR-004 | Adaptador experimental Cemu para prueba semi-real de Twinpad | CTX, ARCH, SPEC-006 | 2026-10-17 | [CR-004-cemu-experimental-integration.md](CR-004-cemu-experimental-integration.md) |
 | CR-005 | Flujo experimental Cemu: conexión, DRC e inputs | SPEC-004/006, ARCH, DES-004 | 2026-10-18 | [CR-005-cemu-automatic-drc-and-input.md](CR-005-cemu-automatic-drc-and-input.md) |
+| CR-144 | Canal de sesión por Bluetooth clásico (SPP) con el wire de SPEC-001 y dirección BT en el QR | SPEC-001, SPEC-012, ARCH | 2026-11-27 | [CR-144-bt-session-channel-control.md](CR-144-bt-session-channel-control.md) |
+| CR-145 | Túnel de vídeo por el canal Bluetooth con techo 640×360 / 800 kbps | SPEC-013, SPEC-012, SPEC-003 | 2026-11-27 | [CR-145-bt-video-tunnel.md](CR-145-bt-video-tunnel.md) |
+| CR-148 | `Inputs:` de «Métricas avanzadas» rotula el medio real de los `input_report` (SPP o HID de Bluetooth), no la preferencia de transporte | SPEC-002 R26 | 2026-11-28 | [CR-148-hud-inputs-route-label.md](CR-148-hud-inputs-route-label.md) |
+| CR-147 | «Métricas avanzadas» en tiempo real: detalles del HUD cada ≤1 s y `HW` = backend vigente (ventana de métricas reiniciada al recrear el encoder) | SPEC-002 R26a, DES-004 §7.5 | 2026-11-28 | [CR-147-hud-metrics-realtime-details.md](CR-147-hud-metrics-realtime-details.md) |
+| CR-146 | BT solo control e inputs: se retira el túnel de medios, medios siempre por LAN, HUD con transporte por flujo y mando virtual activo por defecto | SPEC-013, SPEC-012, SPEC-003, SPEC-005, SPEC-002, SPEC-004, SPEC-010 | 2026-11-28 | [CR-146-bt-inputs-only-media-lan.md](CR-146-bt-inputs-only-media-lan.md) |
 | CR-006 | Conexión Twinpad de Cemu configurable | SPEC-006, ARCH, DES-004 | 2026-10-18 | [CR-006-configurable-cemu-connection.md](CR-006-configurable-cemu-connection.md) |
 | CR-007 | Iniciar servidor Twinpad y mostrar QR en Cemu | SPEC-006, ARCH, DES-004 | 2026-10-18 | [CR-007-cemu-start-server-and-show-qr.md](CR-007-cemu-start-server-and-show-qr.md) |
 | CR-008 | Captura automática y oculta del DRC para Twinpad | SPEC-006, ARCH, DES-004 | 2026-10-18 | [CR-008-automatic-hidden-drc-capture.md](CR-008-automatic-hidden-drc-capture.md) |

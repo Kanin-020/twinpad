@@ -7,13 +7,13 @@
 |---|---|
 | ID | SPEC-001 |
 | Title | Pairing por QR y Handshake de sesión autenticada |
-| Version | 1.5.2 |
+| Version | 1.6.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002 |
 | Realized by | DES-001 (núcleo puro implementado en `core/`; adaptadores TCP/servidor pendientes) |
-| Verified by | TEST-001 … TEST-009, TEST-0120 … TEST-0130, TEST-0195 (registrados en `testing/traceability.md`) |
-| Last updated | 2026-11-26 |
+| Verified by | TEST-001 … TEST-009, TEST-0120 … TEST-0130, TEST-0195, TEST-0240 (registrados en `testing/traceability.md`) |
+| Last updated | 2026-11-27 |
 
 ## 1. Purpose
 
@@ -35,7 +35,7 @@ Los términos de dominio (Pairing, QR de vinculación, Framebuffer, Signature HI
 
 - Servidor PC activo y escuchando en la LAN (checked: kernel TCP en el endpoint publicado en el QR; su ausencia produce E1 y cubre REQ-001 AC-3).
 - Dispositivo Android 12+ (CTX-C1) con cámara operativa; (la UI de escaneo se define en otro SPEC).
-- PC y celular en la misma LAN (CTX-C2, CTX-A1). El Handshake no se define en este SPEC sobre ningún otro transporte (ADR-002).
+- PC y celular en la misma LAN (CTX-C2, CTX-A1) o enlazados por Bluetooth clásico emparejado en el SO. El Handshake se define sobre TCP en la LAN y sobre el canal de sesión Bluetooth de SPEC-012 (CR-144); sobre ningún otro transporte.
 
 ## 4. Inputs
 
@@ -49,10 +49,13 @@ El QR contiene una única cadena URI con el formato:
 | `s` | server_addr | string: dirección IPv4/IPv6 del Servidor PC en la LAN (o `twinpad.local.` vía mDNS), 1–253 chars | yes |
 | `p` | server_port | integer 1024–65535 | yes |
 | `t` | token | base64url (RFC 4648 §5, sin relleno), decodifica exactamente 32 bytes (43 chars) | yes |
+| `b` | bt_addr | dirección MAC del adaptador Bluetooth del Servidor PC: `AA:BB:CC:DD:EE:FF`, hexadecimal en mayúsculas, 17 chars | no (CR-144) |
 
 El nombre `twinpad.local.` de `s` se resuelve vía mDNS/DNS-SD (SPEC-009): el Servidor PC anuncia `_twinpad._tcp.local.` mientras su socket de control escucha; sin mDNS operativo el payload requiere IP literal y el anuncio es best-effort (sin efecto en el Handshake).
 
 Reglas del payload: esquema `twinpad://v1` obligatorio; pares `clave=valor` tras `#`; el orden es libre; duplicar una clave o incluir una clave extra es inválido (→ E5).
+
+`b` es opcional y solo aparece cuando el Servidor publica el canal de sesión Bluetooth de SPEC-012; su ausencia significa que ese medio no está disponible. Un `b` presente con formato inválido es E5. Cuando el QR lleva `b`, el Handshake puede ejecutarse sobre el canal de SPEC-012 además de sobre TCP.
 
 ### 4.2 Mensajes del Handshake
 
@@ -359,6 +362,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.2.0 | 2026-11-01 | Buffy (agente) | CR-056: reanudación del canal de control — estado S4, mensaje `pair_resume` (§4.2) con proof sobre "twinpad.v1 resume", retención 60 000 ms y `session_id` preservado; TEST-0128/0129/0130 |
 | 1.5.1 | 2026-11-26 | Buffy (agente) | CR-102: `pair_revoke` (app → servidor, primera línea de socket nuevo) con proof "twinpad.v1 revoke"; §8.3 borra registro/retención y responde `pair_ack`, E3 sin efectos si es inválido; TEST-0195 |
 | 1.5.2 | 2026-11-26 | Owner + Buffy (agente) (CR-130) | §12: contrato de estado `virtual_pad_state` del mando virtual por sesión, detallado en SPEC-006; TEST-0226/0227 |
+| 1.6.0 | 2026-11-27 | Owner + Buffy (agente) (CR-144) | §3: el Handshake también se define sobre el canal Bluetooth de SPEC-012; §4.1: clave opcional `b` (dirección BT del Servidor) y E5 si está malformada; TEST-0240 |
 | 1.5.0 | 2026-11-12 | Buffy (agente) | CR-100: §8.2 reinstala la credencial media en un resume si falta tras vencer la retención |
 | 1.4.0 | 2026-11-12 | Buffy (agente) | CR-099: HB7 (heartbeat por socket, reinicio tras `pair_resume`); §8.2 primera línea de socket nueva limitada y estado tras reanudar; TEST-0189/0190 |
 | 1.3.0 | 2026-11-01 | Buffy (agente) | CR-057: §4.1 nota de resolución mDNS de `twinpad.local.` (SPEC-009) |

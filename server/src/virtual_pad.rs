@@ -6,10 +6,10 @@
 //! SDP de HID no transporta VID/PID (CR-095 §5 había descartado el mando
 //! virtual y CR-113 lo recupera como modo opcional).
 //!
-//! Solo se activa con `TWINPAD_VIRTUAL_PAD=dualsense` (o `1`) en el entorno del
-//! servidor y consume los `input_report` que llegan por la sesión LAN: si la
-//! app está usando BT HID no llega nada y el mando virtual queda en reposo
-//! (SPEC-004 §8.4). El descriptor y los reportes de feature se portan de
+//! Nace activado (CR-146): la preferencia guardada manda y, sin fichero, solo
+//! `TWINPAD_VIRTUAL_PAD=0|off|none` lo desactiva. Consume los `input_report`
+//! que llegan por la sesión LAN: si la app está usando BT HID no llega nada y
+//! el mando virtual queda en reposo (SPEC-004 §8.4). El descriptor y los reportes de feature se portan de
 //! inputtino (MIT, <https://github.com/games-on-whales/inputtino>), que a su
 //! vez documenta el descriptor USB del DualSense.
 
@@ -22,7 +22,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use twinpad_core::input::InputMsg;
 use twinpad_core::input::MotionSample;
 
-/// Variable de entorno que habilita el backend (`dualsense`, `ds5` o `1`).
+/// Variable de entorno del backend: `0|off|none` lo desactiva en el arranque
+/// sin preferencia guardada (CR-146).
 pub const ENV_VAR: &str = "TWINPAD_VIRTUAL_PAD";
 
 const UHID_PATH: &str = "/dev/uhid";
@@ -369,8 +370,8 @@ const PREFERENCE_FILE: &str = "virtual-pad";
 
 /// Mando virtual gobernable en caliente (SPEC-010 W10, CR-114).
 ///
-/// La preferencia guardada manda; si no hay fichero, decide la variable de
-/// entorno [`ENV_VAR`] (modo de arranque de CR-113). `update`/`release_all`
+/// La preferencia guardada manda; si no hay fichero, el mando nace activado y
+/// [`ENV_VAR`] solo puede desactivarlo (CR-146). `update`/`release_all`
 /// son no-ops con el mando apagado: las sesiones siguen su curso.
 pub struct VirtualPadManager {
     preference: Option<std::path::PathBuf>,
@@ -379,13 +380,16 @@ pub struct VirtualPadManager {
 }
 
 impl VirtualPadManager {
-    /// Arranca el servidor con la preferencia guardada o, si no existe, con
-    /// `TWINPAD_VIRTUAL_PAD`. Un fallo al crear el HID no aborta el server.
+    /// Arranca el servidor con la preferencia guardada o, si no existe, con el
+    /// mando activado salvo `TWINPAD_VIRTUAL_PAD=0|off|none` (CR-146). Un fallo
+    /// al crear el HID no aborta el server.
     pub fn from_environment() -> Arc<Self> {
         let preference = crate::data_dir::current_dir()
             .ok()
             .map(|dir| dir.join(PREFERENCE_FILE));
-        let wanted = read_preference(preference.as_deref()).unwrap_or_else(env_requested);
+        let wanted = read_preference(preference.as_deref())
+            .or_else(env_requested)
+            .unwrap_or(true);
         let manager = Self {
             preference,
             pad: Mutex::new(None),
@@ -478,14 +482,18 @@ impl VirtualPadManager {
     }
 }
 
-/// ¿El entorno pide el mando virtual por defecto (CR-113)?
-fn env_requested() -> bool {
-    match std::env::var(ENV_VAR) {
-        Ok(value) => matches!(
-            value.trim().to_ascii_lowercase().as_str(),
-            "dualsense" | "ds5" | "1" | "true"
-        ),
-        Err(_) => false,
+/// ¿El entorno fija el mando virtual? `Some(false)` con `0|off|none`
+/// (CR-146); `None` si la variable no está o no se reconoce.
+fn env_requested() -> Option<bool> {
+    env_requested_value(std::env::var(ENV_VAR).ok().as_deref())
+}
+
+/// Interpretación del valor de [`ENV_VAR`], separada para poder testarla.
+fn env_requested_value(raw: Option<&str>) -> Option<bool> {
+    match raw?.trim().to_ascii_lowercase().as_str() {
+        "dualsense" | "ds5" | "1" | "true" | "on" => Some(true),
+        "0" | "off" | "none" | "false" => Some(false),
+        _ => None,
     }
 }
 
@@ -867,6 +875,21 @@ mod tests {
         report[0] = DS_OUTPUT_REPORT_USB;
         assert_eq!(None, decode_uhid_output(&event(&report, 0)));
         assert_eq!(None, decode_uhid_output(&event(&report[..4], 1)));
+    }
+
+    // TEST-0256 — verifies SPEC-004 §8.4 (CR-146): sin preferencia guardada
+    // el mando nace activado y solo `0|off|none` lo desactiva; un valor
+    // desconocido no decide y el modo antiguo (`dualsense`) sigue valiendo.
+    #[test]
+    fn env_defaults_to_on_unless_explicitly_disabled() {
+        assert_eq!(None, env_requested_value(None));
+        assert_eq!(Some(false), env_requested_value(Some("0")));
+        assert_eq!(Some(false), env_requested_value(Some("off")));
+        assert_eq!(Some(false), env_requested_value(Some(" none ")));
+        assert_eq!(Some(true), env_requested_value(Some("dualsense")));
+        assert_eq!(None, env_requested_value(Some("quizá")));
+        // Sin entorno, el arranque queda activado: el fallback del manager.
+        assert!(env_requested_value(None).unwrap_or(true));
     }
 
     /// TEST-0205 (W10, CR-114): la preferencia `on`/`off` se guarda y se

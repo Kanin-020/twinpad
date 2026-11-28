@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.23.0 |
+| Version | 1.24.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
 | Realized by | DES-002, DES-004 (CR-005/CR-016/CR-017/CR-018/CR-019/CR-021, Draft) |
 | Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230 |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-11-28 |
 
 ## 1. Purpose
 
@@ -162,10 +162,10 @@ Invariant: dentro de `H1`, dos cambios del mismo elemento siempre producen repor
 ### 8.4 Mando virtual del Servidor (opcional, solo Linux; CR-113, CR-114)
 
 - **Trigger:** el Servidor PC arranca con la preferencia guardada del mando
-  virtual activada (SPEC-010 W10) o, si no hay preferencia, con
-  `TWINPAD_VIRTUAL_PAD=dualsense` (también `ds5`, `1` o `true`); el kernel debe
-  exponer `/dev/uhid` escribible. La página local lo enciende y apaga en
-  caliente (SPEC-010 W10) y un fallo de `/dev/uhid` no cambia el estado.
+  virtual (SPEC-010 W10); sin preferencia, el mando nace ACTIVADO por defecto
+  (CR-146) y solo `TWINPAD_VIRTUAL_PAD=0|off|none` lo desactiva. El kernel debe
+  exponer `/dev/uhid` escribible; si no, el Servidor sigue sin mando y el estado
+  no cambia. La página local lo enciende y apaga en caliente (SPEC-010 W10).
 - **Flow:** por cada `input_report` aceptado del dueño de inputs de la sesión el Servidor
   actualiza un DualSense virtual (report id `0x01`, 64 bytes, repetido a 100 Hz)
   con sticks, D-pad, los 12 botones —`Home` → `PS`, `extra_2` → click del
@@ -316,6 +316,7 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.15.0 | 2026-11-26 | Owner + Buffy (agente) (CR-120) | §4/§8.3: una sola ruta por reporte (BT si está operativo; si no, LAN) para que el juego no vea dos mandos; mientras hay BT, touch e inercia no llegan al Plugin |
 | 1.18.0 | 2026-11-26 | Owner + Buffy (agente) (CR-125) | §8.3: watchdog de la ronda de conexión HID — 10 s sin `CONNECTED` aborta los enlaces pendientes y reintenta con el backoff existente; TEST-0218 |
 | 1.19.0 | 2026-11-26 | Owner + Buffy (agente) (CR-128) | §8.3/§8.4: con el Plugin Cemu (`game_id` `cemu`) y sesión Linked la ruta del gamepad es LAN (el Plugin no consume el HID del sistema); BT como respaldo sin sesión; TEST-0225 |
+| 1.24.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §8.4: el mando virtual nace activado por defecto; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva y la preferencia guardada sigue mandando |
 | 1.20.0 | 2026-11-26 | Owner + Buffy (agente) (CR-130) | §8.3/§8.4: el estado del mando virtual suspende el HID BT del teléfono, fuerza inputs por LAN al DualSense y restaura BT al apagarse o terminar la sesión; TEST-0227 |
 | 1.21.0 | 2026-11-26 | Owner + Buffy (agente) (CR-131) | §8.4/§16: el Servidor lee el output report `0x02` del DualSense virtual y reenvía `motor_left`/`motor_right` al dueño de inputs como `rumble_motors`; TEST-0228/0229/0230 |
 | 1.22.0 | 2026-11-27 | Owner + Buffy (agente) (CR-141) | §8.3: el canal HID deja de renombrar el adaptador Bluetooth a «Twinpad»; el nombre del teléfono permanece el del usuario y solo se deshace una vez el renombrado heredado |

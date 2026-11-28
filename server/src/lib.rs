@@ -10,6 +10,7 @@
 
 pub mod audio;
 pub mod autostart;
+pub mod bt_channel;
 pub mod data_dir;
 pub mod device_store;
 pub mod game_media;

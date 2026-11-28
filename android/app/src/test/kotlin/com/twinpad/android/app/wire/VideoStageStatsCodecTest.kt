@@ -112,22 +112,41 @@ class VideoStageStatsCodecTest {
         assertEquals(null, metrics?.outputWidth)
     }
 
+    // TEST-0255 — verifies SPEC-002 R26 (CR-146): la línea atribuye cada flujo
+    // a su transporte (con «—» cuando no hay dato) junto a HW/E/S.
     @Test
-    fun formats_details_line_with_only_known_data() {
+    fun formats_details_line_with_each_flow_transport() {
         val line =
             """{"type":"video_stage_stats","window_ms":5000,""" +
                 """"hw":false,"in_w":854,"in_h":480,""" +
                 """"out_w":854,"out_h":480,""" +
                 """"stages":[],"events":[]}"""
         val metrics = VideoStageStatsCodec.decode(line)!!
-        val fullDetails = VideoStageStatsCodec.formatDetails(metrics, "UDP")
-        assertEquals("HW: no · Trans: UDP · E: 854×480 · S: 854×480", fullDetails)
-        // Sin transporte decidido: omite el rótulo «Trans» (hw sí está).
-        val noTransport = VideoStageStatsCodec.formatDetails(metrics)
-        assertEquals("HW: no · E: 854×480 · S: 854×480", noTransport)
-        // Sin nada conocido: null (HUD oculta la línea).
-        val legacy = VideoStageStatsMessage(5000, emptyList(), emptyList())
-        assertNull(VideoStageStatsCodec.formatDetails(legacy))
+        val lanOverUdp =
+            VideoStageStatsCodec.formatDetails(
+                metrics,
+                StreamRoutes(video = "LAN·UDP", audio = "LAN", inputs = "BT"),
+            )
+        assertEquals(
+            "Vídeo: LAN·UDP · Audio: LAN · Inputs: BT · HW: no · E: 854×480 · S: 854×480",
+            lanOverUdp,
+        )
+        // Sesión BT: los medios no viajan; los inputs sí.
+        val btOnly =
+            VideoStageStatsCodec.formatDetails(
+                metrics,
+                StreamRoutes(video = null, audio = null, inputs = "BT"),
+            )
+        assertEquals(
+            "Vídeo: — · Audio: — · Inputs: BT · HW: no · E: 854×480 · S: 854×480",
+            btOnly,
+        )
+        // Sin ningún transporte conocido: los tres flujos se rotulan «—».
+        val unknown = VideoStageStatsCodec.formatDetails(metrics)
+        assertEquals(
+            "Vídeo: — · Audio: — · Inputs: — · HW: no · E: 854×480 · S: 854×480",
+            unknown,
+        )
     }
 
     // 55 µs → «55 µs» según la unidad mínima del formateador.

@@ -172,6 +172,9 @@ internal class PairingMediaSession(
         }
 
     private fun connectIfReady() {
+        // CR-146: por BT la sesión es solo control e inputs; no hay canal
+        // media y la Segunda pantalla queda no disponible sin error.
+        if (dependencies.btInputsOnly()) return
         val connection = connectionParameters()
         if (connection == null) {
             return
@@ -249,14 +252,14 @@ internal class PairingMediaSession(
         streamStats.onFramePresented(frameNumber)
     }
 
-    /** CR-062 (SPEC-003 §4.4): cliente preferente UDP con fallback TCP;
-     * la AU 1ª autenticada define el canal vigente de la conexión. */
+    /** Ruta LAN de CR-062 (cliente UDP preferente con fallback TCP); el
+     * vídeo y el audio solo existen en sesión LAN (CR-146). */
     private fun createClient(
         connection: ConnectionParameters,
         connectionGeneration: Long,
         outputDecoder: H264SurfaceDecoder,
-    ): MediaClient =
-        UdpPreferredMediaClient(
+    ): MediaClient {
+        return UdpPreferredMediaClient(
             host = connection.host,
             sessionId = connection.credentials.sessionId,
             sessionKey = connection.credentials.sessionKey,
@@ -272,6 +275,7 @@ internal class PairingMediaSession(
                 }
             },
         )
+    }
 
     private fun onAccessUnit(
         unit: H264MediaClient.EncodedAccessUnit,
@@ -345,7 +349,8 @@ internal class PairingMediaSession(
      * sigue reintentándose cada 10 s y conserva dimensiones/`stream_start`,
      * de modo que un corte largo no deja el video muerto para siempre. */
     private fun scheduleReconnect() {
-        if (reconnectJob?.isActive == true) return
+        // CR-146: por BT no hay canal media ni reconexión que agendar.
+        if (dependencies.btInputsOnly() || reconnectJob?.isActive == true) return
         val expectedStart = streamStartLine ?: return
         val expectedSurface = surface ?: return
         reconnectJob =

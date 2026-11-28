@@ -15,6 +15,9 @@ internal class AudioSessionController(
     private val audioMachine: AudioStateMachine,
     private val playback: AudioPlayback,
     private val streamStats: StreamStats,
+    /** CR-115: fija la salida del teléfono antes del primer PCM del stream, para
+     * que la pista nunca nazca en una salida Bluetooth. */
+    private val ensurePhoneRoute: () -> Unit = {},
 ) {
     /** Estado del stream de audio (SPEC-005 §5) para la vista. */
     private val _audioState = MutableStateFlow(AudioState.INACTIVE)
@@ -36,7 +39,11 @@ internal class AudioSessionController(
         if (audioMachine.onLine(line, System.currentTimeMillis())) {
             _audioState.value = audioMachine.state
             when (lineType) {
-                "audio_start", "audio_stop" -> playback.stop()
+                "audio_start" -> {
+                    ensurePhoneRoute()
+                    playback.stop()
+                }
+                "audio_stop" -> playback.stop()
                 "audio_chunk" -> playback.drain(audioMachine.drainPending())
             }
         }

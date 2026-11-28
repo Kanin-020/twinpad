@@ -22,4 +22,6 @@ internal data class PairingMediaDependencies(
     /** CR-083 (pieza C): línea `video_config` vigente (CR-027/CR-030) —
      * la renegociación ante starve la reenvía por el canal de control. */
     val renegotiateVideoConfigLine: () -> String,
+    /** CR-146: la sesión va por el canal BT y solo transporta control/inputs. */
+    val btInputsOnly: () -> Boolean,
 )

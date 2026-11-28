@@ -123,6 +123,27 @@ class PairingStateMachineTest {
         assertEquals(PairingUiState.Linked(sessionId), m.state)
     }
 
+    // ---- TEST-0245 — CR-144 (SPEC-012 R5): la reanudación conserva el medio
+    // con el que se vinculó (BT guardado en la vinculación, `btAddr` del QR) ----
+
+    @Test
+    fun `resume from a saved bluetooth link reconnects over the same channel`() {
+        val m = PairingStateMachine()
+        assertTrue(
+            m.resumeFromLink(
+                sessionId,
+                ByteArray(32) { 9 },
+                "twinpad.local.",
+                8420,
+                "F8:89:D2:AE:DE:7A",
+            ),
+        )
+
+        val effects = m.onEvent(PairingEvent.ResumeTick(elapsedMs = 0L))
+        val connect = effects.filterIsInstance<Effect.Connect>().single()
+        assertEquals("F8:89:D2:AE:DE:7A", connect.btAddr)
+    }
+
     // ---- TEST-0193 — CR-056 fix (SPEC-001 §8.2): un tick de reintento no cierra
     // un pair_resume en vuelo; sin esto el servidor ve EOF + join UDP nuevo ----
 

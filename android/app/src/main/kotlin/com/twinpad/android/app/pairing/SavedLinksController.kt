@@ -46,8 +46,11 @@ internal class SavedLinksController(
         val saved = linkStore.loadAll().firstOrNull { it.sessionId == sessionId }
         if (active == sessionId) {
             if (saved != null) revokeLink(saved)
-            network.disconnect()
+            // CR-102: primero la máquina sale de U4 y después se cierra el
+            // socket. Al revés, el EOF del cierre se procesa como caída y
+            // programa un `pair_resume` espurio que el usuario no pidió.
             feed(PairingEvent.Cancelled)
+            network.disconnect()
         }
         linkStore.remove(sessionId)
     }
@@ -65,12 +68,13 @@ internal class SavedLinksController(
                 sessionKey = key,
                 addr = host,
                 port = machine.lastConnectPort(),
+                btAddr = machine.lastBtAddrOrNull(),
             ),
         )
     }
 
     private fun resumeLink(saved: SavedLink) {
-        if (machine.resumeFromLink(saved.sessionId, saved.sessionKey, saved.addr, saved.port)) {
+        if (machine.resumeFromLink(saved.sessionId, saved.sessionKey, saved.addr, saved.port, saved.btAddr)) {
             feed(PairingEvent.ResumeTick(0L))
         }
     }

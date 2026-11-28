@@ -31,6 +31,13 @@ mdns-sd = "0.21"
 # ENG §11: puro Rust (MIT/Apache), mantenido (tenantsports/ksni); la feature
 # `blocking` trae el API síncrono que encaja con el server std-only.
 ksni = { version = "0.3", features = ["blocking"] }
+# CR-144 (SPEC-012): perfil SPP `org.bluez.Profile1` del canal de sesión BT.
+# ENG §11: Rust puro sobre D-Bus (MIT), mantenido; ya era dependencia
+# transitiva de `ksni`, aquí se declara por uso directo.
+zbus = "5"
+# Runtime async mínimo para servir el perfil mientras el resto del Servidor
+# sigue siendo std-only (misma familia `async-io` que arrastra zbus).
+async-io = "2"
 
 [dev-dependencies]
 # Los tests de integración simulan al juego con SDK (AC-2) contra el

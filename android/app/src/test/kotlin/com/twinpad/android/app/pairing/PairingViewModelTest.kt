@@ -248,9 +248,13 @@ class PairingViewModelTest {
                             reader.readLine() // pair_proof
                             writer.write(encodeLine(HandshakeMessage.Ack(sessionId)).toByteArray())
                             writer.flush()
-                            // Mantiene el socket abierto: la sesión sigue en U4 hasta
-                            // que el usuario desconecta.
-                            Thread.sleep(5_000)
+                            // Mantiene el socket abierto: la sesión sigue en U4
+                            // hasta que el usuario desconecta (CR-102). Una
+                            // espera fija de 5 s hacía fallar el test cuando el
+                            // handshake tardaba más bajo carga.
+                            while (reader.readLine() != null) {
+                                // sin tráfico: el test desconecta antes de HB4
+                            }
                         }
                     }
                 }

@@ -6,7 +6,7 @@
 
 | Type | Next |
 |---|---|
-| SPEC | SPEC-012 |
+| SPEC | SPEC-014 |
 
 > 💡 Reserve here when creating a Draft. Numbers are never reused.
 
@@ -47,19 +47,20 @@
 | SPEC-009 | Descubrimiento mDNS/DNS-SD del Servidor PC (CR-057) | REQ-002 AC-4 | `Approved` | DES-001, DES-002 | TEST-0130, TEST-0133, TEST-0134 | [SPEC-009-mdns-discovery.md](SPEC-009-mdns-discovery.md) |
 | SPEC-010 | Interfaz local de gestión del Servidor PC (tray + página loopback, CR-061/CR-073) | REQ-001 | `Approved` | DES-005 | TEST-0135, TEST-0136, TEST-0137, TEST-0141, TEST-0142, TEST-0146 | [SPEC-010-server-local-ui.md](SPEC-010-server-local-ui.md) |
 | SPEC-011 | Reconocimiento y ajuste de controles físicos con perfil por mando (distinto del editor táctil de SPEC-008) | REQ-003 | `Approved` | `-` | TEST-0209, TEST-0210, TEST-0211, TEST-0212 | [SPEC-011-physical-gamepad-mapping.md](SPEC-011-physical-gamepad-mapping.md) |
+| SPEC-012 | Canal de sesión Bluetooth clásico (control e inputs; CR-145, medios retirados por CR-146) | REQ-002, REQ-003 (transporte) | `Approved` | DES-002 | TEST-0241, TEST-0247, TEST-0248, TEST-0254 | [SPEC-012-bt-session-channel.md](SPEC-012-bt-session-channel.md) |
 
 ## Deprecated
 
 | ID | Title | Superseded by | CR | File |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| SPEC-013 | Vídeo de la Segunda pantalla por el canal Bluetooth | — (contrato retirado) | CR-146 | [SPEC-013-bt-media-tunnel.md](SPEC-013-bt-media-tunnel.md) |
 
 ## Stats
 
 | Metric | Value |
 |---|---|
-| Active SPECs | 9 |
+| Active SPECs | 12 |
 | Approved SPECs without TEST | 0 |
-| Approved SPECs | 6 |
+| Approved SPECs | 10 |
 | SPECs whose REQ is Deprecated | 0 |
 | Last reviewed | 2026-11-01 |

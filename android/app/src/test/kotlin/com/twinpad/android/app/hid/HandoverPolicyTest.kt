@@ -73,6 +73,17 @@ class HandoverPolicyTest {
                 transportMode = TransportMode.BLUETOOTH,
             ),
         )
+        // Cemu solo consume inputs por LAN: esa ruta prevalece incluso con
+        // Bluetooth elegido, para no enviar el mando al HID que Cemu no lee.
+        assertEquals(
+            InputTransport.LAN,
+            HandoverPolicy.route(
+                lanLinked = true,
+                btReady = true,
+                preferLan = true,
+                transportMode = TransportMode.BLUETOOTH,
+            ),
+        )
         assertEquals(
             InputTransport.LAN,
             HandoverPolicy.route(

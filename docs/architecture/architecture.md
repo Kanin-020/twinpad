@@ -8,7 +8,7 @@
 | | |
 |---|---|
 | ID | ARCH |
-| Version | 1.2.0 |
+| Version | 1.2.1 |
 | Status | Draft |
 | Owner | Twinpad team |
 | Last updated | 2026-11-06 |
@@ -17,7 +17,7 @@
 
 > 💡 The system as a black box: what surrounds it. Users, external systems, protocols. One diagram (C4 level 1) + short prose. Use actor names from `product/context.md` §5.
 
-Twinpad conecta el **PC Host** (Windows, con juegos/aplicaciones) con el **Android device** (celular del usuario) sobre **WiFi LAN** y/o **Bluetooth**. El **Jugador** aparea ambos con un QR. Los juegos integran Twinpad vía **Plugin** (SDK o Config externa). El sistema NO opera fuera de la red local (v1).
+Twinpad conecta el **PC Host** (Windows, con juegos/aplicaciones) con el **Android device** (celular del usuario) sobre **WiFi LAN** y/o **Bluetooth**. El **Jugador** aparea ambos con un QR. El canal de sesión puede ir por TCP en la LAN o por el canal SPP de Bluetooth clásico (SPEC-012): el wire y la autenticación son los mismos y el Servidor los entrega al Plugin por el IPC local, que no distingue el medio. Los juegos integran Twinpad vía **Plugin** (SDK o Config externa). El sistema NO opera fuera de la red local (v1).
 
 ```mermaid
 C4Context
@@ -187,4 +187,5 @@ Regla transversal: ningún componente del lado PC importa código de Android y v
 | 0.9.0 | 2026-10-19 | Product owner + Twinpad team (CR-012) | Cemu conserva TV en PC y envía DRC/GamePad a Android en rutas independientes |
 | 1.0.0 | 2026-10-20 | Product owner + Twinpad team (CR-014) | Migra el video a H.264 OpenH264; relay PC opaco por TCP media autenticado/cifrado y MediaCodec Android |
 | 1.1.0 | 2026-10-23 | Product owner (CR-020) | Encoder H.264 hardware opt-in para Cemu, fallback OpenH264 CPU y contrato/wire H.264 invariantes |
+| 1.2.1 | 2026-11-27 | Owner + Buffy (agente) (CR-144) | Canal de sesión por Bluetooth clásico (SPP/BlueZ) con el mismo wire de SPEC-001; el Plugin y Cemu no cambian |
 | 1.2.0 | 2026-11-06 | Owner (CR-091) | Segundo adaptador experimental (Dusklight): video H.264 desde su dual-screen y Twinpad como dispositivo de entrada seleccionable por puerto |

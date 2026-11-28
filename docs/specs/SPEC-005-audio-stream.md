@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-005 |
 | Title | Transmisión y reproducción de audio (REQ-005) |
-| Version | 1.4.0 |
+| Version | 1.5.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-005 (AC-1, AC-2 parcial: reanudación compartida con SPEC-003) |
 | Realized by | DES-004 (CR-010/CR-012; Draft) |
 | Verified by | TEST-020, TEST-051, TEST-062, TEST-0104 |
-| Last updated | 2026-10-29 |
+| Last updated | 2026-11-28 |
 
 ## 1. Purpose
 
@@ -75,6 +75,7 @@ Invariant: en `A1` el desfase entre la presentación del audio y el frame de SPE
 2. La fuente callback produce bloques PCM `s16le` en un hilo SDK dedicado. El SDK descarta los bloques más antiguos de su cola acotada ante congestión y transmite `game_audio_chunk` de hasta 16 KiB; el Server, solo si el Plugin está seleccionado, adapta estos mensajes a `audio_start`/`audio_chunk` con secuencia incremental y `ts` de envío.
 3. El escritor de sesión prioriza video en los límites de mensaje y vacía audio pendiente cuando no hay video en espera; la app decodifica y encola los chunks para reproducción continua.
 4. Al terminar la fuente, el SDK envía `game_audio_stop`; el Server emite `audio_stop` y la app queda en silencio. Sin fuente, no se envían mensajes de audio.
+5. El audio solo se emite a sesiones con `media_route=lan` (SPEC-003 §4.1, CR-146): con `media_route=bt` el Servidor no envía `audio_start` ni `audio_chunk` para esa sesión y, si había audio vigente, emite `audio_stop` antes de callar. La ruta BT queda para control e inputs.
 
 ## 8. Alternative flows
 
@@ -198,4 +199,5 @@ Una implementación cumple este SPEC si y solo si: honra §3, produce §5 en cad
 | 1.1.0 | 2026-10-17 | Owner + Twinpad team (CR-003) | Origen PCM por callback SDK, canal IPC separado, colas acotadas drop-old y prioridad de video por mensaje |
 | 1.2.0 | 2026-10-18 | Product owner + Twinpad team (CR-010) | El Servidor solo retransmite PCM del Plugin confirmado; cambio/fallo de fuente termina audio previo |
 | 1.3.0 | 2026-10-19 | Product owner + Twinpad team (CR-012) | En Cemu, TV permanece en PC y la única fuente PCM Android es DRC; rutas independientes, wire sin cambios |
+| 1.5.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §7: el audio solo se emite con `media_route=lan`; con `bt` no hay `audio_start`/`audio_chunk` y se emite `audio_stop` |
 | 1.4.0 | 2026-10-29 | Product owner (CR-035) | Nueva dirección de PCM: micrófono del teléfono → Cemu (s16le mono 32 kHz) bajo demanda `mic_request`; regla R7 y contrato añadidos |

@@ -89,12 +89,14 @@ fn main() {
     if let Ok(ip) = addr.parse::<std::net::IpAddr>() {
         twinpad_server::mdns::spawn_announcer(port, ip);
     }
-    let store = Arc::new(TokenStore::new(
-        OsRandomBytes,
-        SystemClock,
-        addr.clone(),
-        port,
-    ));
+    // CR-144 (SPEC-012): publica el canal de sesión por Bluetooth; solo si el
+    // perfil SPP quedó registrado el QR lleva `b` (best-effort, BT-1).
+    // CR-146: el canal BT transporta solo la sesión (control e inputs); no hay
+    // túnel de medios que enlazar.
+    let bt_addr = twinpad_server::bt_channel::publish(port);
+    let store = Arc::new(
+        TokenStore::new(OsRandomBytes, SystemClock, addr.clone(), port).with_bt_addr(bt_addr),
+    );
     let game_registry = Arc::new(twinpad_server::games::GameRegistry::new());
     match bind_qr_ipc_listener(DEFAULT_QR_IPC_PORT) {
         Ok(listener) => {
@@ -661,6 +663,10 @@ fn main() {
                         let pending_snapshot_for_selection = Arc::clone(&session_input_snapshot);
                         let selection_changed = Arc::new(std::sync::atomic::AtomicBool::new(false));
                         let session_running = Arc::new(std::sync::atomic::AtomicBool::new(true));
+                        // CR-146 (SPEC-003 §4.1): la app declara si la sesión
+                        // consume medios. `bt` = solo control e inputs: el
+                        // Servidor deja de emitir audio para esta sesión.
+                        let media_lan = Arc::new(std::sync::atomic::AtomicBool::new(true));
                         let writer = match stream.try_clone() {
                             Ok(w) => Some(StreamSink {
                                 inner: w,
@@ -765,6 +771,7 @@ fn main() {
                             write_lock.clone(),
                             Arc::clone(&selected_game),
                             Arc::clone(&session_running),
+                            Arc::clone(&media_lan),
                         );
 
                         // El hilo retiene `stream` abierto (lectura del
@@ -844,6 +851,25 @@ fn main() {
                                                 }
                                             }
                                             _ => println!("pong inválido descartado."),
+                                        }
+                                        continue;
+                                    }
+                                    // CR-146: ruta de medios declarada por la
+                                    // app. `bt` corta el audio de la sesión; el
+                                    // vídeo ni se pide (no hay canal media sobre
+                                    // BT). Una línea inválida se descarta.
+                                    if trimmed.starts_with("{\"type\":\"media_route\"") {
+                                        if let Some(route) = parse_media_route(trimmed) {
+                                            media_lan
+                                                .store(route, std::sync::atomic::Ordering::Release);
+                                            println!(
+                                                "Ruta de medios declarada por la app: {}.",
+                                                if route {
+                                                    "LAN"
+                                                } else {
+                                                    "BT (sin audio ni vídeo)"
+                                                }
+                                            );
                                         }
                                         continue;
                                     }
@@ -1107,6 +1133,21 @@ fn webui_responds(port: u16) -> bool {
     matches!(stream.read(&mut head), Ok(n) if n == 5 && &head == b"HTTP/")
 }
 
+/// CR-146 (SPEC-003 §4.1): `media_route` dice si la sesión consume medios.
+/// `true` = LAN, `false` = BT (solo control e inputs). Sin `route` válido la
+/// línea se descarta y la sesión conserva el valor por defecto (LAN).
+fn parse_media_route(line: &str) -> Option<bool> {
+    let marker = "\"route\":\"";
+    let start = line.find(marker)? + marker.len();
+    let rest = &line[start..];
+    let end = rest.find('"')?;
+    match &rest[..end] {
+        "lan" => Some(true),
+        "bt" => Some(false),
+        _ => None,
+    }
+}
+
 fn parse_video_config(
     line: &str,
     current: twinpad_server::video::VideoConfig,
@@ -1135,8 +1176,9 @@ fn parse_video_config(
             .unwrap_or(current.height),
         // CR-027: bitrate objetivo del encoder H.264 del Plugin (kbps).
         // CR-029: un `fps` heredado de apps antiguas se ignora.
+        // CR-145 (SPEC-003 1.19.0): suelo 500 para el techo de 800 de la ruta BT.
         bitrate_kbps: extract("bitrate_kbps")
-            .map(|v| v.clamp(1_000, 30_000))
+            .map(|v| v.clamp(500, 30_000))
             .unwrap_or(current.bitrate_kbps),
     })
 }
@@ -1235,6 +1277,7 @@ fn spawn_game_audio_forwarding(
     lock: SessionWriteLock,
     selected_game: Arc<std::sync::Mutex<Option<String>>>,
     session_running: Arc<std::sync::atomic::AtomicBool>,
+    media_lan: Arc<std::sync::atomic::AtomicBool>,
 ) -> Option<std::thread::JoinHandle<()>> {
     let socket = socket?;
     Some(std::thread::spawn(move || {
@@ -1253,6 +1296,24 @@ fn spawn_game_audio_forwarding(
         let mut last_seen_selection = None::<String>;
         let mut seq = 0u64;
         while session_running.load(std::sync::atomic::Ordering::Acquire) {
+            // CR-146: con ruta BT no se emite audio (SPEC-005 §7): se corta el
+            // stream vigente y no se anuncia ni un chunk más.
+            if !media_lan.load(std::sync::atomic::Ordering::Acquire) {
+                if current_game.is_some() {
+                    let stop = twinpad_core::audio::AudioMsg::AudioStop {
+                        reason: twinpad_core::audio::AudioStopReason::PluginStopped,
+                    };
+                    if let Ok(line) = stop.encode() {
+                        if !sink.send_line(&line) {
+                            return;
+                        }
+                    }
+                    current_game = None;
+                    seq = 0;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                continue;
+            }
             let selected = sink
                 .selected_game
                 .lock()
@@ -1639,6 +1700,26 @@ mod tests {
     // «Nativa» atraviesa `parse_video_config` sin clamp como centinela de
     // NATIVO y el servidor lo reenvía literal a Cemu; los valores fuera de
     // rango siguen clampceados (16–3840×16–2160) como en CR-030.
+    // TEST-0253 — verifies SPEC-003 §4.1 (CR-146): `media_route` fija la ruta
+    // de medios de la sesión; `bt` desactiva el audio y una ruta desconocida
+    // se descarta sin cambiar el valor vigente.
+    #[test]
+    fn parse_media_route_maps_lan_and_bt_and_discards_unknown() {
+        assert_eq!(
+            parse_media_route("{\"type\":\"media_route\",\"route\":\"lan\"}"),
+            Some(true)
+        );
+        assert_eq!(
+            parse_media_route("{\"type\":\"media_route\",\"route\":\"bt\"}"),
+            Some(false)
+        );
+        assert_eq!(
+            parse_media_route("{\"type\":\"media_route\",\"route\":\"usb\"}"),
+            None
+        );
+        assert_eq!(parse_media_route("{\"type\":\"media_route\"}"), None);
+    }
+
     #[test]
     fn parse_video_config_zero_is_native_sentinel_and_clamps_others() {
         use std::io::{BufRead, BufReader};
@@ -1728,9 +1809,88 @@ mod tests {
             SessionWriteLock::default(),
             selected,
             Arc::clone(&running),
+            Arc::new(std::sync::atomic::AtomicBool::new(true)),
         )
         .unwrap();
         let mut reader = std::io::BufReader::new(client);
+        let mut start_line = String::new();
+        let mut chunk_line = String::new();
+        reader.read_line(&mut start_line).unwrap();
+        reader.read_line(&mut chunk_line).unwrap();
+        assert!(matches!(
+            twinpad_core::audio::AudioMsg::decode(start_line.trim_end()),
+            Ok(twinpad_core::audio::AudioMsg::AudioStart {
+                rate: 48_000,
+                channels: 2,
+                ..
+            })
+        ));
+        assert!(matches!(
+            twinpad_core::audio::AudioMsg::decode(chunk_line.trim_end()),
+            Ok(twinpad_core::audio::AudioMsg::AudioChunk { seq: 0, .. })
+        ));
+        running.store(false, std::sync::atomic::Ordering::Release);
+        handle.join().unwrap();
+        drop(game_client);
+    }
+
+    // TEST-0257 — verifies SPEC-005 §7 (CR-146): con `media_route=bt` el
+    // Servidor no emite audio para la sesión; al volver a LAN, el stream
+    // arranca con su `audio_start` y el primer chunk.
+    #[test]
+    fn bt_route_suppresses_audio_until_lan() {
+        use std::io::BufRead;
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client
+            .set_read_timeout(Some(std::time::Duration::from_millis(200)))
+            .unwrap();
+        let (server, _) = listener.accept().unwrap();
+        let games = Arc::new(twinpad_server::games::GameRegistry::new());
+        let game_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let game_client =
+            std::net::TcpStream::connect(game_listener.local_addr().unwrap()).unwrap();
+        let (game_stream, _) = game_listener.accept().unwrap();
+        games
+            .register(
+                twinpad_core::game::GameInfo {
+                    game_id: "pacdemo".into(),
+                    game_name: "Pac Demo".into(),
+                    capabilities: vec!["audio".into()],
+                },
+                game_stream,
+            )
+            .unwrap();
+        assert!(games.start_audio("pacdemo", 48_000, 2));
+        assert!(games.push_audio("pacdemo", vec![7; 16]));
+        let selected = Arc::new(std::sync::Mutex::new(Some("pacdemo".to_string())));
+        let running = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let media_lan = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let handle = spawn_game_audio_forwarding(
+            Arc::clone(&games),
+            Some(server),
+            Arc::new(SessionWriter::default()),
+            SessionWriteLock::default(),
+            selected,
+            Arc::clone(&running),
+            Arc::clone(&media_lan),
+        )
+        .unwrap();
+
+        // Ruta BT: nada cruza hacia el teléfono (el read vence sin datos).
+        let mut reader = std::io::BufReader::new(client.try_clone().unwrap());
+        let mut silence = String::new();
+        assert!(
+            reader.read_line(&mut silence).is_err(),
+            "audio emitido en ruta BT"
+        );
+
+        // La app vuelve a declarar LAN: el audio arranca con start + chunk.
+        media_lan.store(true, std::sync::atomic::Ordering::Release);
+        client
+            .set_read_timeout(Some(std::time::Duration::from_secs(1)))
+            .unwrap();
         let mut start_line = String::new();
         let mut chunk_line = String::new();
         reader.read_line(&mut start_line).unwrap();

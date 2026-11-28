@@ -17,6 +17,8 @@ internal data class SavedLink(
     val addr: String,
     val port: Int,
     val name: String = "",
+    /** CR-144: medio con el que se vinculó, para reanudar por el mismo canal. */
+    val btAddr: String? = null,
 )
 
 /**
@@ -85,6 +87,7 @@ internal open class PairingLinkStore(context: Context) {
                     addr = item.getString("server_addr"),
                     port = item.getInt("server_port"),
                     name = item.optString("name", ""),
+                    btAddr = item.optString("bt_addr", "").ifEmpty { null },
                 )
             } catch (error: JSONException) {
                 Log.w(TAG, "vinculación guardada corrupta: se omite", error)
@@ -113,7 +116,8 @@ internal open class PairingLinkStore(context: Context) {
                     .put("session_key", Base64.encodeToString(link.sessionKey, Base64.NO_WRAP))
                     .put("server_addr", link.addr)
                     .put("server_port", link.port)
-                    .put("name", link.name),
+                    .put("name", link.name)
+                    .put("bt_addr", link.btAddr ?: ""),
             )
         }
         preferences?.edit()?.putString(KEY_LINKS, array.toString())?.apply()

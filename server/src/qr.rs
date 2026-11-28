@@ -6,12 +6,14 @@ use twinpad_core::Token;
 use twinpad_core::error::PairResult;
 use twinpad_core::qr::{self, QrPayload};
 
-/// Orden canónico de pares: `s`, `p`, `t` (DES-001 §4: determinista, P10).
-pub fn format_uri(addr: &str, port: u16, token: &Token) -> String {
+/// Orden canónico de pares: `s`, `p`, `t` y, si existe, `b` (DES-001 §4:
+/// determinista, P10; `b` en CR-144).
+pub fn format_uri(addr: &str, port: u16, token: &Token, bt_addr: Option<&str>) -> String {
     qr::format(&QrPayload {
         server_addr: addr.to_string(),
         server_port: port,
         token: twinpad_core::message::b64_32(&token.0),
+        bt_addr: bt_addr.map(str::to_string),
     })
 }
 
@@ -32,7 +34,7 @@ mod tests {
     #[test]
     fn uri_is_canonical_and_parseable_by_core() {
         let token = Token([9; 32]);
-        let uri = format_uri("192.168.1.50", 8420, &token);
+        let uri = format_uri("192.168.1.50", 8420, &token, None);
         let payload = qr::parse(&uri).unwrap();
         assert_eq!(payload.server_addr, "192.168.1.50");
         assert_eq!(payload.server_port, 8420);

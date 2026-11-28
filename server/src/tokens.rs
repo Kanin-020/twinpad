@@ -51,6 +51,9 @@ pub struct TokenStore<R: RandomBytes, C: Clock> {
     clock: C,
     listen_addr: String,
     listen_port: u16,
+    /// CR-144: dirección BT del adaptador cuando el canal SPP está publicado;
+    /// `None` → el QR no lleva `b` y la app no ofrece el medio Bluetooth.
+    bt_addr: Option<String>,
     inner: Mutex<HashMap<Token, IssuedToken>>,
 }
 
@@ -62,8 +65,15 @@ impl<R: RandomBytes, C: Clock> TokenStore<R, C> {
             clock,
             listen_addr,
             listen_port,
+            bt_addr: None,
             inner: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// CR-144 (SPEC-012 R2): publica (o retira) la dirección BT del QR.
+    pub fn with_bt_addr(mut self, bt_addr: Option<String>) -> Self {
+        self.bt_addr = bt_addr;
+        self
     }
 
     /// Genera un token nuevo con su QR (SPEC-001 §7 paso 1).
@@ -77,7 +87,12 @@ impl<R: RandomBytes, C: Clock> TokenStore<R, C> {
                 issued_at_ms: self.clock.now_ms(),
                 consumed: false,
             },
-            qr_uri: qr::format_uri(&self.listen_addr, self.listen_port, &token),
+            qr_uri: qr::format_uri(
+                &self.listen_addr,
+                self.listen_port,
+                &token,
+                self.bt_addr.as_deref(),
+            ),
         };
         lock_or_reset(&self.inner).insert(token, issued.clone());
         issued
