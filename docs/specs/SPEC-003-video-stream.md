@@ -4,7 +4,7 @@
 |---|---|
 | ID | SPEC-003 |
 | Title | Stream de video de la Segunda pantalla (H.264/AVC) |
-| Version | 1.20.0 |
+| Version | 1.20.1 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-004 (primario), REQ-005 (parcial: solo video) |
@@ -57,7 +57,7 @@ Plaintext: `fn:u64 BE || ts_capture_us:u64 BE || flags:u8 || AnnexB access_unit`
 
 Los nonces frescos derivan subclave nueva en cada conexión; no hay reanudación de clave/counter. Cerrar el socket Pairing revoca y cierra inmediatamente su canal media asociado. El canal solo recibe la fuente seleccionada; el servidor conserva como máximo una AU pendiente por cliente (latest-frame-wins), no decodifica ni recodifica y nunca sirve a clientes no autenticados.
 
-CR-058 (R10) — degradación automática por congestión en el relay: por ventana móvil de 2 000 ms y por sesión cliente el Servidor cuenta P = AUs publicadas por la fuente destinadas a esa sesión y D = AUs que sustituyeron a una AU pendiente por latest-frame-wins sin haber podido escribirse al socket (descartes). Sesión congestionada si D/P ≥ 0,25 y P ≥ 10 en la ventana; sale de congestión si D/P < 0,05 durante 10 000 ms continuados (histéresis). Ante ≥ 2 ventanas congestionadas el Servidor baja un rung de la escalera del encoder [configurado → 1/2 → 1/4 → 1/8 → suelo 500 kbps] reenviando `video_config` con el nuevo `bitrate_kbps` (mismo mecanismo de CR-027/CR-030; resolución intacta) y solicita IDR (`video_force_idr`, CR-051). Con múltiples sesiones, el rung ejecutado es el mínimo entre sesiones congestionadas. Tras 10 000 ms sin congestión en todas las sesiones se sube un rung, sin superar jamás el bitrate configurado por el usuario. La escalera y los umbrales son parámetros de configuración del Servidor, no contrato wire.
+CR-058 (R10) — degradación automática por congestión en el relay: por ventana móvil de 2 000 ms y por sesión cliente el Servidor cuenta P = AUs publicadas por la fuente destinadas a esa sesión y D = AUs que sustituyeron a una AU pendiente por latest-frame-wins sin haber podido escribirse al socket (descartes). Sesión congestionada si D/P ≥ 0,25 y P ≥ 10 en la ventana; sale de congestión si D/P < 0,05 durante 10 000 ms continuados (histéresis). Ante ≥ 2 ventanas congestionadas el Servidor baja un rung de la escalera del encoder [configurado → 1/2 → 1/4 → 1/8 → suelo 1 000 kbps] reenviando `video_config` con el nuevo `bitrate_kbps` (mismo mecanismo de CR-027/CR-030; resolución intacta) y solicita IDR (`video_force_idr`, CR-051). Con múltiples sesiones, el rung ejecutado es el mínimo entre sesiones congestionadas. Tras 10 000 ms sin congestión en todas las sesiones se sube un rung, sin superar jamás el bitrate configurado por el usuario. La escalera y los umbrales son parámetros de configuración del Servidor, no contrato wire.
 
 ### 4.4 Canal media UDP preferente con fallback TCP (CR-062)
 
@@ -146,7 +146,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 ### 8.4 Congestión (CR-058)
 
 - **Trigger:** ≥ 2 ventanas de relay (2 000 ms cada una) con D/P ≥ 0,25 y P ≥ 10 en la sesión cliente (§4.3, R10).
-- **Flow:** el Servidor baja un rung de la escalera de bitrate (configurado → 1/2 → 1/4 → 1/8 → suelo 500 kbps) reenviando `video_config` con el nuevo `bitrate_kbps` y solicita IDR (`video_force_idr`); el Plugin reconfigura el encoder y emite IDR. El servidor nunca transcodifica ni cambia resolución.
+- **Flow:** el Servidor baja un rung de la escalera de bitrate (configurado → 1/2 → 1/4 → 1/8 → suelo 1 000 kbps) reenviando `video_config` con el nuevo `bitrate_kbps` y solicita IDR (`video_force_idr`); el Plugin reconfigura el encoder y emite IDR. El servidor nunca transcodifica ni cambia resolución.
 - **Recuperación:** 10 000 ms sin congestión (D/P < 0,05 en todas las sesiones) → sube un rung con IDR, sin superar el bitrate configurado por el usuario.
 - **Result:** se reduce el descarte de AU conservando el video vivo; la calidad efectiva la decide el Servidor (R5/R10), sin mensajes nuevos en wire.
 
@@ -308,5 +308,6 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 | 1.18.0 | 2026-11-26 | Buffy (agente) (CR-127) | §6/§8.2/§9: la recuperación del canal media no caduca a los 10 s — V2 conserva el último frame y la Surface y reintenta cada 10 s mientras el `stream_start` siga vigente; TEST-0224 |
 | 1.19.0 | 2026-11-27 | Buffy (agente) (CR-145) | §4.1: rango de `bitrate_kbps` ampliado a 500–30.000 kbps para el techo de la ruta BT de SPEC-013 (y el suelo de la escalera de CR-058); wire sin cambios |
 | 1.20.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §4.1: rango de `bitrate_kbps` de vuelta a 1.000–30.000 y mensaje `media_route` (`lan`\|`bt`) para que el Servidor sepa si la sesión consume medios; wire de vídeo sin cambios |
+| 1.20.1 | 2026-11-28 | Owner (CR-152) | §4.3/§8.4: suelo de la escalera R10 alineado a 1 000 kbps con el rango normativo 1.000–30.000 de §4.1; sin cambio de wire |
 
 

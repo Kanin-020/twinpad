@@ -5,11 +5,11 @@
 | ID | CR-152 |
 | Title | `SPEC-003` §4.3/§8.4: el suelo de la escalera R10 pasa a 1 000 kbps para no emitir un `bitrate_kbps` fuera de §4.1 |
 | Type | `Correction` |
-| Status | `Open` |
+| Status | `Applied` |
 | Author | Buffy (agente) |
 | Created | 2026-11-28 |
-| Decided | - |
-| Decided by | - |
+| Decided | 2026-11-28 |
+| Decided by | Product owner (explicit request to apply CR-152) |
 
 ## 1. Target
 
@@ -72,17 +72,15 @@ Defecto interno del documento, detectado al revisar el código contra SPEC-003 1
 
 ## 6. Decision
 
-> Pendiente del owner.
-
-- **Outcome:** `-`
-- **Rationale:** `-`
-- **Rollout:** `-`
+- **Outcome:** `Approved`
+- **Rationale:** Alinear el suelo de la escalera R10 con el rango aprobado de `bitrate_kbps` en §4.1; el límite de 500 kbps ya no es necesario tras CR-146.
+- **Rollout:** Actualización documental inmediata; sin cambio de wire ni migración.
 
 ## 7. Execution checklist
 
-- [ ] SPEC-003 §4.3/§8.4 actualizadas (versión 1.20.1, changelog con este CR)
-- [ ] Documentos dependientes revisados (sin cambios)
-- [ ] Tests: TEST-0131 ya nombra el suelo de 1 000
+- [x] SPEC-003 §4.3/§8.4 actualizadas (versión 1.20.1, changelog con este CR)
+- [x] Documentos dependientes revisados (sin cambios)
+- [x] Tests: TEST-0131 ya nombra el suelo de 1 000
 - [x] `testing/traceability.md` actualizada (fila TEST-0131 y nota del CR)
 - [x] `_index.md` actualizado
 - [x] Código aplicado
@@ -92,3 +90,4 @@ Defecto interno del documento, detectado al revisar el código contra SPEC-003 1
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1.0 | 2026-11-28 | Buffy (agente) | Abierto: suelo de la escalera R10 alineado con el rango 1.000–30.000 de §4.1 |
+| 0.2.0 | 2026-11-28 | Product owner + Buffy (agente) | Aprobado y aplicado: SPEC-003 1.20.1 actualizada; suelo de R10 a 1 000 kbps |
