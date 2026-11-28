@@ -1,5 +1,8 @@
 package com.twinpad.android.app.e2e
 
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
@@ -27,6 +30,9 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** TEST-056..058 — real Pairing, Cemu video presentation and LAN touch inputs. */
 @RunWith(AndroidJUnit4::class)
@@ -36,11 +42,16 @@ class TwinpadDeviceE2eTest {
         val runId = InstrumentationRegistry.getArguments().getString("run_id") ?: "unspecified"
         val qr = fetchCurrentQr()
         assertTrue("A registered Cemu Plugin is required", qr.cemuLive)
+        val resumed = AtomicReference<PairingActivity?>(null)
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        application.registerActivityLifecycleCallbacks(ResumedActivityWatcher(resumed))
         val scenario = ActivityScenario.launch(PairingActivity::class.java)
+        lateinit var pairingActivity: PairingActivity
         try {
             lateinit var viewModel: PairingViewModel
+            pairingActivity = awaitResumed(resumed)
             val pairingStartedAt = SystemClock.elapsedRealtime()
-            scenario.onActivity { activity ->
+            onMain(pairingActivity) { activity ->
                 val field = PairingActivity::class.java.getDeclaredField("viewModel")
                 field.isAccessible = true
                 viewModel = field.get(activity) as PairingViewModel
@@ -64,7 +75,7 @@ class TwinpadDeviceE2eTest {
                     viewModel.uiState.value is PairingUiState.Failure
             }
             assertEquals(StreamState.STREAMING, viewModel.streamState.value.state)
-            scenario.onActivity { activity ->
+            onMain(pairingActivity) { activity ->
                 val video = activity.findViewById<SurfaceView>(R.id.video_view)
                 assertNotNull("H.264 SurfaceView is missing", video.holder.surface)
                 assertTrue("H.264 SurfaceView has no usable surface", video.holder.surface.isValid)
@@ -93,7 +104,7 @@ class TwinpadDeviceE2eTest {
             var surfaceLaidOut = false
             val layoutDeadline = SystemClock.elapsedRealtime() + LAYOUT_TIMEOUT_MS
             while (!surfaceLaidOut && SystemClock.elapsedRealtime() < layoutDeadline) {
-                scenario.onActivity { activity ->
+                onMain(pairingActivity) { activity ->
                     val surfaceContainer = activity.findViewById<ViewGroup>(R.id.surface_container)
                     val surface = surfaceContainer.getChildAt(0)
                     surfaceLaidOut = surface != null && surface.width > 0 && surface.height > 0
@@ -101,7 +112,7 @@ class TwinpadDeviceE2eTest {
                 if (!surfaceLaidOut) SystemClock.sleep(POLL_INTERVAL_MS)
             }
             assertTrue("Touch surface did not finish layout", surfaceLaidOut)
-            scenario.onActivity { activity ->
+            onMain(pairingActivity) { activity ->
                 val surfaceContainer = activity.findViewById<ViewGroup>(R.id.surface_container)
                 val surface = surfaceContainer.getChildAt(0)
                 assertNotNull("Touch surface view is missing", surface)
@@ -126,8 +137,47 @@ class TwinpadDeviceE2eTest {
                     "TEST-058 touch_gesture_dispatched=true session_alive=true",
             )
         } finally {
+            // `scenario.close()` espera a que el looper quede ocioso y la sesión
+            // emite de forma continua; cerrar la Activity directamente evita el
+            // bloqueo del runner al terminar.
+            runCatching { onMain(pairingActivity) { it.finish() } }
             scenario.close()
         }
+    }
+
+    /** Captura la Activity resumida desde el lifecycle, sin `waitForIdleSync`. */
+    private fun awaitResumed(ref: AtomicReference<PairingActivity?>): PairingActivity {
+        val deadline = SystemClock.elapsedRealtime() + MAIN_TIMEOUT_MS
+        while (ref.get() == null && SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(POLL_INTERVAL_MS)
+        }
+        return ref.get() ?: throw AssertionError("PairingActivity did not reach RESUMED")
+    }
+
+    private class ResumedActivityWatcher(
+        private val resumed: AtomicReference<PairingActivity?>,
+    ) : Application.ActivityLifecycleCallbacks {
+        override fun onActivityResumed(activity: Activity) {
+            if (activity is PairingActivity) resumed.set(activity)
+        }
+
+        override fun onActivityCreated(
+            activity: Activity,
+            savedInstanceState: Bundle?,
+        ) = Unit
+
+        override fun onActivityStarted(activity: Activity) = Unit
+
+        override fun onActivityPaused(activity: Activity) = Unit
+
+        override fun onActivityStopped(activity: Activity) = Unit
+
+        override fun onActivitySaveInstanceState(
+            activity: Activity,
+            outState: Bundle,
+        ) = Unit
+
+        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
     private fun fetchCurrentQr(): PairingQr =
@@ -149,6 +199,30 @@ class TwinpadDeviceE2eTest {
                 cemuLive = json.getValue("cemu_live").jsonPrimitive.content.toBooleanStrict(),
             )
         }
+
+    /**
+     * Ejecuta [block] en el hilo principal sin [android.app.Instrumentation.waitForIdleSync]:
+     * mientras la sesión emite a 30 fps la cola principal nunca queda ociosa y
+     * `ActivityScenario.onActivity` se queda esperando indefinidamente.
+     */
+    private fun onMain(
+        activity: PairingActivity,
+        block: (PairingActivity) -> Unit,
+    ) {
+        val latch = CountDownLatch(1)
+        var error: Throwable? = null
+        activity.runOnUiThread {
+            try {
+                block(activity)
+            } catch (t: Throwable) {
+                error = t
+            } finally {
+                latch.countDown()
+            }
+        }
+        assertTrue("Main thread did not run the E2E block in time", latch.await(MAIN_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+        error?.let { throw it }
+    }
 
     private fun awaitCondition(
         description: String,
@@ -203,5 +277,6 @@ class TwinpadDeviceE2eTest {
         const val FRAME_MEASUREMENT_MS = 2_000L
         const val TOUCH_GESTURE_MS = 100L
         const val TOUCH_SETTLE_MS = 500L
+        const val MAIN_TIMEOUT_MS = 10_000L
     }
 }
