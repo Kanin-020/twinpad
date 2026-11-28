@@ -36,6 +36,11 @@ const REGISTER_TIMEOUT: Duration = Duration::from_secs(3);
 /// cierra en vez de reservar memoria arbitraria (SPEC-012 BT-3, CR-146).
 const MAX_FRAME_BYTES: usize = 1_048_576;
 
+/// Longitud máxima de un frame de control completo, `{` y `\n` incluidos
+/// (SPEC-012 §4): sin `\n` dentro del tope el enlace se cierra (BT-3) en vez
+/// de acumular bytes sin límite, igual que hace la app (CR-149).
+const CONTROL_MAX_BYTES: usize = 65_536;
+
 /// Publica el servicio SPP y devuelve la dirección BT del adaptador solo si el
 /// registro tuvo éxito (SPEC-012 R1/R2). `None` → el QR no lleva `b`.
 pub fn publish(session_port: u16) -> Option<String> {
@@ -212,12 +217,24 @@ fn read_phone_unit<R: BufRead>(reader: &mut R) -> std::io::Result<Option<PhoneUn
     }
     match first[0] {
         b'{' => {
-            let mut line = vec![b'{'];
+            // SPEC-012 §4: el frame completo (el `{` ya leído + el resto) no
+            // supera CONTROL_MAX_BYTES. Se limita la lectura a lo que falta
+            // para no reservar memoria arbitraria ante una línea sin `\n`.
             let mut rest = Vec::new();
-            let read = reader.read_until(b'\n', &mut rest)?;
+            let mut limited: std::io::Take<&mut R> =
+                std::io::Read::take(reader, (CONTROL_MAX_BYTES - 1) as u64);
+            let read = limited.read_until(b'\n', &mut rest)?;
             if read == 0 {
                 return Ok(None); // línea sin fin: enlace cortado a media escritura
             }
+            if rest.last() != Some(&b'\n') {
+                // BT-3: frame de control fuera de rango → el canal se cierra.
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "frame de control mayor que el máximo del canal BT",
+                ));
+            }
+            let mut line = vec![b'{'];
             line.extend_from_slice(&rest);
             Ok(Some(PhoneUnit::Control(line)))
         }
@@ -243,7 +260,7 @@ fn read_phone_unit<R: BufRead>(reader: &mut R) -> std::io::Result<Option<PhoneUn
 }
 
 /// Escribe una unidad completa (línea o frame) de forma atómica respecto a la
-/// otra: el teléfono nunca ve un frame dentro de una línea (SPEC-013 R1).
+/// otra: el teléfono nunca ve un frame dentro de una línea (SPEC-012 R4).
 fn write_whole(writer: &Mutex<UnixStream>, bytes: &[u8]) -> std::io::Result<()> {
     let mut channel = writer
         .lock()
@@ -276,7 +293,7 @@ fn bridge(fd: OwnedFd, session_port: u16) {
         return;
     };
     // Un único cerrojo para las escrituras al teléfono: cada línea o frame
-    // sale completo, nunca intercalado (SPEC-013 R1).
+    // sale completo, nunca intercalado (SPEC-012 R4).
     let writer = Arc::new(Mutex::new(bt_write));
 
     let to_phone = std::thread::spawn({
@@ -389,6 +406,30 @@ mod tests {
         stream.extend_from_slice(&[0x00, 0x01]);
         stream.extend_from_slice(&(MAX_FRAME_BYTES as u32 + 1).to_be_bytes());
         let mut reader = std::io::Cursor::new(stream);
+        assert!(read_phone_unit(&mut reader).is_err());
+    }
+
+    // TEST-0262 — verifies SPEC-012 §4/BT-3: una línea de control de 65 536
+    // bytes justos se entrega y otra que supera el tope cierra el canal en vez
+    // de acumular bytes sin límite (mismo límite que la app, CR-149).
+    #[test]
+    fn oversized_control_line_is_rejected() {
+        let mut fits = Vec::new();
+        fits.extend_from_slice(b"{");
+        fits.extend(std::iter::repeat_n(b'a', CONTROL_MAX_BYTES - 2));
+        fits.push(b'\n');
+        assert_eq!(fits.len(), CONTROL_MAX_BYTES);
+        let mut reader = std::io::Cursor::new(fits.clone());
+        assert_eq!(
+            read_phone_unit(&mut reader).unwrap(),
+            Some(PhoneUnit::Control(fits))
+        );
+
+        let mut too_long = Vec::new();
+        too_long.extend_from_slice(b"{");
+        too_long.extend(std::iter::repeat_n(b'a', CONTROL_MAX_BYTES));
+        too_long.push(b'\n');
+        let mut reader = std::io::Cursor::new(too_long);
         assert!(read_phone_unit(&mut reader).is_err());
     }
 
