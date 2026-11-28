@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Interfaz local del Servidor PC (SPEC-010 W2/W4/W8/W9, CR-061/CR-073).
+  Interfaz local del Servidor PC (SPEC-010 W2/W4/W8/W9/W10, CR-061/CR-073/CR-114).
   Plantilla estática: los tokens __*__ los sustituye `webui::render_page`
   con los datos vivos de la consulta (W8: un solo ciclo `ensure_fresh_qr`
   por petición).  El estilo (DESIGN.md «Featurebase») vive separado en
@@ -9,6 +9,9 @@
   vencimiento del QR, W9).
   Presentación anclada por TEST-0135 (`<textarea readonly`, «Sesiones
   activas: N», QR SVG, `/stop`) y TEST-0146 (GET /qr intacto).
+  Distribución (CR-154): dashboard de dos zonas —vinculación a la
+  izquierda, estado y controles a la derecha— sin columna única ni scroll
+  en ventanas de escritorio; el contenido contractual de W2 no cambia.
 -->
 <html lang="es">
   <head>
@@ -20,85 +23,77 @@
   </head>
   <body class="page">
     <main class="page__content">
-      <header class="page-header">
-        <h1 class="page-header__title">Twinpad Servidor PC — activo</h1>
-        <p class="page-header__hint">
-          Panel de vinculación y estado, disponible solo en este equipo.
-        </p>
+      <header class="topbar">
+        <div class="topbar__text">
+          <h1 class="topbar__title">Twinpad Servidor PC</h1>
+          <p class="topbar__hint">Panel de vinculación y estado · solo en este equipo</p>
+        </div>
+        <p class="topbar__status">Servidor activo</p>
       </header>
 
       <div class="dashboard">
         <section class="panel panel--qr">
-          <h2 class="panel__title">QR de vinculación vigente</h2>
+          <div class="panel__head">
+            <h2 class="panel__title">Vincular teléfono</h2>
+            <p class="panel__count">
+              <span class="panel__count-time" id="qr-time">__TTL_CLOCK__</span>
+            </p>
+          </div>
           <div class="panel__qr" id="qr-body">__QR_SVG__</div>
-          <p class="panel__count">
-            Se renueva en
-            <span class="panel__count-time" id="qr-time">__TTL_CLOCK__</span>
-          </p>
           <button class="btn btn--primary btn--block" type="button" id="qr-regen">
             Regenerar QR
           </button>
-          <p class="panel__note">
-            «Regenerar» emite un token nuevo al instante y sustituye QR y
-            URI juntos; si falla, se conserva el vigente.
-          </p>
+          <div class="uri">
+            <textarea
+              readonly
+              rows="2"
+              class="field"
+              id="uri-field"
+              aria-label="URI de vinculación vigente"
+            >__URI__</textarea>
+            <button class="btn btn--ghost" type="button" id="copy-uri">Copiar</button>
+          </div>
         </section>
 
-        <section class="panel">
-          <h2 class="panel__title">URI de vinculación (copiar/pegar)</h2>
-          <textarea
-            readonly
-            rows="4"
-            class="field"
-            id="uri-field"
-            aria-label="URI de vinculación vigente"
-          >__URI__</textarea>
-          <button class="btn btn--primary btn--block" type="button" id="copy-uri">
-            Copiar URI
-          </button>
-        </section>
-
-        <div class="dashboard__column">
+        <div class="dashboard__side">
           <section class="panel">
             <h2 class="panel__title">Estado</h2>
-            <p class="panel__row">Sesiones activas: __SESSIONS__</p>
-            <p class="panel__row">Juegos compatibles:</p>
-            <ul class="panel__list">__GAMES__</ul>
-            <p class="panel__row">
-              Video del Plugin: __WIDTH__×__HEIGHT__ a __BITRATE__ kbps
-            </p>
-            <p class="panel__note">El ajuste automático nunca supera este valor.</p>
+            <p class="stat">Sesiones activas: __SESSIONS__</p>
+            <p class="stat">Vídeo: __WIDTH__×__HEIGHT__ · __BITRATE__ kbps</p>
+            <p class="panel__label">Juegos compatibles</p>
+            <ul class="chips">__GAMES__</ul>
           </section>
 
           <section class="panel">
-            <h2 class="panel__title">Control</h2>
-            <p class="panel__row">
-              Iniciar al arrancar el equipo:
-              <strong id="autostart-state">__AUTOSTART_STATE__</strong>
-            </p>
-            <button class="btn btn--ghost" id="autostart-toggle" type="button">__AUTOSTART_ACTION__</button>
+            <h2 class="panel__title">Servidor</h2>
+            <div class="control">
+              <div class="control__text">
+                <p class="control__label">Iniciar al arrancar el equipo</p>
+                <p class="control__value" id="autostart-state">__AUTOSTART_STATE__</p>
+              </div>
+              <button class="btn btn--ghost btn--sm" id="autostart-toggle" type="button">__AUTOSTART_ACTION__</button>
+            </div>
             <p class="panel__note" id="autostart-note">
-              Arranca el servidor al iniciar sesión (Desktop Mode; en Game Mode
-              SteamOS no ejecuta el autoarranque XDG).
+              Al iniciar sesión (Desktop Mode; en Game Mode SteamOS no se ejecuta).
             </p>
-            <button class="btn btn--ghost" id="stop-server" type="button">Detener servidor</button>
-            <p class="panel__note">
-              La parada termina el servidor; las sesiones activas se desconectan.
-            </p>
-          </section>
 
-          <section class="panel">
-            <h2 class="panel__title">Mando virtual</h2>
-            <p class="panel__row">
-              Mando virtual (DualSense):
-              <strong id="pad-state">__PAD_STATE__</strong>
-            </p>
-            <button class="btn btn--ghost" id="pad-toggle" type="button">__PAD_ACTION__</button>
+            <div class="control">
+              <div class="control__text">
+                <p class="control__label">Mando virtual (DualSense): <span id="pad-state">__PAD_STATE__</span></p>
+              </div>
+              <button class="btn btn--ghost btn--sm" id="pad-toggle" type="button">__PAD_ACTION__</button>
+            </div>
             <p class="panel__note" id="pad-note">
-              Con el mando activado, este PC (y Steam) lo ven como un DualSense
-              con botón PS, touchpad y giroscopio (VID 054C:0CE6). Al desactivarlo
-              desaparece del sistema. Solo Linux con acceso a /dev/uhid.
+              Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere /dev/uhid.
             </p>
+
+            <div class="control">
+              <div class="control__text">
+                <p class="control__label">Detener servidor</p>
+                <p class="panel__note">Las sesiones activas se desconectan.</p>
+              </div>
+              <button class="btn btn--ghost btn--sm" id="stop-server" type="button">Detener</button>
+            </div>
           </section>
         </div>
       </div>
@@ -187,6 +182,8 @@
         var autostartState = document.getElementById("autostart-state");
         var autostartToggle = document.getElementById("autostart-toggle");
         var autostartNote = document.getElementById("autostart-note");
+        var AUTOSTART_NOTE =
+          "Al iniciar sesión (Desktop Mode; en Game Mode SteamOS no se ejecuta).";
 
         function paintAutostart() {
           autostartState.textContent = autostartOn ? "Activado" : "Desactivado";
@@ -211,9 +208,7 @@
                 });
               }
               autostartOn = next;
-              autostartNote.textContent =
-                "Arranca el servidor al iniciar sesión (Desktop Mode; en Game Mode " +
-                "SteamOS no ejecuta el autoarranque XDG).";
+              autostartNote.textContent = AUTOSTART_NOTE;
               paintAutostart();
             })
             .catch(function (error) {
@@ -232,9 +227,7 @@
         var padToggle = document.getElementById("pad-toggle");
         var padNote = document.getElementById("pad-note");
         var PAD_NOTE =
-          "Con el mando activado, este PC (y Steam) lo ven como un DualSense " +
-          "con botón PS, touchpad y giroscopio (VID 054C:0CE6). Al desactivarlo " +
-          "desaparece del sistema. Solo Linux con acceso a /dev/uhid.";
+          "Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere /dev/uhid.";
 
         function paintPad() {
           padState.textContent = padOn ? "Activado" : "Desactivado";

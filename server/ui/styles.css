@@ -106,7 +106,7 @@
 
   /* Layout (medida de lectura propia de esta consola de estado:
      documento estrecho, no layout de marketing) */
-  --page-measure: 1040px;
+  --page-measure: 1100px;
 
   /* Motion */
   --transition: 160ms ease;
@@ -144,52 +144,72 @@ body {
 }
 
 /* ---------------------------------------------------------------
- * 3. Page layout
- *    Dashboard de dos columnas (sin pestaña lateral): la QR queda a
- *    la izquierda, grande y centrada; la columna derecha apila el
- *    URI copiable, el estado y el control.
+ * 3. Page layout — dashboard de dos zonas (CR-154)
+ *    Vinculación (QR + URI) a la izquierda con ancho acotado; estado y
+ *    controles a la derecha en dos tarjetas que se reparten el ancho.
+ *    Nada apila tarjetas a lo alto: la página cabe sin scroll en una
+ *    ventana de escritorio.
  * --------------------------------------------------------------- */
 .page__content {
   max-width: var(--page-measure);
   margin: 0 auto;
   display: grid;
-  gap: var(--spacing-24);
+  gap: var(--spacing-16);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-16);
+  padding-bottom: var(--spacing-16);
+  border-bottom: 1px solid var(--color-slate-edge);
+}
+
+.topbar__title {
+  margin: 0;
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.2px;
+  color: var(--color-cloud-white);
+}
+
+.topbar__hint {
+  margin: 2px 0 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--color-quiet-slate);
+}
+
+.topbar__status {
+  margin: 0;
+  padding: 4px var(--spacing-16);
+  background-color: var(--color-ink-surface);
+  border: 1px solid var(--color-slate-edge);
+  border-radius: var(--radius-full);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-frost-text);
+  white-space: nowrap;
 }
 
 .dashboard {
   display: grid;
-  grid-template-columns:
-    minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr);
-  gap: var(--spacing-24);
+  grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+  gap: var(--spacing-16);
   align-items: start;
 }
 
-.dashboard__column {
+.dashboard__side {
   display: grid;
-  gap: var(--spacing-24);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--spacing-16);
+  /* Cada tarjeta mide lo que su contenido: «Estado» no se estira para
+     igualar la altura de «Servidor». */
+  align-items: start;
   min-width: 0;
-}
-
-.page-header {
-  border-bottom: 1px solid var(--color-slate-edge);
-  padding-bottom: var(--spacing-24);
-}
-
-.page-header__title {
-  margin: 0 0 var(--spacing-8);
-  font-weight: var(--weight-medium);
-  font-size: var(--text-section-heading);
-  line-height: var(--leading-section-heading);
-  letter-spacing: var(--tracking-section-heading);
-  color: var(--color-cloud-white);
-}
-
-.page-header__hint {
-  margin: 0;
-  font-size: var(--text-nav);
-  line-height: var(--leading-nav);
-  font-weight: var(--weight-medium);
-  color: var(--color-misted-slate);
 }
 
 /* ---------------------------------------------------------------
@@ -198,7 +218,10 @@ body {
  * --------------------------------------------------------------- */
 .panel {
   display: grid;
-  gap: var(--spacing-16);
+  gap: 12px;
+  /* El contenido se apila desde arriba: una tarjeta estirada por su
+     vecina no reparte huecos entre sus filas. */
+  align-content: start;
   justify-items: start;
   margin: 0;
   padding: var(--spacing-16);
@@ -212,9 +235,15 @@ body {
    con radio de tarjeta y el glow violeta restringido del «Product
    Workspace Frame». Grande y centrado (dashboard): el scan es el gesto
    principal de la página. */
+.panel__qr {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
 .panel__qr svg {
   display: block;
-  width: 300px;
+  width: 216px;
   height: auto;
   max-width: 100%;
   border-radius: var(--radius-cards);
@@ -278,12 +307,108 @@ body {
   color: var(--color-quiet-slate);
 }
 
+/* Cabecera de tarjeta: título y dato a la misma altura (contador del QR). */
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+  width: 100%;
+}
+
+/* Etiqueta en versalitas para separar bloques dentro de una tarjeta. */
+.panel__label {
+  margin: 0;
+  font-size: 12px;
+  line-height: var(--leading-caption);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--color-quiet-slate);
+}
+
+/* Dato de estado: una línea, cifras tabulares, sin tarjeta propia. */
+.stat {
+  margin: 0;
+  font-size: var(--text-nav);
+  line-height: var(--leading-nav);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-frost-text);
+}
+
+/* Juegos compatibles como fichas (caben en una línea y no alargan la tarjeta). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* La ficha se ajusta a su texto: `inline-flex` + `width: fit-content` la
+   mantienen pegada a la palabra aunque el contenedor sea una rejilla. */
+.chips li {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 12px;
+  background-color: var(--color-ink-surface);
+  border: 1px solid var(--color-slate-edge);
+  border-radius: var(--radius-full);
+  font-size: var(--text-caption);
+  line-height: 1.25;
+  color: var(--color-misted-slate);
+}
+
+/* URI copiable: campo y botón en una fila cuando hay ancho suficiente. */
+.uri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  width: 100%;
+}
+
+/* Fila de control: etiqueta + estado a la izquierda, acción a la derecha. */
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-8) var(--spacing-16);
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-slate-edge);
+}
+
+/* La etiqueta manda: si el botón no cabe a su lado, baja a una línea
+   propia alineado a la derecha en vez de partir el texto. */
+.control__text {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.control__label {
+  margin: 0;
+  font-size: var(--text-nav);
+  line-height: var(--leading-nav);
+  color: var(--color-frost-text);
+}
+
+.control__value {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--color-quiet-slate);
+}
+
 /* Panel del QR: contenido centrado; el borde se ilumina con la atmósfera
    violeta (Violet Atmosphere + glow restringido) y flota con la sombra
    de panel flotante — la única luminiscencia de la página. */
 .panel--qr {
-  justify-items: center;
-  text-align: center;
+  justify-items: stretch;
+  text-align: left;
   border-color: var(--color-slate-edge);
   box-shadow:
     var(--shadow-floating-panel),
@@ -306,15 +431,15 @@ body {
 }
 
 /* Contador del QR como píldora («announcement pill» del sistema):
-   superficie Ink + hairline, texto muted y cifra destacada — el dato
-   que se consulta de un vistazo, en el centro del panel del QR. */
+   superficie Ink + hairline y cifra destacada — el dato que se consulta
+   de un vistazo, alineado con el título de la tarjeta. */
 .panel__count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--spacing-8);
   margin: 0;
-  padding: var(--spacing-8) var(--spacing-16);
+  padding: 2px var(--spacing-16);
   background-color: var(--color-ink-surface);
   border: 1px solid var(--color-slate-edge);
   border-radius: var(--radius-full);
@@ -427,45 +552,43 @@ body {
   color: var(--color-cloud-white);
 }
 
-/* ---------------------------------------------------------------
- * 7. Ventanas angostas: columna única, densidad, sin nuevos estilos
- * --------------------------------------------------------------- */
-/* Dos columnas intermedias: Estado/Control pasan un escalon abajo, en
-   su propia fila de a dos, bajo el QR y el URI. */
-@media (max-width: 1024px) {
-  .dashboard {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+/* Acción secundaria dentro de una fila de control: no compite en tamaño
+   con las acciones del QR. */
+.btn--sm {
+  margin-left: auto;
+  padding: var(--spacing-8) 12px;
+  white-space: nowrap;
+}
 
-  .dashboard__column {
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+/* ---------------------------------------------------------------
+ * 7. Ventanas angostas: una sola zona, densidad, sin nuevos estilos
+ *    Por debajo de 900 px la vinculación pasa arriba y estado/controles
+ *    se reparten debajo; nunca se apilan cinco tarjetas seguidas.
+ * --------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 760px) {
-  .dashboard,
-  .dashboard__column {
-    grid-template-columns: minmax(0, 1fr);
+  body {
+    padding: var(--spacing-32) var(--spacing-16) var(--spacing-48);
   }
 
   .panel__qr svg {
-    width: 220px;
+    width: 200px;
   }
 }
 
 @media (max-width: 480px) {
-  body {
-    padding: var(--spacing-24) var(--spacing-16) var(--spacing-48);
-  }
-
-  .page-header__title {
-    font-size: 28px; /* escala a la mitad del tramo display para móvil */
-    line-height: 1.25;
-    letter-spacing: -0.4px;
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-8);
   }
 
   .panel__qr svg {
-    width: 180px;
+    width: 184px;
   }
 }

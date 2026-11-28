@@ -4,12 +4,12 @@
 |---|---|
 | ID | DES-005 |
 | Title | Interfaz local del Servidor PC: tray + página HTTP loopback |
-| Version | 0.5.0 |
-| Status | `Approved` (CR-061; CR-063 apertura en webview del sistema; CR-129 menú simplificado) |
+| Version | 0.6.0 |
+| Status | `Approved` (CR-061; CR-063 apertura en webview del sistema; CR-129 menú simplificado; CR-154 distribución de la página) |
 | Owner | Eng lead |
 | Realizes | SPEC-010 (full) |
 | Depends on | DES-001, ADR-010 |
-| Last updated | 2026-11-26 |
+| Last updated | 2026-11-28 |
 
 ## 1. Overview
 
@@ -50,6 +50,18 @@ Dos componentes nuevos en el adaptador ejecutable del Servidor PC
 El QR renderizado en la página no usa dependencias nuevas: se reutiliza
 `server::qr_render::encode_matrix` (matriz 0/1 del URI) y se compone en
 SVG inline dentro del HTML.
+
+**Distribución de la página (CR-154).** `GET /` sirve un dashboard de dos
+zonas sobre la hoja de `server/ui/styles.css`. A la izquierda, la tarjeta
+de vinculación: QR, contador mm:ss, «Regenerar QR» y el URI copiable con
+«Copiar». A la derecha, dos tarjetas —«Estado» (sesiones activas, vídeo,
+juegos compatibles) y «Servidor» (autoarranque, mando virtual y detener)—
+con una fila por control: etiqueta y estado a la izquierda, acción a la
+derecha. La cabecera es una barra de una línea con el nombre y el estado
+«Servidor activo». El contenido es exactamente el de W2/W9/W10: la
+distribución no añade rutas, tokens ni datos, y no obliga a hacer scroll
+en una ventana de escritorio. Por debajo de 900 px la vinculación pasa
+arriba y las dos tarjetas de la derecha se reparten el ancho restante.
 
 ## 2. Fit with the architecture
 
@@ -180,4 +192,5 @@ No aplica (cada petición re-lee estado; W8 exige frescura por consulta).
 | 0.3.1 | 2026-11-02 | Buffy (agente) | UI como assets compilados: server/ui/index.html + styles.css inyectados con include_str! en webui (sin HTML/CSS inline en Rust); sin cambio de comportamiento (TEST-0135 intacto) |
 | 0.4.0 | 2026-11-04 | Buffy (agente) | Ruta GET /qr (JSON uri+ttl_ms+svg del mismo token, W8) + contador y regeneración sin recargar en la página (dashboard de 2 columnas); CR-073; TEST-0146 |
 | 0.4.1 | 2026-11-04 | Buffy (agente) | «Regenerar QR» con rotación real: GET /qr/rotate + tokens::rotate_qr (invalida el vigente y emite nuevo; vencimiento automático sin rotación); CR-073 0.2.0; TEST-0147/0148 |
+| 0.6.0 | 2026-11-28 | Owner + Buffy (agente) (CR-154) | Dashboard compacto de dos zonas: vinculación (QR, contador, regenerar, URI copiable) a la izquierda y tarjetas «Estado» y «Servidor» a la derecha con una fila por control; sin columna única ni scroll en escritorio, mismo contenido W2/W9/W10 |
 | 0.5.0 | 2026-11-26 | Owner + Buffy (agente) (CR-129) | «Abrir interfaz de gestión» sin icono y eliminación de «¿Dónde está el URI?» del menú del tray; la página de gestión y la salida URI al arrancar permanecen |

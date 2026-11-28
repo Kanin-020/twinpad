@@ -4,7 +4,7 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-154 |
+| CR | CR-155 |
 
 ## Open / In review
 
@@ -71,6 +71,7 @@
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-154 | Servidor PC: página local como dashboard compacto de dos zonas (vinculación / estado / controles), sin columna única ni scroll en escritorio | DES-005 0.6.0 (§1), `server/ui/index.html`, `server/ui/styles.css` | Applied (2026-11-28); revisión visual en webview pendiente | Buffy (agente) | [CR-154-server-dashboard-layout.md](CR-154-server-dashboard-layout.md) |
 | CR-153 | Android: botón de teclado en la vista de sesión (bajo ajustes) que abre el IME sin `keyboard_request` y envía `keyboard_input` por la sesión —LAN o canal SPP según «Transporte»— | SPEC-002 1.21.0 (§5, §11 R27, §16), TEST-0263, traceability | Applied (2026-11-28); verificación en teléfono pendiente | Buffy (agente) | [CR-153-session-keyboard-button.md](CR-153-session-keyboard-button.md) |
 | CR-152 | SPEC-003 §4.3/§8.4: suelo de la escalera R10 alineado a 1 000 kbps | SPEC-003 1.20.1, TEST-0131, traceability | Approved / applied (2026-11-28); redline aplicado | Product owner | [CR-152-bitrate-ladder-floor-1000.md](CR-152-bitrate-ladder-floor-1000.md) |
 
