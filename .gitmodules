@@ -7,3 +7,6 @@
 [submodule "integrations/decky-twinpad"]
 	path = integrations/decky-twinpad
 	url = https://github.com/Kanin-020/decky-twinpad.git
+[submodule "integrations/eden-duo"]
+	path = integrations/eden-duo
+	url = https://github.com/Kanin-020/eden-duo.git
