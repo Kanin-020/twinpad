@@ -45,6 +45,10 @@ pub enum HandshakeMsg {
     PairAck {
         /// `session_id`: 16 bytes base64url.
         session_id: String,
+        /// `device_name` opcional (CR-168): nombre legible del PC (1–64
+        /// caracteres UTF-8, sin controles). Ausente si el host no lo conoce.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device_name: Option<String>,
     },
     /// servidor → app: rechazo con código E1–E5.
     #[serde(rename = "pair_error")]
@@ -101,6 +105,19 @@ pub fn decode(line: &str) -> PairResult<HandshakeMsg> {
     Ok(msg)
 }
 
+/// CR-168 (SPEC-001 §4.2): `device_name` del `pair_ack` es un nombre
+/// mostrable: 1..=64 caracteres, sin controles ni blancos en los extremos.
+fn validate_device_name(name: &str) -> PairResult<()> {
+    if name.trim() != name
+        || name.is_empty()
+        || name.chars().count() > 64
+        || name.chars().any(char::is_control)
+    {
+        return Err(PairError::MalformedMessage);
+    }
+    Ok(())
+}
+
 /// Validación de constraints por mensaje (SPEC-001 §4.2).
 fn validate(msg: &HandshakeMsg) -> PairResult<()> {
     match msg {
@@ -115,10 +132,16 @@ fn validate(msg: &HandshakeMsg) -> PairResult<()> {
             expect_len32(nonce_c)?;
             expect_len32(proof)
         }
-        HandshakeMsg::PairAck { session_id } => {
+        HandshakeMsg::PairAck {
+            session_id,
+            device_name,
+        } => {
             let bytes = decode_b64_32(session_id)?;
             if bytes.len() != 16 {
                 return Err(PairError::MalformedMessage);
+            }
+            if let Some(name) = device_name {
+                validate_device_name(name)?;
             }
             Ok(())
         }
@@ -209,6 +232,35 @@ mod tests {
     const N32: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     const S16: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 
+    // ---- TEST-0273 — verifies CR-168 (SPEC-001 §4.2): `device_name` opcional
+    // del `pair_ack` (nombre del PC) y su validación de forma ----
+
+    #[test]
+    fn pair_ack_device_name_roundtrip_and_validation() {
+        let ack = HandshakeMsg::PairAck {
+            session_id: S16.to_string(),
+            device_name: Some("fedora".to_string()),
+        };
+        let line = encode(&ack).unwrap();
+        assert!(line.contains("\"device_name\":\"fedora\""));
+        assert_eq!(decode(&line).unwrap(), ack);
+
+        // Ausente = servidor sin nombre de host: no se emite el campo.
+        let plain = HandshakeMsg::PairAck {
+            session_id: S16.to_string(),
+            device_name: None,
+        };
+        assert!(!encode(&plain).unwrap().contains("device_name"));
+
+        for bad in ["", " fedora", "fedora ", "feed\nora", &"x".repeat(65)] {
+            let line = format!(
+                "{{\"type\":\"pair_ack\",\"session_id\":\"{S16}\",\"device_name\":{}}}",
+                serde_json::to_string(bad).unwrap()
+            );
+            assert!(decode(&line).is_err(), "debe rechazar {bad:?}");
+        }
+    }
+
     #[test]
     fn request_roundtrip() {
         let msg = HandshakeMsg::PairRequest {
@@ -233,6 +285,7 @@ mod tests {
             },
             HandshakeMsg::PairAck {
                 session_id: S16.to_string(),
+                device_name: None,
             },
             HandshakeMsg::PairError {
                 code: "E2".to_string(),

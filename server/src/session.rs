@@ -22,6 +22,24 @@ use twinpad_core::{Nonce, SessionId, SessionKey};
 /// Timeout de espera de `pair_proof` tras el challenge: 10 s (SPEC-001 §9).
 pub const PROOF_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// CR-168 (SPEC-001 §4.2): nombre del equipo que viaja en `pair_ack` para que
+/// la app muestre el PC real en sus conexiones guardadas. Se lee el nombre de
+/// host del sistema sin FFI (el workspace prohíbe `unsafe`): `/proc` en Linux y
+/// las variables de entorno habituales en el resto de plataformas. Sin nombre
+/// legible se omite el campo y la app cae a su etiqueta local. Se recorta a 64
+/// caracteres y sin controles, igual que la validación del core.
+fn local_device_name() -> Option<String> {
+    let raw = std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .ok()
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .or_else(|| std::env::var("HOSTNAME").ok())?;
+    let name = raw.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return None;
+    }
+    Some(name.chars().take(64).collect())
+}
+
 /// Retención de ligaduras de la sesión (CR-056, SPEC-001 §8.2): el adaptador
 /// la materializa sobre el registro de sesiones. `take` consume la ligadura
 /// retenida si sigue viva (§10: doble resume simultáneo → el segundo falla).
@@ -154,6 +172,7 @@ fn run_pair_resume(
         Ok((session_id, session_key)) => {
             let ack = HandshakeMsg::PairAck {
                 session_id: message::b64_16(&session_id.0),
+                device_name: local_device_name(),
             };
             match message::encode(&ack).and_then(|l| write_line(stream, &l)) {
                 Ok(()) => SessionOutcome::Resumed {
@@ -196,6 +215,7 @@ fn run_pair_revoke(
     }
     let ack = HandshakeMsg::PairAck {
         session_id: message::b64_16(&sid.0),
+        device_name: local_device_name(),
     };
     match message::encode(&ack).and_then(|l| write_line(stream, &l)) {
         Ok(()) => SessionOutcome::Revoked { session_id: sid },
@@ -264,6 +284,7 @@ fn run_handshake_from(
         } => {
             let ack = HandshakeMsg::PairAck {
                 session_id: message::b64_16(&session_id.0),
+                device_name: local_device_name(),
             };
             match message::encode(&ack).and_then(|l| write_line(stream, &l)) {
                 Ok(()) => SessionOutcome::Established {
@@ -718,5 +739,18 @@ mod tests {
             SessionOutcome::Rejected(PairError::AuthRejected)
                 | SessionOutcome::Rejected(PairError::ServerUnavailable)
         ));
+    }
+
+    // ---- TEST-0274 — verifies CR-168 (SPEC-001 §4.2): el `device_name` que
+    // anuncia el servidor es un nombre mostrable (o se omite) ----
+
+    #[test]
+    fn device_name_is_display_safe_or_absent() {
+        if let Some(name) = local_device_name() {
+            assert!(!name.is_empty());
+            assert!(name.chars().count() <= 64);
+            assert!(!name.chars().any(char::is_control));
+            assert_eq!(name.trim(), name);
+        }
     }
 }

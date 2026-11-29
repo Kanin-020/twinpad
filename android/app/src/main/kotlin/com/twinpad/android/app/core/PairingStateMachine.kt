@@ -109,6 +109,7 @@ class PairingStateMachine {
         private set
 
     private var client: ClientHandshake? = null
+    private var deviceName: String? = null
 
     /** CR-056: dirección del último servidor conectado — U6 reconecta al
      * MISMO host:port sin re-escanear (§8.2). */
@@ -133,6 +134,10 @@ class PairingStateMachine {
      * guardarlo así permite re-resolver por mDNS en cada reanudación (SPEC-009 §6)
      * en vez de fijar la IP ya resuelta. */
     fun lastConnectHost(): String? = lastConnect?.first
+
+    /** CR-168: nombre del PC anunciado en el último `pair_ack` (null si el
+     * servidor no lo envía). Se reinicia al empezar una ligadura nueva. */
+    fun lastDeviceNameOrNull(): String? = deviceName
 
     /** CR-144: medio BT del último intento (para guardar la vinculación). */
     fun lastBtAddrOrNull(): String? = lastBtAddr
@@ -223,6 +228,8 @@ class PairingStateMachine {
             }
         val (client, request) = ClientHandshake.start(payload.token)
         this.client = client
+        // CR-168: el nombre del PC es de la ligadura en curso, no de la previa.
+        deviceName = null
         // CR-056: recordado para la reanudación U6 (§8.2, mismo host:port).
         lastConnect = payload.serverAddr to payload.serverPort
         lastBtAddr = payload.btAddr
@@ -260,6 +267,9 @@ class PairingStateMachine {
                 }
                 is HandshakeMessage.Ack -> {
                     active.onPairAck(msg.sessionId)
+                    // CR-168: el nombre del PC viaja con el ack; la lista de
+                    // conexiones guardadas lo usa como nombre visible.
+                    deviceName = msg.deviceName
                     state = PairingUiState.Linked(msg.sessionId)
                     emptyList()
                 }
@@ -370,6 +380,7 @@ class PairingStateMachine {
                     when (val msg = HandshakeCodec.decode(line)) {
                         is HandshakeMessage.Ack -> {
                             // §8.2: el mismo session_id retenido.
+                            deviceName = msg.deviceName ?: deviceName
                             state = PairingUiState.Linked(msg.sessionId)
                             attemptInFlight = false
                             emptyList()

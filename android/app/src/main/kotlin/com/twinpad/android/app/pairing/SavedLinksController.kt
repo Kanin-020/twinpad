@@ -62,12 +62,16 @@ internal class SavedLinksController(
         // SPEC-009 §6: se guarda el host del QR (p. ej. `twinpad.local.`), no la
         // IP ya resuelta, para que cada reanudación lo re-resuelva (DHCP).
         val host = machine.lastConnectHost() ?: network.remoteHost() ?: return
+        // CR-168: nombre real del PC anunciado en el `pair_ack`; si el servidor
+        // no lo envía se conserva el que ya tuviera la vinculación.
+        val previousName = linkStore.loadAll().firstOrNull { it.sessionId == linked.sessionId }?.name
         linkStore.save(
             SavedLink(
                 sessionId = linked.sessionId,
                 sessionKey = key,
                 addr = host,
                 port = machine.lastConnectPort(),
+                name = machine.lastDeviceNameOrNull() ?: previousName.orEmpty(),
                 btAddr = machine.lastBtAddrOrNull(),
             ),
         )

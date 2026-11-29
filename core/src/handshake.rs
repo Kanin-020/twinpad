@@ -369,7 +369,7 @@ impl ClientHandshake {
             (ClientState::Start { .. }, StepIn::Tick) => (StepOut::NeedMore, None),
             (
                 ClientState::WaitAck { session_key },
-                StepIn::Msg(HandshakeMsg::PairAck { session_id }),
+                StepIn::Msg(HandshakeMsg::PairAck { session_id, .. }),
             ) => {
                 let session_id = match decode_session_id(session_id) {
                     Ok(id) => id,
@@ -457,6 +457,7 @@ mod tests {
 
         let ack = HandshakeMsg::PairAck {
             session_id: message::b64_16(&server_sid.0),
+            device_name: None,
         };
         let client_out = client.step(StepIn::Msg(&ack), nonce_c(20));
         match client_out {

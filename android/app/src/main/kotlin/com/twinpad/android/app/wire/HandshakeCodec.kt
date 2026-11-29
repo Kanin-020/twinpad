@@ -23,6 +23,9 @@ private const val SESSION_ID_BYTES: Int = ProtocolConstants.SESSION_ID_BYTES
 /** Largo máximo del campo message de pair_error (SPEC-001 §4.2). */
 private const val MAX_ERROR_MESSAGE_LEN: Int = 200
 
+/** Largo máximo de `device_name` del pair_ack (CR-168, SPEC-001 §4.2). */
+private const val MAX_DEVICE_NAME_CHARS: Int = 64
+
 /**
  * Mensajes del Handshake — contrato exacto de SPEC-001 §4.2.
  */
@@ -36,8 +39,10 @@ sealed class HandshakeMessage {
     /** app → servidor: prueba de conocimiento del token. */
     data class Proof(val nonceC: String, val proof: String) : HandshakeMessage()
 
-    /** servidor → app: Handshake exitoso. */
-    data class Ack(val sessionId: String) : HandshakeMessage()
+    /** servidor → app: Handshake exitoso. CR-168: `deviceName` es el nombre
+     * del PC (`device_name` opcional del wire); null si el servidor no lo
+     * conoce. */
+    data class Ack(val sessionId: String, val deviceName: String? = null) : HandshakeMessage()
 
     /** servidor → app: rechazo con código E1–E5. */
     data class Error(val code: String, val message: String) : HandshakeMessage()
@@ -74,7 +79,12 @@ object HandshakeCodec {
             is HandshakeMessage.Proof ->
                 """{"type":"pair_proof","nonce_c":"${msg.nonceC}","proof":"${msg.proof}"}"""
             is HandshakeMessage.Ack ->
-                """{"type":"pair_ack","session_id":"${msg.sessionId}"}"""
+                buildString {
+                    append("{\"type\":\"pair_ack\",\"session_id\":\"")
+                    append(msg.sessionId).append('"')
+                    msg.deviceName?.let { append(",\"device_name\":").append(JsonPrimitive(it)) }
+                    append('}')
+                }
             is HandshakeMessage.Error ->
                 // JsonPrimitive.toString() emite el literal JSON escapado con comillas.
                 """{"type":"pair_error","code":"${msg.code}","message":${JsonPrimitive(msg.message)}}"""
@@ -134,8 +144,22 @@ object HandshakeCodec {
         return HandshakeMessage.Proof(nonceC, proof)
     }
 
-    private fun decodeAck(obj: JsonObject): HandshakeMessage.Ack =
-        HandshakeMessage.Ack(obj.stringField("session_id").also { expectLen(it, SESSION_ID_BYTES) })
+    private fun decodeAck(obj: JsonObject): HandshakeMessage.Ack {
+        val sessionId = obj.stringField("session_id").also { expectLen(it, SESSION_ID_BYTES) }
+        // CR-168 (SPEC-001 §4.2): nombre del PC opcional, 1–64 caracteres sin
+        // controles; un nombre inválido invalida la línea (E4), como el resto.
+        val name = obj.optionalStringField("device_name")?.also { expectDeviceName(it) }
+        return HandshakeMessage.Ack(sessionId, name)
+    }
+
+    private fun expectDeviceName(value: String) {
+        val invalid =
+            value != value.trim() ||
+                value.isEmpty() ||
+                value.length > MAX_DEVICE_NAME_CHARS ||
+                value.any { it.isISOControl() }
+        if (invalid) throw PairingException(PairingError.InvalidResponse)
+    }
 
     /** CR-056 (§4.2): session_id 16 B + nonce/proof 32 B (decode estricto). */
     private fun decodeResume(obj: JsonObject): HandshakeMessage.Resume {
@@ -166,6 +190,16 @@ object HandshakeCodec {
 
     @Suppress("UNUSED_PARAMETER")
     private fun unknownType(type: String): PairingException = PairingException(PairingError.InvalidResponse)
+
+    /** Campo opcional (CR-168): ausente → null; de otro tipo → E4. */
+    private fun JsonObject.optionalStringField(name: String): String? {
+        val element = this[name] ?: return null
+        val primitive = element as? JsonPrimitive
+        if (primitive == null || !primitive.isString) {
+            throw PairingException(PairingError.InvalidResponse)
+        }
+        return primitive.content
+    }
 
     private fun JsonObject.stringField(name: String): String =
         (this[name] as? JsonPrimitive)?.takeIf { !it.isString || it.content.isNotEmpty() }

@@ -148,7 +148,7 @@ fn full_handshake_over_real_tcp_establishes_session() {
         proof: message::b64_32(&proof),
     });
 
-    let HandshakeMsg::PairAck { session_id } = client.read().expect("ack") else {
+    let HandshakeMsg::PairAck { session_id, .. } = client.read().expect("ack") else {
         panic!("esperaba pair_ack");
     };
     assert_eq!(session_id, message::b64_16(&[99; 16]));

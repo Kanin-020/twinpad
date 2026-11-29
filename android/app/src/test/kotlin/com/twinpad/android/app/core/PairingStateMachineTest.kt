@@ -5,6 +5,7 @@ import com.twinpad.android.app.wire.HandshakeCrypto
 import com.twinpad.android.app.wire.HandshakeMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
@@ -67,6 +68,27 @@ class PairingStateMachineTest {
 
         m.onEvent(PairingEvent.WireMessage(HandshakeCodec.encode(HandshakeMessage.Ack(sessionId))))
         assertEquals(PairingUiState.Linked(sessionId), m.state)
+    }
+
+    // ---- TEST-0272 — verifies CR-168 (SPEC-001 §4.2): el nombre del PC que
+    // llega en el `pair_ack` queda disponible para las conexiones guardadas ----
+
+    @Test
+    fun `pair_ack device name is exposed for the saved connections list`() {
+        val m = scanningMachine()
+        m.onEvent(PairingEvent.QrScanned("twinpad://v1#s=127.0.0.1&p=8420&t=$tokenStr"))
+        val challenge =
+            HandshakeCodec.encode(
+                HandshakeMessage.Challenge(HandshakeCrypto.encodeB64(ByteArray(32) { 11 })),
+            )
+        m.onEvent(PairingEvent.WireMessage(challenge))
+        assertNull(m.lastDeviceNameOrNull())
+
+        m.onEvent(
+            PairingEvent.WireMessage(HandshakeCodec.encode(HandshakeMessage.Ack(sessionId, "fedora"))),
+        )
+
+        assertEquals("fedora", m.lastDeviceNameOrNull())
     }
 
     // ---- TEST-0130 — CR-056 (SPEC-002 §6/§9: corte en U4 → U6 Reconectando,

@@ -11,6 +11,8 @@
     <string name="pairing_saved_connect">Conectar</string>
     <string name="pairing_saved_forget">Olvidar</string>
     <string name="pairing_saved_disconnect">Desconectar</string>
+    <!-- CR-166: nombre visible de la conexión guardada; la IP va debajo. -->
+    <string name="pairing_saved_device_name">Servidor Twinpad</string>
     <string name="pairing_retry_button">Reintentar</string>
     <!-- CR-060: alternativa sin cámara (SPEC-002 §8.4). -->
     <string name="pairing_typed_code_button">Vincular sin cámara</string>

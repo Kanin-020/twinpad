@@ -91,7 +91,7 @@ fn handshake(client: &mut TcpStream) -> (SessionId, SessionKey) {
         .unwrap();
     let mut ack = String::new();
     BufReader::new(&mut *client).read_line(&mut ack).unwrap();
-    let HandshakeMsg::PairAck { session_id } = message::decode(ack.trim_end()).unwrap() else {
+    let HandshakeMsg::PairAck { session_id, .. } = message::decode(ack.trim_end()).unwrap() else {
         panic!("esperaba pair_ack");
     };
     (

@@ -45,7 +45,7 @@ internal class SavedDevicesRenderer(
             val isActive = link.sessionId == activeId
             list.addView(
                 linkCard(
-                    link.name.ifBlank { link.addr },
+                    savedDeviceLabel(link.name, activity.getString(R.string.pairing_saved_device_name)),
                     link.addr,
                     link.sessionId,
                     isActive,
@@ -100,3 +100,14 @@ internal class SavedDevicesRenderer(
         return card
     }
 }
+
+/**
+ * CR-166: la tarjeta muestra siempre nombre + IP. CR-168: el nombre guardado
+ * es el `device_name` que el servidor anuncia en el `pair_ack` (SPEC-001 §4.2);
+ * si la vinculación no lo tiene (servidor antiguo), se usa la etiqueta local
+ * que nombra al servidor. La IP queda siempre visible en la línea inferior.
+ */
+internal fun savedDeviceLabel(
+    name: String,
+    fallback: String,
+): String = name.ifBlank { fallback }
