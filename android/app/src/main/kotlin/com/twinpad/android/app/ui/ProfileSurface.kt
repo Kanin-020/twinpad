@@ -12,9 +12,16 @@ import com.twinpad.android.app.hid.PhysicalGamepadAlgo
 import com.twinpad.android.app.hid.PhysicalMotion
 import com.twinpad.android.app.surface.ControlProfile
 import com.twinpad.android.app.surface.ControlProfileCodec
+import com.twinpad.android.app.surface.ControlProfileStore
+import com.twinpad.android.app.surface.EditDrag
+import com.twinpad.android.app.surface.NamedControlProfile
+import com.twinpad.android.app.surface.ProfileDraft
 import com.twinpad.android.app.surface.ProfileException
+import com.twinpad.android.app.surface.ProfileLibrary
 import com.twinpad.android.app.surface.ProfileMapLayout
+import com.twinpad.android.app.surface.applyDrag
 import com.twinpad.android.app.surface.applyFaceDistribution
+import com.twinpad.android.app.surface.beginDrag
 import com.twinpad.android.app.wire.InputReport
 import com.twinpad.android.app.wire.MotionInput
 import kotlinx.coroutines.launch
@@ -23,6 +30,7 @@ import kotlinx.coroutines.launch
 class ProfileSurface(
     context: Context,
     private val onInput: (InputReport) -> Unit,
+    private val profileStore: ControlProfileStore = ControlProfileStore(context),
 ) : View(context) {
     private val gamepadSurface = GamepadSurfaceState()
 
@@ -55,9 +63,24 @@ class ProfileSurface(
     private var motionSample: MotionInput? = null
     private var activeGameId = ""
     private var profileLoadGeneration = 0
+    private var library = ProfileLibrary()
+
+    /** Plantilla de solo lectura del layout del desarrollador (CR-067). */
+    private var preset: ControlProfile? = null
 
     var profile: ControlProfile = ControlProfileCodec.defaultProfile()
         private set
+
+    /** Copia en edición (SPEC-008 §6 `S0`, CR-157); `null` = modo normal. */
+    var draft: ProfileDraft? = null
+        private set
+
+    var selectedControl: Int = -1
+        private set
+    private var drag: EditDrag? = null
+
+    /** Avisa a la Activity para mostrar/ocultar la barra de edición. */
+    var onEditingChanged: ((Boolean) -> Unit)? = null
 
     /** El layout de mapeo se extrae con el tamaño de la vista: si cambia
      * (p. ej. al llegar a pantalla completa tras cargar), se vuelve a extraer. */
@@ -71,6 +94,7 @@ class ProfileSurface(
         val sized = w > 0 && h > 0
         val resized = w != oldw || h != oldh
         if (sized && resized) {
+            preset = null
             loadProfile(activeGameId)
         }
     }
@@ -87,25 +111,75 @@ class ProfileSurface(
         val generation = ++profileLoadGeneration
         val scope = viewLifecycleScope() ?: return
         scope.launch {
-            // CR-067: cadena de perfil — JSON por juego de `filesDir/profiles/`
-            // (Config externa, SPEC-007) o el layout de mapeo del desarrollador
-            // con drag & drop (`res/layout/profile_map.xml`) o default canónico.
-            val loaded =
-                try {
-                    ProfileMapLayout.extract(LayoutInflater.from(layoutContext), width, height)
-                } catch (_: ProfileException) {
-                    // SPEC-008 §9: un layout de mapeo inválido se descarta
-                    // (sin derribar la superficie) y cae al default.
-                    null
-                }
+            profileStore.discardLegacyProfilesOnce()
+            val loadedLibrary = profileStore.library()
             if (generation != profileLoadGeneration) return@launch
-            profile =
-                applyFaceDistribution(
-                    loaded ?: ControlProfileCodec.defaultProfile(gameId),
-                    nintendoFaceLayout,
-                )
-            invalidate()
+            library = loadedLibrary
+            applyResolvedProfile(gameId)
         }
+    }
+
+    /** Recarga la biblioteca tras crear/editar/seleccionar un perfil. */
+    fun refreshProfiles() {
+        loadProfile(activeGameId)
+    }
+
+    private fun applyResolvedProfile(gameId: String) {
+        val resolved: NamedControlProfile? = library.resolve(gameId)
+        profile =
+            applyFaceDistribution(
+                resolved?.toProfile() ?: presetOrFallback(),
+                nintendoFaceLayout,
+            )
+        invalidate()
+    }
+
+    /** CR-067: cadena de perfil — preset del layout o default canónico. */
+    private fun presetOrFallback(): ControlProfile {
+        preset?.let { return it }
+        val extracted =
+            try {
+                ProfileMapLayout.extract(LayoutInflater.from(layoutContext), width, height)
+            } catch (_: ProfileException) {
+                // SPEC-008 §9: un layout de mapeo inválido se descarta
+                // (sin derribar la superficie) y cae al default.
+                null
+            }
+        val value = extracted ?: ControlProfileCodec.defaultProfile(activeGameId)
+        preset = value
+        return value
+    }
+
+    /**
+     * Entra en edición de una copia nombrada (SPEC-008 §6 `S0`): no se emiten
+     * inputs táctiles mientras dure y el preset nunca es el destino.
+     */
+    fun beginEditing(draft: ProfileDraft) {
+        touchController.releaseActiveControls(profile)
+        this.draft = draft
+        selectedControl = -1
+        drag = null
+        invalidate()
+        onEditingChanged?.invoke(true)
+    }
+
+    /**
+     * Sustituye la biblioteca en memoria tras guardar (`S0` sigue abierto:
+     * SPEC-008 §6). Sin edición, re-resuelve el perfil del juego al momento.
+     */
+    fun applyLibrary(updated: ProfileLibrary) {
+        library = updated
+        if (draft == null) applyResolvedProfile(activeGameId)
+    }
+
+    /** Sale de la edición aplicando el último perfil persistido (§6). */
+    fun exitEditing() {
+        draft = null
+        selectedControl = -1
+        drag = null
+        applyResolvedProfile(activeGameId)
+        invalidate()
+        onEditingChanged?.invoke(false)
     }
 
     /** CR-032: distribución Nintendo de los botones de cara (táctil y
@@ -126,13 +200,56 @@ class ProfileSurface(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val current = draft
+        if (current != null) return onEditTouch(event, current)
         val handled = touchController.onTouch(event, this, profile)
         if (handled) invalidate()
         return handled
     }
 
+    /** Edición: selecciona, mueve o redimensiona; nunca toca la ruta HID. */
+    private fun onEditTouch(
+        event: MotionEvent,
+        current: ProfileDraft,
+    ): Boolean {
+        val nx = event.x / width.coerceAtLeast(1).toFloat()
+        val ny = event.y / height.coerceAtLeast(1).toFloat()
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val started = beginDrag(current, nx, ny)
+                drag = started
+                selectedControl = started?.index ?: -1
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val active = drag ?: return true
+                draft = current.applyDrag(active, nx, ny)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                drag = null
+            }
+            else -> return false
+        }
+        invalidate()
+        return true
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val editingDraft = draft
+        if (editingDraft != null) {
+            renderer.draw(
+                DrawArgs(
+                    canvas = canvas,
+                    profile = ControlProfile(editingDraft.game, editingDraft.controls),
+                    state = ProfileRenderState(-1, emptyMap(), emptyMap()),
+                    width = width.toFloat(),
+                    height = height.toFloat(),
+                    showControls = true,
+                    selectedControl = selectedControl,
+                ),
+            )
+            return
+        }
         renderer.draw(
             DrawArgs(
                 canvas = canvas,

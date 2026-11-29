@@ -17,7 +17,7 @@ class ProfileSurfaceRenderingTest {
         val scenario = ActivityScenario.launch(PairingActivity::class.java)
         try {
             scenario.onActivity { activity ->
-                val surface = ProfileSurface(activity) {}
+                val surface = ProfileSurface(activity, onInput = {})
                 val width = 800
                 val height = 450
                 surface.layout(0, 0, width, height)

@@ -2236,7 +2236,7 @@ dependencies = [
 
 [[package]]
 name = "twinpad-capture"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "async-io",
  "futures-lite",
@@ -2248,11 +2248,11 @@ dependencies = [
 
 [[package]]
 name = "twinpad-config-loader"
-version = "0.12.0"
+version = "0.13.0"
 
 [[package]]
 name = "twinpad-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "aes-gcm",
  "base64",
@@ -2265,7 +2265,7 @@ dependencies = [
 
 [[package]]
 name = "twinpad-sdk"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "base64",
  "twinpad-core",
@@ -2273,7 +2273,7 @@ dependencies = [
 
 [[package]]
 name = "twinpad-server"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "async-io",
  "base64",

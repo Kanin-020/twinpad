@@ -374,7 +374,7 @@ class PairingActivity : AppCompatActivity() {
         // CR-142: el transporte del drawer rige la ruta (SPEC-004 §8.3).
         drawer = SettingsDrawerController(this, drawerHost, nfcSendEnabled) { viewModel.setTransportMode(it) }
         gaugePanel = WaitingGaugePanel(this)
-        metricsSlider = MetricsSliderController(this)
+        metricsSlider = MetricsSliderController(this) { viewModel.uiState.value is PairingUiState.Linked }
         sessionView<SurfaceView>(R.id.video_view).holder.addCallback(mediaSurfaceCallback)
         sessionView<View>(R.id.video_surface_container).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyVideoScale(drawer.load())
@@ -396,6 +396,8 @@ class PairingActivity : AppCompatActivity() {
             sessionConfigSent = true
         }
         attachProfileSurface()
+        // CR-157: selector de perfiles táctiles y editor de la copia.
+        bindTouchProfiles({ surfaceRef }, { viewModel.selectedGameId.value.orEmpty() })
         // Se suscribe aquí: StateFlow emite el valor actual, y la vista ya existe.
         lifecycleScope.launch {
             viewModel.streamState.collectLatest { state -> applyStreamState(state) }
@@ -708,7 +710,7 @@ class PairingActivity : AppCompatActivity() {
     /** Superficie táctil: instanciar el editor/uso una sola vez. */
     private fun attachProfileSurface() {
         if (surfaceRef == null) {
-            val surface = ProfileSurface(this) { report -> viewModel.onGamepadInput(report) }
+            val surface = ProfileSurface(this, onInput = { report -> viewModel.onGamepadInput(report) })
             surface.showControls = controlsVisible
             surface.setNintendoFaceLayout(nintendoFaceDistribution)
             surface.setPhysicalMapping(physicalGamepad.mappingForConnected())

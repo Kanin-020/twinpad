@@ -317,41 +317,78 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/btn_settings" />
 
+    <!-- CR-157: pista del gesto de edición, en la esquina superior derecha
+         bajo la barra del editor. -->
+    <TextView
+        android:id="@+id/touch_edit_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_hud_chip"
+        android:gravity="end"
+        android:maxWidth="320dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="6dp"
+        android:text="@string/touch_profiles_edit_hint"
+        android:textAlignment="viewEnd"
+        android:textColor="@color/design_misted_slate"
+        android:textFontWeight="500"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/touch_edit_bar" />
+
     <!-- CR-044: overlay del teclado del juego; el IME del teléfono
          reemplaza al teclado del juego (ese overlay no se dibuja
-         mientras Twinpad esté conectado). -->
+         mientras Twinpad esté conectado).
+         CR-165: tarjeta Charcoal con borde Slate Edge sobre el vídeo, campo
+         Ink Surface y acciones Cancelar (contorno) / Aceptar (relleno). -->
     <LinearLayout
         android:id="@+id/keyboard_overlay"
         android:visibility="gone"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_table_logo"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_keyboard_panel"
         android:orientation="vertical"
-        android:padding="8dp"
+        android:padding="12dp"
+        app:layout_constrainedWidth="true"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="560dp">
 
         <EditText
             android:id="@+id/keyboard_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_keyboard_field"
             android:hint="@string/keyboard_hint"
             android:imeOptions="actionDone"
             android:importantForAutofill="no"
             android:inputType="text"
-            android:maxLines="1" />
+            android:maxLines="1"
+            android:minHeight="48dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="12dp"
+            android:textColor="@color/design_frost_text"
+            android:textColorHint="@color/design_misted_slate"
+            android:textSize="15sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btn_keyboard_cancel"
-                style="@style/Widget.Twinpad.Button.Filled"
+                style="@style/Widget.Twinpad.Button.Outlined"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:text="@android:string/cancel" />
 
@@ -363,5 +400,49 @@
                 android:layout_weight="1"
                 android:text="@android:string/ok" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- CR-157: barra del editor táctil. Va al final del layout para quedar
+         POR ENCIMA de surface_container y recibir los clics de Guardar y
+         Salir (la superficie táctil ocupa toda la pantalla y consume los
+         toques en modo edición). Visible solo en modo edición. -->
+    <LinearLayout
+        android:id="@+id/touch_edit_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_margin="8dp"
+        android:background="@drawable/bg_hud_chip"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <TextView
+            android:id="@+id/touch_edit_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:textColor="@color/design_cloud_white"
+            android:textFontWeight="500"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_touch_edit_save"
+            style="@style/Widget.Twinpad.Button.Outlined"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:text="@string/touch_profiles_save" />
+
+        <Button
+            android:id="@+id/btn_touch_edit_exit"
+            style="@style/Widget.Twinpad.Button.Filled"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:minWidth="0dp"
+            android:text="@string/touch_profiles_exit_edit" />
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CR-165: campo de texto del teclado de la sesión — Ink Surface (un nivel
+     por debajo del panel) con borde Slate Edge y radio 12 px, sin la línea
+     de subrayado por defecto. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/design_ink_surface" />
+    <stroke android:width="1dp" android:color="@color/design_slate_edge" />
+    <corners android:radius="12dp" />
+</shape>

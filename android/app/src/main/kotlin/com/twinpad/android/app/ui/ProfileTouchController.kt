@@ -250,6 +250,12 @@ internal class ProfileTouchController(
         return true
     }
 
+    /** Suelta todos los punteros activos y neutraliza sus controles: al
+     * entrar en edición la superficie deja de emitir inputs (SPEC-008 §11 R4). */
+    fun releaseActiveControls(profile: ControlProfile) {
+        cancelPointers(profile)
+    }
+
     private fun cancelPointers(profile: ControlProfile): Boolean {
         val pressedControls = activePointers.values.toList()
         activePointers.clear()

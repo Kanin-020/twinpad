@@ -5,6 +5,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.Button
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.twinpad.android.app.R
 import com.twinpad.android.app.hid.GamepadMapping
@@ -49,7 +50,13 @@ internal class PhysicalGamepadController(
     fun bind() {
         inputManager.registerInputDeviceListener(listener, null)
         activity.findViewById<Button>(R.id.btn_gamepad_mapper).setOnClickListener {
-            connectedGamepad()?.let(mapper::show)
+            val device = connectedGamepad()
+            if (device == null) {
+                Toast.makeText(activity, R.string.gamepad_mapper_no_device, Toast.LENGTH_SHORT)
+                    .show()
+            } else {
+                mapper.show(device)
+            }
         }
         activity.window.decorView.post {
             connectedGamepad()?.let(::onConnected)
@@ -73,14 +80,14 @@ internal class PhysicalGamepadController(
         connectedGamepad()?.let { profiles.load(gamepadModelKey(it))?.activeProfile()?.mapping }
             ?: GamepadMapping.DEFAULT
 
-    /** Refresca la acción del drawer (modelo, perfil y disponibilidad). */
+    /** Refresca la acción del drawer (modelo y perfil). La acción queda siempre
+     * disponible: sin mando el clic avisa que no hay mando físico (CR-163). */
     fun refreshAction() {
         val button = activity.findViewById<Button?>(R.id.btn_gamepad_mapper) ?: return
         val device = connectedGamepad()
-        button.isEnabled = device != null
         button.text =
             if (device == null) {
-                activity.getString(R.string.settings_gamepad_mapper)
+                activity.getString(R.string.settings_gamepad_mapper_action)
             } else {
                 val profile =
                     profiles.load(gamepadModelKey(device))?.active

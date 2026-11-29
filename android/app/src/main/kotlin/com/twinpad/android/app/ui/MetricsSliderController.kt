@@ -18,9 +18,9 @@ import com.twinpad.android.app.R
  */
 internal class MetricsSliderController(
     private val activity: Activity,
+    /** CR-158: `true` mientras hay sesión enlazada (U4/U6). */
+    private val sessionAlive: () -> Boolean,
 ) {
-    private enum class SheetMode { WAITING, SHEET, HIDDEN }
-
     private val slider: View = activity.findViewById(R.id.metrics_slider)
     private val sheet: View = activity.findViewById(R.id.metrics_sheet)
     private val content: ViewGroup = activity.findViewById(R.id.metrics_content)
@@ -34,6 +34,14 @@ internal class MetricsSliderController(
         }
 
     private var mode = SheetMode.HIDDEN
+    private var waitingScheduled = false
+    private val waitingSwitch =
+        Runnable {
+            waitingScheduled = false
+            if (!slider.isAttachedToWindow) return@Runnable
+            mode = SheetMode.WAITING
+            applyCurrent()
+        }
 
     init {
         behavior.addBottomSheetCallback(
@@ -69,24 +77,42 @@ internal class MetricsSliderController(
     val sheetActive: Boolean
         get() = mode != SheetMode.HIDDEN
 
-    /** Idempotente: solo re-aplica cuando cambia el estado. */
+    /**
+     * Idempotente: solo re-aplica cuando cambia el estado.
+     *
+     * CR-158: sin frames pero con la sesión viva (`INTERRUPTED`, un corte
+     * fugaz) NO se abre el monitor de espera — se conserva el modo vigente
+     * para no tapar el vídeo. El monitor solo aparece al perderse la sesión,
+     * y aun entonces espera [LOST_GRACE_MS] por si el enlace vuelve.
+     */
     fun setStreaming(
         streaming: Boolean,
         sliderEnabled: Boolean,
     ) {
-        // Sin transmisión el monitor se abre (WAITING); con transmisión es
-        // la hoja arrastrable sobre el video, o HIDDEN si el slider está apagado.
-        val target =
-            when {
-                !streaming -> SheetMode.WAITING
-                sliderEnabled -> SheetMode.SHEET
-                else -> SheetMode.HIDDEN
-            }
+        val target = sheetTarget(mode, streaming, sliderEnabled, sessionAlive())
+        if (target == null) {
+            scheduleWaiting()
+            return
+        }
+        cancelWaiting()
         if (target == mode) {
             return
         }
         mode = target
         applyCurrent()
+    }
+
+    /** Aplaza el monitor de espera tras una pérdida de sesión (anti-parpadeo). */
+    private fun scheduleWaiting() {
+        if (waitingScheduled) return
+        waitingScheduled = true
+        slider.postDelayed(waitingSwitch, LOST_GRACE_MS)
+    }
+
+    private fun cancelWaiting() {
+        if (!waitingScheduled) return
+        waitingScheduled = false
+        slider.removeCallbacks(waitingSwitch)
     }
 
     private fun applyCurrent() {
@@ -147,5 +173,29 @@ internal class MetricsSliderController(
     private companion object {
         const val PEEK_DP = 38f
         const val OPAQUE_ALPHA = 255
+
+        /** Margen para descartar un corte fugaz de la sesión (ms). */
+        const val LOST_GRACE_MS = 2_500L
     }
 }
+
+/** Modos del slider (CR-107). */
+internal enum class SheetMode { WAITING, SHEET, HIDDEN }
+
+/**
+ * CR-158: modo objetivo del slider. `null` = mantener el vigente y esperar
+ * el margen anti-parpadeo: la sesión se perdió mientras la hoja estaba
+ * sobre el vídeo, así que puede ser un corte de un instante.
+ */
+internal fun sheetTarget(
+    current: SheetMode,
+    streaming: Boolean,
+    sliderEnabled: Boolean,
+    linked: Boolean,
+): SheetMode? =
+    when {
+        streaming -> if (sliderEnabled) SheetMode.SHEET else SheetMode.HIDDEN
+        linked -> current
+        current == SheetMode.SHEET -> null
+        else -> SheetMode.WAITING
+    }

@@ -16,6 +16,8 @@ internal data class DrawArgs(
     val width: Float,
     val height: Float,
     val showControls: Boolean,
+    /** CR-157: control seleccionado en edición (-1 = ninguno). */
+    val selectedControl: Int = -1,
 )
 
 internal data class ProfileRenderState(
@@ -70,11 +72,47 @@ internal class ProfileSurfaceRenderer(context: Context) {
             strokeJoin = Paint.Join.ROUND
         }
 
+    /** CR-157: contorno de selección y esquina de tamaño del editor. */
+    private val density = context.resources.displayMetrics.density
+    private val selectionPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = SELECTION_STROKE_DP * density
+            color =
+                androidx.core.content.ContextCompat.getColor(
+                    context,
+                    com.twinpad.android.app.R.color.design_signal_violet,
+                )
+        }
+
     fun draw(args: DrawArgs) {
         if (!args.showControls) return
         for ((index, control) in args.profile.controls.withIndex()) {
             drawControl(ControlFrame(args.canvas, index, control, args.state, args.width, args.height, NORMAL_ALPHA))
         }
+        args.profile.controls.getOrNull(args.selectedControl)?.let { drawSelection(args, it) }
+    }
+
+    /** CR-157: marco punteado del control seleccionado + esquina de tamaño. */
+    private fun drawSelection(
+        args: DrawArgs,
+        control: TouchControl,
+    ) {
+        val left = control.x * args.width
+        val top = control.y * args.height
+        val right = (control.x + control.w) * args.width
+        val bottom = (control.y + control.h) * args.height
+        selectionPaint.pathEffect =
+            android.graphics.DashPathEffect(
+                floatArrayOf(SELECTION_DASH_DP * density, SELECTION_GAP_DP * density),
+                0f,
+            )
+        args.canvas.drawRect(left, top, right, bottom, selectionPaint)
+        selectionPaint.pathEffect = null
+        selectionPaint.style = Paint.Style.FILL
+        val handle = SELECTION_HANDLE_DP * density
+        args.canvas.drawRect(right - handle, bottom - handle, right, bottom, selectionPaint)
+        selectionPaint.style = Paint.Style.STROKE
     }
 
     private fun drawControl(frame: ControlFrame) {
@@ -421,3 +459,9 @@ private const val HID_SELECT = "button_select"
 private const val HID_START = "button_start"
 private const val TEXT_SIZE_SP = 14f
 private const val TEXT_SIZE_DIVISOR = 3
+
+/** CR-157: contorno de selección del editor (dp). */
+private const val SELECTION_STROKE_DP = 1.5f
+private const val SELECTION_DASH_DP = 5f
+private const val SELECTION_GAP_DP = 4f
+private const val SELECTION_HANDLE_DP = 18f

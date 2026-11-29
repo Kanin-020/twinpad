@@ -1,6 +1,5 @@
 package com.twinpad.android.app.ui
 
-import android.view.View
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
@@ -12,9 +11,154 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** TEST-061 — verifies SPEC-002 settings drawer remains usable on short screens. */
+/** TEST-061 — verifies SPEC-002 drawer order, scrolling, and preference persistence. */
 @RunWith(AndroidJUnit4::class)
 class SettingsDrawerTest {
+    @Test
+    fun settings_sections_and_controls_follow_the_requested_order() {
+        val scenario = ActivityScenario.launch(PairingActivity::class.java)
+        try {
+            // El drawer debe estar abierto para medir el ancho real de las filas.
+            scenario.onActivity { activity ->
+                activity.findViewById<DrawerLayout>(R.id.settings_drawer)
+                    .openDrawer(GravityCompat.START)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                val drawerContent =
+                    activity.findViewById<androidx.core.widget.NestedScrollView>(R.id.drawer_scroll)
+                        .getChildAt(0) as android.view.ViewGroup
+
+                fun position(viewId: Int): Int =
+                    drawerContent.indexOfChild(activity.findViewById(viewId))
+                        .also { assertTrue("View $viewId should be present", it >= 0) }
+
+                fun text(viewId: Int): String {
+                    return activity.findViewById<android.widget.TextView>(viewId).text.toString()
+                }
+
+                val sectionTitles =
+                    listOf(
+                        R.string.settings_resolution,
+                        R.string.settings_transport,
+                        R.string.settings_scale,
+                        R.string.settings_gamepad,
+                        R.string.settings_controls,
+                        R.string.settings_hud,
+                        R.string.settings_debug,
+                    )
+                val titlePositions =
+                    sectionTitles.map { titleId ->
+                        val title = activity.getString(titleId)
+                        (0 until drawerContent.childCount).firstOrNull { index ->
+                            (drawerContent.getChildAt(index) as? android.widget.TextView)
+                                ?.text
+                                ?.toString() == title
+                        } ?: error("Missing drawer section: $title")
+                    }
+                assertTrue(
+                    "Sections should be ordered Resolution, Transport, Scale, Gamepad, Controls, HUD, Debug",
+                    titlePositions.zipWithNext().all { (first, second) -> first < second },
+                )
+
+                val gamepadItems =
+                    listOf(
+                        R.id.audio_volume_seek,
+                        R.id.switch_nfc_send,
+                        R.id.switch_microphone_stream,
+                        R.id.switch_camera_stream,
+                    ).map(::position)
+                assertTrue(
+                    "Gamepad items should be Volume, NFC, Micrófono, Cámara",
+                    gamepadItems.first() > titlePositions[3] &&
+                        gamepadItems.last() < titlePositions[4] &&
+                        gamepadItems.zipWithNext().all { (first, second) -> first < second },
+                )
+                assertEquals(activity.getString(R.string.settings_audio), text(R.id.audio_volume_label))
+                assertEquals(activity.getString(R.string.settings_nfc_send), text(R.id.switch_nfc_send))
+                assertEquals(
+                    activity.getString(R.string.settings_microphone_stream),
+                    text(R.id.switch_microphone_stream),
+                )
+                assertEquals(activity.getString(R.string.settings_camera_stream), text(R.id.switch_camera_stream))
+
+                val controlItems =
+                    listOf(
+                        R.id.switch_show_controls,
+                        R.id.switch_nintendo_distribution,
+                        R.id.btn_touch_profiles,
+                        R.id.btn_gamepad_mapper,
+                    ).map(::position)
+                assertTrue(
+                    "Controls should be Mostrar botones, Distribución, touch remap, physical remap",
+                    controlItems.first() > titlePositions[4] &&
+                        controlItems.last() < titlePositions[5] &&
+                        controlItems.zipWithNext().all { (first, second) -> first < second },
+                )
+                assertEquals(
+                    activity.getString(R.string.settings_show_controls),
+                    text(R.id.switch_show_controls),
+                )
+                assertEquals(
+                    activity.getString(R.string.settings_nintendo_distribution),
+                    text(R.id.switch_nintendo_distribution),
+                )
+                assertEquals(
+                    activity.getString(R.string.settings_touch_controls),
+                    text(R.id.touch_controls_label),
+                )
+                assertEquals(activity.getString(R.string.settings_touch_profiles), text(R.id.btn_touch_profiles))
+                assertEquals(
+                    activity.getString(R.string.settings_physical_controls),
+                    text(R.id.physical_controls_label),
+                )
+                assertEquals(
+                    activity.getString(R.string.settings_gamepad_mapper_action),
+                    text(R.id.btn_gamepad_mapper),
+                )
+                assertTrue(
+                    "Physical remap stays enabled to warn when no gamepad is connected",
+                    activity.findViewById<android.view.View>(R.id.btn_gamepad_mapper).isEnabled,
+                )
+
+                assertTrue(
+                    "HUD should show FPS before the metrics slider",
+                    position(R.id.switch_show_fps) > titlePositions[5] &&
+                        position(R.id.switch_show_fps) < position(R.id.switch_metrics_slider) &&
+                        position(R.id.switch_metrics_slider) < titlePositions[6],
+                )
+                assertEquals(
+                    activity.getString(R.string.settings_show_fps),
+                    text(R.id.switch_show_fps),
+                )
+
+                val switchIds =
+                    listOf(
+                        R.id.switch_nfc_send,
+                        R.id.switch_microphone_stream,
+                        R.id.switch_camera_stream,
+                        R.id.switch_show_controls,
+                        R.id.switch_nintendo_distribution,
+                        R.id.switch_show_fps,
+                        R.id.switch_metrics_slider,
+                        R.id.switch_advanced_metrics,
+                        R.id.switch_show_gyro_monitor,
+                    )
+                val contentWidth =
+                    drawerContent.width - drawerContent.paddingLeft - drawerContent.paddingRight
+                assertTrue("Drawer content should be laid out", contentWidth > 0)
+                assertTrue(
+                    "Every switch should span the drawer width so their toggles align",
+                    switchIds.all { viewId ->
+                        activity.findViewById<android.view.View>(viewId).width == contentWidth
+                    },
+                )
+            }
+        } finally {
+            scenario.close()
+        }
+    }
+
     @Test
     fun saved_stream_and_volume_settings_survive_store_reload() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

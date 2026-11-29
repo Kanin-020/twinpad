@@ -67,37 +67,7 @@
                 android:text="1920×1080" />
         </RadioGroup>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_scale"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <RadioGroup
-            android:id="@+id/scale_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/scale_contain"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_scale_contain" />
-
-            <RadioButton
-                android:id="@+id/scale_expand"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_scale_expand" />
-        </RadioGroup>
-
-        <!-- CR-142: transporte del gamepad, justo debajo del escalado
-             (SPEC-002 R25). Auto conserva la política vigente de SPEC-004
-             §8.3; Bluetooth y LAN sólo ordenan los dos canales operativos,
-             nunca inventan una ruta. -->
+        <!-- CR-142: Transporte va antes del escalado (CR-160 / SPEC-002 R29). -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -131,9 +101,7 @@
                 android:text="@string/settings_transport_lan" />
         </RadioGroup>
 
-        <!-- CR-142: aviso cuando el transporte elegido no tiene canal
-             operativo; el controlador lo muestra/oculta y lo actualiza con
-             el estado de los canales. -->
+        <!-- El aviso sigue asociado al selector de transporte. -->
         <TextView
             android:id="@+id/transport_warning"
             android:layout_width="match_parent"
@@ -144,6 +112,43 @@
             android:visibility="gone" />
 
         <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_scale"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <RadioGroup
+            android:id="@+id/scale_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/scale_contain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_scale_contain" />
+
+            <RadioButton
+                android:id="@+id/scale_expand"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_scale_expand" />
+        </RadioGroup>
+
+        <!-- Gamepad: volumen local seguido por los controles de dispositivos. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_gamepad"
+            android:textColor="@color/design_cloud_white"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:id="@+id/audio_volume_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -159,91 +164,19 @@
             android:valueFrom="0"
             android:valueTo="100" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_hud"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
+        <!-- CR-137: envío del tag NFC/Amiibo al GamePad (CR-126). -->
         <com.google.android.material.switchmaterial.SwitchMaterial
             style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_show_fps"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_show_fps" />
-
-        <!-- CR-079 v12 (pedido del owner): el slider de métricas es una
-             fila de la sección HUD (elemento de HUD sobre el stream), no de
-             Debug — la ventana de espera aparece como hoja arrastrable
-             sobre el video (nace abierta); desmarcado no se muestra. -->
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_metrics_slider"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_metrics_slider" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_controls"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_show_controls"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_show_controls" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_distribution"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <!-- CR-034: distribución de los botones de cara; también el mando
-             físico (SPEC-002 R19). -->
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_nintendo_distribution"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_nintendo_distribution" />
-
-        <!-- SPEC-011: acceso al mapeador del mando físico (modelo y perfil
-             activos en el texto); deshabilitado sin mando conectado. -->
-        <Button
-            android:id="@+id/btn_gamepad_mapper"
-            style="@style/Widget.Twinpad.Button.Filled"
+            android:id="@+id/switch_nfc_send"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="@string/settings_gamepad_mapper" />
-
-
-        <!-- CR-139: un solo apartado para los envíos del dispositivo
-             (micrófono, cámara y NFC). El micrófono sigue siendo bajo demanda:
-             el interruptor se suma al juego seleccionado y a `mic_request`
-             (CR-035); desmarcado no se graba nada. -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_device_send"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
+            android:text="@string/settings_nfc_send" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             style="@style/Widget.Twinpad.Switch"
             android:id="@+id/switch_microphone_stream"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_microphone_stream" />
 
@@ -252,7 +185,7 @@
         <com.google.android.material.switchmaterial.SwitchMaterial
             style="@style/Widget.Twinpad.Switch"
             android:id="@+id/switch_camera_stream"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_camera_stream" />
 
@@ -275,15 +208,99 @@
                 android:text="@string/settings_camera_back" />
         </RadioGroup>
 
-        <!-- CR-137: envío del tag NFC/Amiibo al GamePad (CR-126); CR-139 lo
-             agrupa con micrófono y cámara en «Envío de datos del dispositivo». -->
+        <!-- Controles: mostrar botones, distribución y remapeo táctil/físico. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_controls"
+            android:textColor="@color/design_cloud_white"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
         <com.google.android.material.switchmaterial.SwitchMaterial
             style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_nfc_send"
+            android:id="@+id/switch_show_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_show_controls" />
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="@string/settings_nfc_send" />
+            android:text="@string/settings_distribution"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <!-- CR-034 / SPEC-002 R19: distribución para controles táctiles y físicos. -->
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            style="@style/Widget.Twinpad.Switch"
+            android:id="@+id/switch_nintendo_distribution"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_nintendo_distribution" />
+
+        <TextView
+            android:id="@+id/touch_controls_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_touch_controls"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <!-- CR-157: edición de perfiles táctiles; la plantilla predeterminada
+             continúa siendo de solo lectura. -->
+        <Button
+            android:id="@+id/btn_touch_profiles"
+            style="@style/Widget.Twinpad.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_touch_profiles" />
+
+        <TextView
+            android:id="@+id/physical_controls_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_physical_controls"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <!-- SPEC-011: mapeador físico; deshabilitado si no hay mando conectado. -->
+        <Button
+            android:id="@+id/btn_gamepad_mapper"
+            style="@style/Widget.Twinpad.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_gamepad_mapper_action" />
+
+        <!-- HUD agrupa el contador fps y el slider de métricas sobre el video. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_hud"
+            android:textColor="@color/design_cloud_white"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            style="@style/Widget.Twinpad.Switch"
+            android:id="@+id/switch_show_fps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_show_fps" />
+
+        <!-- CR-079 v12 (pedido del owner): la hoja de métricas es HUD, no
+             diagnóstico; al desmarcar no se muestra sobre el video. -->
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            style="@style/Widget.Twinpad.Switch"
+            android:id="@+id/switch_metrics_slider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_metrics_slider" />
 
         <!-- CR-075: instrumentación de diagnóstico al final del drawer. -->
         <TextView
@@ -298,7 +315,7 @@
         <com.google.android.material.switchmaterial.SwitchMaterial
             style="@style/Widget.Twinpad.Switch"
             android:id="@+id/switch_advanced_metrics"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_show_advanced_metrics" />
 
@@ -313,7 +330,7 @@
         <com.google.android.material.switchmaterial.SwitchMaterial
             style="@style/Widget.Twinpad.Switch"
             android:id="@+id/switch_show_gyro_monitor"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_show_gyro_monitor" />
 

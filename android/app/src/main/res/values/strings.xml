@@ -66,8 +66,9 @@
     <string name="gyro_axis_roll">Roll</string>
     <string name="gyro_values">Yaw %1$d · Pitch %2$d · Roll %3$d</string>
     <string name="settings_hud">HUD</string>
-    <string name="settings_show_fps">Mostrar fps</string>
+    <string name="settings_show_fps">Mostrar FPS</string>
     <string name="settings_controls">Controles</string>
+    <string name="settings_gamepad">Gamepad</string>
     <string name="settings_show_controls">Mostrar botones</string>
     <string name="settings_close">Cerrar</string>
     <string name="settings_scale">Escalado de pantalla</string>
@@ -76,8 +77,13 @@
     <!-- CR-032: título de grupo + interruptor de distribución de cara. -->
     <string name="settings_distribution">Distribución</string>
     <string name="settings_nintendo_distribution">Distribución Nintendo</string>
+    <string name="settings_touch_controls">Controles táctiles</string>
+    <string name="settings_physical_controls">Controles físicos</string>
     <string name="settings_gamepad_mapper">Mando físico</string>
-    <string name="settings_gamepad_mapper_connected">Mando físico · %1$s · %2$s</string>
+    <string name="settings_gamepad_mapper_action">Remapear botones físicos</string>
+    <string name="settings_gamepad_mapper_connected">Remapear botones físicos · %1$s · %2$s</string>
+    <!-- CR-163: aviso al pulsar «Remapear botones físicos» sin mando conectado. -->
+    <string name="gamepad_mapper_no_device">No se detectó ningún mando físico</string>
     <string name="gamepad_mapper_profile">Perfil: %1$s</string>
     <string name="gamepad_mapper_profile_title">Perfil del mando</string>
     <string name="gamepad_mapper_default">Predeterminado</string>
@@ -90,6 +96,26 @@
     <string name="gamepad_mapper_unassigned">Sin asignar</string>
     <string name="gamepad_mapper_corrupt">El perfil guardado no se pudo leer; se usa el predeterminado.</string>
     <string name="gamepad_mapper_close">Cerrar</string>
+
+    <!-- CR-157: perfiles táctiles (mover/redimensionar, global y por juego). -->
+    <string name="settings_touch_profiles">Remapear botones táctiles</string>
+    <string name="touch_profiles_title">Perfiles de controles</string>
+    <string name="touch_profiles_default">Distribución predeterminada</string>
+    <string name="touch_profiles_default_scope">Plantilla de solo lectura</string>
+    <string name="touch_profiles_scope_global">Global</string>
+    <string name="touch_profiles_scope_game">Solo este juego</string>
+    <string name="touch_profiles_create">Crear perfil</string>
+    <string name="touch_profiles_delete">Eliminar</string>
+    <string name="touch_profiles_delete_confirm">¿Eliminar el perfil «%1$s»? Esta acción no se puede deshacer.</string>
+    <string name="touch_profiles_edit">Editar activo</string>
+    <string name="touch_profiles_save">Guardar</string>
+    <string name="touch_profiles_exit_edit">Salir</string>
+    <string name="touch_profiles_saved">Perfil guardado</string>
+    <string name="touch_profiles_edit_hint">Arrastra para mover · arrastra la esquina inferior derecha para cambiar el tamaño</string>
+    <string name="touch_profiles_error_empty">Escribe un nombre para el perfil</string>
+    <string name="touch_profiles_error_duplicate">Ya existe un perfil con ese nombre</string>
+    <string name="touch_profiles_error_invalid">La distribución no es válida</string>
+    <string name="touch_profiles_error_save">No se pudo guardar el perfil</string>
     <string name="gamepad_mapper_section">Equivalencias</string>
     <string name="gamepad_mapper_cancel">Cancelar</string>
     <string name="gamepad_mapper_create">Crear</string>
@@ -100,13 +126,12 @@
     <string name="gamepad_mapper_axis_name">%1$d</string>
     <!-- CR-090 + CR-139: micrófono, cámara y NFC comparten un solo apartado
          («Envío de datos del dispositivo»), sin nombrar la integración. -->
-    <string name="settings_device_send">Envío de datos del dispositivo</string>
-    <string name="settings_microphone_stream">Enviar micrófono al GamePad</string>
-    <string name="settings_camera_stream">Enviar cámara al GamePad</string>
-    <string name="settings_nfc_send">Activar envío NFC</string>
+    <string name="settings_microphone_stream">Micrófono</string>
+    <string name="settings_camera_stream">Cámara</string>
+    <string name="settings_nfc_send">NFC</string>
     <string name="settings_camera_front">Frontal</string>
     <string name="settings_camera_back">Trasera</string>
-    <string name="settings_audio">Volumen GamePad local</string>
+    <string name="settings_audio">Volumen</string>
     <string name="hud_chip_text">%1$s render · %2$s recibidos · %3$s Mbps</string>
     <!-- CR-054: bloque separado del HUD con las etapas del Plugin. -->
     <string name="hud_stage_title">Métricas avanzadas</string>
