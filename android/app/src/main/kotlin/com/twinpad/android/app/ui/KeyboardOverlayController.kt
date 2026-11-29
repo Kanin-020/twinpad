@@ -55,9 +55,11 @@ internal object KeyboardOverlayPolicy {
  *
  * El IME del teléfono vive bajo demanda: solo con el juego «cemu»
  * seleccionado y `keyboard_request on=true` se muestra. Cada cambio del IME
- * envía un `keyboard_input update` con el texto completo en base64url; el
- * botón del teclado (acción Done) y «Aceptar» envían `confirm`; «Cancelar»
- * envía `cancel`. El desaparecer gobernado por Cemu (`on=false`) solo
+ * envía un `keyboard_input update` con el texto completo en base64url;
+ * «Aceptar» envía `confirm` y «Cancelar» `cancel`. CR-165: la acción Done del
+ * IME («Listo») solo oculta el teclado del teléfono, sin línea al wire: el
+ * panel y el texto siguen abiertos y editables, y tocar el campo vuelve a
+ * mostrar el IME. El desaparecer gobernado por Cemu (`on=false`) solo
  * oculta el overlay (ya conoce el cierre: no se replica hacia el wire).
  *
  * CR-153: el botón de teclado de la sesión abre el mismo overlay a mano,
@@ -110,12 +112,16 @@ class KeyboardOverlayController(
         )
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                accept() // acción Done del IME: equivalente al OK del juego
+                // CR-165: «Listo» cierra el teclado, no el form: el texto sigue
+                // en el panel para corregirlo o aceptarlo con «Aceptar».
+                hideIme()
                 true
             } else {
                 false
             }
         }
+        // CR-165: con el IME oculto por Done, tocar el campo lo trae de vuelta.
+        input.setOnClickListener { showIme() }
         accept.setOnClickListener { accept() }
         cancel.setOnClickListener { dismiss() }
         // CR-153: botón de teclado de la sesión (debajo de ajustes).
@@ -178,6 +184,15 @@ class KeyboardOverlayController(
         applyingRemote = false
         input.filters = arrayOf(InputFilter.LengthFilter(maxLength))
         input.requestFocus()
+        showIme()
+    }
+
+    /** CR-165: oculta el teclado del teléfono sin tocar overlay ni texto. */
+    private fun hideIme() {
+        inputManager.hideSoftInputFromWindow(input.windowToken, 0)
+    }
+
+    private fun showIme() {
         inputManager.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
     }
 
@@ -185,7 +200,7 @@ class KeyboardOverlayController(
         if (!openState) return
         openState = false
         manual = false
-        inputManager.hideSoftInputFromWindow(input.windowToken, 0)
+        hideIme()
         overlay.visibility = android.view.View.GONE
         if (notifyGame) send(KeyboardAction.Cancel, "")
     }

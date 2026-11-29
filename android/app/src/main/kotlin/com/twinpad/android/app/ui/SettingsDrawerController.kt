@@ -1,8 +1,10 @@
 package com.twinpad.android.app.ui
 
 import android.view.MotionEvent
+import android.widget.CompoundButton
 import android.widget.RadioButton
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -76,6 +78,8 @@ internal class SettingsDrawerController(
      * `amiibo_tag` (CR-126). Se pasa como estado para no sumar otra función a
      * la interfaz del drawer (detekt TooManyFunctions). */
     private val nfcSend: MutableStateFlow<Boolean>,
+    /** CR-165: capacidades del teléfono para avisar de un envío sin hardware. */
+    private val hardware: DeviceHardware = AndroidDeviceHardware(activity),
     /** CR-142: preferencia de transporte elegida en el drawer (SPEC-002 R25);
      * va por callback, no por [SettingsDrawerHost], para no sumar otra función
      * a la interfaz del drawer (detekt TooManyFunctions). */
@@ -217,7 +221,8 @@ internal class SettingsDrawerController(
      * guardado y no reenvía `video_config` si la tupla de video no cambió. */
     private fun bindMicrophoneStreamControl() {
         activity.findViewById<SwitchMaterial>(R.id.switch_microphone_stream)
-            .setOnCheckedChangeListener { _, checked ->
+            .setOnCheckedChangeListener { button, checked ->
+                if (!allowDeviceSend(DeviceSend.MICROPHONE, button, checked)) return@setOnCheckedChangeListener
                 updateStreamSettings { it.copy(microphoneStream = checked) }
             }
     }
@@ -302,9 +307,10 @@ internal class SettingsDrawerController(
                 updateStreamSettings { it.copy(metricsSliderOverStream = checked) }
             }
         // CR-137: el envío NFC persiste y el lector lo observa; apagarlo
-        // desmonta el tag vigente (CR-126).
+        // desmonta el tag vigente (CR-126). CR-165: sin adaptador no se enciende.
         activity.findViewById<SwitchMaterial>(R.id.switch_nfc_send)
-            .setOnCheckedChangeListener { _, checked ->
+            .setOnCheckedChangeListener { button, checked ->
+                if (!allowDeviceSend(DeviceSend.NFC, button, checked)) return@setOnCheckedChangeListener
                 nfcSend.value = checked
                 persist { it.copy(nfcSend = checked) }
             }
@@ -313,7 +319,8 @@ internal class SettingsDrawerController(
     /** CR-034: toggle + lente; el host decide arrancar/parar/reiniciar. */
     private fun bindCameraStreamControls() {
         activity.findViewById<SwitchMaterial>(R.id.switch_camera_stream)
-            .setOnCheckedChangeListener { _, checked ->
+            .setOnCheckedChangeListener { button, checked ->
+                if (!allowDeviceSend(DeviceSend.CAMERA, button, checked)) return@setOnCheckedChangeListener
                 val lens = store.load().cameraLens
                 host.onCameraStreamToggled(checked, lens)
                 persist { it.copy(cameraStream = checked) }
@@ -337,6 +344,30 @@ internal class SettingsDrawerController(
         store.save(updated)
         host.onCameraStreamToggled(current.cameraStream, lens)
     }
+
+    /**
+     * CR-165 (SPEC-002 R31): con el hardware ausente avisa con un toast del
+     * dispositivo que falta y devuelve el interruptor a apagado sin persistir
+     * el encendido. El apagado re-dispara el listener una vez con `false`, que
+     * la regla deja pasar y persiste el apagado; no hay bucle.
+     */
+    private fun allowDeviceSend(
+        device: DeviceSend,
+        button: CompoundButton,
+        requested: Boolean,
+    ): Boolean {
+        if (DeviceSendGate.decide(requested, hardware.available(device)) == DeviceSendDecision.ENABLE) return true
+        Toast.makeText(activity, unavailableMessage(device), Toast.LENGTH_SHORT).show()
+        button.isChecked = false
+        return false
+    }
+
+    private fun unavailableMessage(device: DeviceSend): Int =
+        when (device) {
+            DeviceSend.NFC -> R.string.device_send_no_nfc
+            DeviceSend.MICROPHONE -> R.string.device_send_no_microphone
+            DeviceSend.CAMERA -> R.string.device_send_no_camera
+        }
 
     /** Persiste sin notificar al ViewModel (audio y visibilidad del HUD). */
     private fun persist(transform: (AndroidSettings) -> AndroidSettings) {

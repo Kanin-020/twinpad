@@ -84,6 +84,10 @@
     <string name="settings_gamepad_mapper_connected">Remapear botones físicos · %1$s · %2$s</string>
     <!-- CR-163: aviso al pulsar «Remapear botones físicos» sin mando conectado. -->
     <string name="gamepad_mapper_no_device">No se detectó ningún mando físico</string>
+    <!-- CR-165: aviso al activar un envío cuyo hardware no existe en el teléfono. -->
+    <string name="device_send_no_nfc">Este teléfono no tiene NFC</string>
+    <string name="device_send_no_microphone">Este teléfono no tiene micrófono</string>
+    <string name="device_send_no_camera">Este teléfono no tiene cámara</string>
     <string name="gamepad_mapper_profile">Perfil: %1$s</string>
     <string name="gamepad_mapper_profile_title">Perfil del mando</string>
     <string name="gamepad_mapper_default">Predeterminado</string>
