@@ -7,7 +7,7 @@
 |---|---|
 | ID | SPEC-001 |
 | Title | Pairing por QR y Handshake de sesión autenticada |
-| Version | 1.6.0 |
+| Version | 1.7.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002 |
@@ -73,6 +73,7 @@ Transporte: conexión TCP hacia `server_addr:server_port`. Cada mensaje es una l
 | | | `proof` | string | base64url, decodifica 32 bytes | yes |
 | `pair_ack` | servidor → app | `type` | string | fijo `pair_ack` | yes |
 | | | `session_id` | string | base64url, decodifica 16 bytes | yes |
+| | | `device_name` | string | nombre legible del equipo servidor: 1–64 caracteres UTF-8, sin caracteres de control ni blancos en los extremos | no (se omite si el servidor no conoce su nombre de host) |
 | `pair_error` | servidor → app | `type` | string | fijo `pair_error` | yes |
 | | | `code` | string | uno de E1–E5 (§9) | yes |
 | | | `message` | string | texto legible ≤ 200 chars | yes |
@@ -85,6 +86,8 @@ Transporte: conexión TCP hacia `server_addr:server_port`. Cada mensaje es una l
 | | | `proof` | string | base64url, decodifica 32 bytes | yes |
 
 Un mensaje recibido con `type` desconocido, campo faltante o campo con longitud/valor fuera de constraints se rechaza por E4 o E5 según la tabla §9.
+
+`device_name` (CR-168) es el nombre visible del PC para la app: se usa solo para presentación (la conexión guardada muestra ese nombre junto a la dirección) y nunca interviene en la autenticación ni en la identidad de la sesión (`session_id` y `session_key` son los únicos datos de sesión). Su ausencia es válida y significa «el servidor no conoce un nombre de host legible»; la app mantiene entonces el nombre que ya tuviera la vinculación o su etiqueta local. Se admite en el `pair_ack` del Handshake y en el de reanudación (§8.2) y revocación (§8.3), con el mismo formato.
 
 El `proof` del `pair_resume` (CR-056) se computa: `proof = HMAC-SHA256(key = session_key, data = "twinpad.v1 resume" ‖ session_id ‖ nonce_c)` (§8.2).
 
@@ -154,7 +157,7 @@ En S3 el heartbeat de §4.3 (HB1–HB6) está activo en ambos extremos; su expir
    `proof = HMAC-SHA256(key = session_key, data = pair_request ‖ pair_challenge ‖ nonce_s ‖ nonce_c)`
    y envía `pair_proof`. (Primitivas exactas sujetas a revisión — §17.)
 9. El servidor reconstruye `session_key` con su token y verifica `proof` de forma exacta recorriendo todos los bytes (comparación sin salida temprana, defensiva frente a timing).
-10. Éxito: el servidor marca el token consumido, genera `session_id` (16 bytes aleatorios) y envía `pair_ack` (`session_id`). Ambos quedan en S3.
+10. Éxito: el servidor marca el token consumido, genera `session_id` (16 bytes aleatorios) y envía `pair_ack` (`session_id`, y `device_name` con el nombre de host del equipo cuando lo conoce). Ambos quedan en S3.
 11. La app muestra "Vinculado" (parte del flujo; UI final definida en su SPEC).
 12. Con ambos extremos en S3, el heartbeat de §4.3 queda activo: el Servidor envía `ping` (`t=0`) y la app responde `pong`.
 
@@ -334,6 +337,8 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | CR-099 §8.2: primera línea de socket nueva limitada a `pair_request`/`pair_proof`/`pair_resume`/`pair_revoke`; otra → E4 | TEST-0190 |
 | CR-102 §8.3: `pair_revoke` válido borra registro + retención y responde `pair_ack`; resume posterior E3 | TEST-0195 |
 | CR-102 §8.3: `pair_revoke` con proof inválido o `session_id` desconocido → E3 sin efectos | TEST-0195 |
+| CR-168 §4.2: `device_name` opcional del `pair_ack` (emisión, ausencia y validación de forma) | TEST-0273, TEST-0274 |
+| CR-168: la app persiste y expone el nombre del PC del `pair_ack` para la conexión guardada | TEST-0271, TEST-0272 |
 
 ## 17. Open questions
 
@@ -363,6 +368,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.5.1 | 2026-11-26 | Buffy (agente) | CR-102: `pair_revoke` (app → servidor, primera línea de socket nuevo) con proof "twinpad.v1 revoke"; §8.3 borra registro/retención y responde `pair_ack`, E3 sin efectos si es inválido; TEST-0195 |
 | 1.5.2 | 2026-11-26 | Owner + Buffy (agente) (CR-130) | §12: contrato de estado `virtual_pad_state` del mando virtual por sesión, detallado en SPEC-006; TEST-0226/0227 |
 | 1.6.0 | 2026-11-27 | Owner + Buffy (agente) (CR-144) | §3: el Handshake también se define sobre el canal Bluetooth de SPEC-012; §4.1: clave opcional `b` (dirección BT del Servidor) y E5 si está malformada; TEST-0240 |
+| 1.7.0 | 2026-11-29 | Owner + Buffy (agente) (CR-168) | §4.2: `pair_ack` admite `device_name` opcional (nombre de host del PC, 1–64 caracteres sin controles) solo para presentación; §7 paso 10 y §16; TEST-0271/0272/0273/0274 |
 | 1.5.0 | 2026-11-12 | Buffy (agente) | CR-100: §8.2 reinstala la credencial media en un resume si falta tras vencer la retención |
 | 1.4.0 | 2026-11-12 | Buffy (agente) | CR-099: HB7 (heartbeat por socket, reinicio tras `pair_resume`); §8.2 primera línea de socket nueva limitada y estado tras reanudar; TEST-0189/0190 |
 | 1.3.0 | 2026-11-01 | Buffy (agente) | CR-057: §4.1 nota de resolución mDNS de `twinpad.local.` (SPEC-009) |

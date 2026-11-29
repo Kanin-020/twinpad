@@ -4,7 +4,7 @@
 |---|---|
 | ID | DES-004 |
 | Title | Realización del adaptador experimental Cemu bidireccional |
-| Version | 1.21.0 |
+| Version | 1.22.0 |
 | Status | `Draft` |
 | Owner | Eng |
 | Realizes | SPEC-003 §4–§16; SPEC-004 §4/§7/§12; SPEC-005 §8.4; SPEC-006 §3/§4/§7/§9/§12/§16 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-014/CR-015/CR-016/CR-017/CR-018/CR-019/CR-020/CR-021/CR-119/CR-126) |
@@ -161,6 +161,14 @@ de render: `update` sustituye el formString (changeString visible para el
 juego y demanda reagrupada), `confirm` queda decidido y `cancel` cierra el
 form sin decidir (el form queda sin validar; «retrocede»). Sin Twinpad, el
 overlay local del swkbd funciona exactamente como siempre.
+
+CR-165: con Twinpad conectado el teclado físico del PC NO alimenta el form.
+Los manejadores de caracteres de la ventana principal y de la vista del
+GamePad consultan `swkbd_localKeyboardInputAllowed()` (form activo Y sin
+Twinpad conectado) antes de llamar a `swkbd_keyInput`; la acción Done del IME
+del teléfono tampoco emite `confirm` —solo oculta el teclado del teléfono—,
+así que el único texto que llega al formString es el `update` completo del
+teléfono y no se duplica con lo tecleado en el PC.
 
 ### 7.5 HUD del teléfono con métricas por etapa (CR-053)
 
@@ -366,6 +374,7 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.22.0 | 2026-11-29 | Buffy (agente) (CR-165) | §7.3: con Twinpad conectado el teclado físico del PC no alimenta el swkbd (`swkbd_localKeyboardInputAllowed`); el único texto es el `update` del teléfono |
 | 0.1.0 | 2026-10-18 | Product owner + Twinpad team | Diseño inicial para CR-005 aprobado |
 | 0.2.0 | 2026-10-18 | Product owner + Twinpad team (CR-006) | Preferencia auto-connect opt-in, inicio manual, actualización en vivo y menú Twinpad |
 | 0.3.0 | 2026-10-18 | Product owner + Twinpad team (CR-007) | Inicio/reutilización del Servidor PC, QR vigente presentado en Cemu y gestión de ciclo del proceso propio |

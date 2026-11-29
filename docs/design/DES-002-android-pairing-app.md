@@ -7,7 +7,7 @@
 |---|---|
 | ID | DES-002 |
 | Title | Realización de la app Android de Pairing (SPEC-002) |
-| Version | 0.23.0 |
+| Version | 0.26.0 |
 | Status | `Approved` |
 | Owner | Eng |
 | Realizes | SPEC-002 (full: lógica de vinculación + pantallas; el render de cámara en instrumentación requiere dispositivo — ver §14) |
@@ -54,7 +54,7 @@ erDiagram
 | Interface | Contract | Notes |
 |---|---|---|
 | `QrParser.parse(raw: String): QrPayload` | gramática de SPEC-001 §4.1; lanza `PairingError.QrInvalid` (E5) | puro, determinista |
-| `HandshakeCodec.encode(msg): String` / `.decode(line: String): HandshakeMessage` | NDJSON estricto de SPEC-001 §4.2; desconocido/extra → E4 | puro |
+| `HandshakeCodec.encode(msg): String` / `.decode(line: String): HandshakeMessage` | NDJSON estricto de SPEC-001 §4.2; desconocido/extra → E4; `pair_ack` lleva `device_name` opcional (1–64 caracteres sin controles) que la máquina expone como `lastDeviceNameOrNull()` (CR-168) | puro |
 | `KotlinHandshakeClient` | `start(tokenStr)` → `PairRequest`; `onPairChallenge(nonceS, nonceC)` → `PairProof`; `onPairAck(sid)` → `SessionState` | HKDF+HMAC con primitivas idénticas a `core::crypto` (DES-001 §4) |
 | `PairingStateMachine.onEvent(e): List<Effect>` | eventos: `ScanRequested`, `CameraGranted/Denied`, `QrScanned(raw)`, `WireMessage(String?)`, `Cancelled`, `AppBackgrounded`, `Retry` | núcleo de SPEC-002 §6 |
 | `Effect` (sealed) | `RequestCamera`, `StartCamera`, `StopCamera`, `Connect(addr, port)`, `Disconnect`, `SendLine(String)`, `ShowMessage(resId)`, `ShowError(resId)` | la UI/capa Android los ejecuta |
@@ -70,6 +70,9 @@ erDiagram
 | `ControlProfileStore` | `library()`, `save(ProfileLibrary)`, `deleteProfile(name)`, `discardLegacyProfilesOnce()` sobre `SharedPreferences` | E/S en `Dispatchers.IO`; un documento corrupto cae al preset |
 | `ProfileSurface.beginEditing/applyLibrary/exitEditing` | `S0` no emite y cancela los gestos activos; `onEditingChanged` gobierna la barra; al salir aplica el último perfil persistido | el controlador táctil no se invoca en edición (SPEC-008 R4) |
 | `TouchProfileController` | diálogo con la plantilla, perfiles globales y del juego actual, creación con nombre/alcance, eliminación confirmada de perfiles y barra Guardar/Salir del editor | UI Views XML; textos en `strings.xml` (R4); la barra va declarada al final de `fragment_session.xml` para quedar encima de `surface_container` y recibir sus clics |
+| `KeyboardOverlayController` (CR-165) | abre el overlay con la demanda o a mano; cada edición envía `keyboard_input update`; «Aceptar» envía `confirm`, «Cancelar» envía `cancel` y la acción Done del IME solo oculta el teclado (`InputMethodManager.hideSoftInputFromWindow`) sin emitir línea; tocar el campo vuelve a mostrar el IME | el texto del panel y la apertura sobreviven al Done; el cierre con `on=false` del Plugin sigue gobernando el overlay |
+| `SavedDevicesRenderer` (CR-166, CR-168) | pinta cada conexión guardada como tarjeta con nombre visible (`SavedLink.name`, relleno por la app con el `device_name` del `pair_ack`, o la etiqueta local «Servidor Twinpad» si no hay nombre) y la dirección en la línea inferior | `SavedLink.name` se guarda al vincular y se refresca al reanudar desde `PairingStateMachine.lastDeviceNameOrNull()`; la etiqueta local es solo respaldo y la IP permanece siempre visible (R32) |
+| `DeviceSendGate` (CR-165) | decide si un interruptor de envío puede quedar encendido (`decide(requested, available)`) y `AndroidDeviceHardware` consulta `PackageManager` (`FEATURE_NFC`, `FEATURE_MICROPHONE`, `FEATURE_CAMERA_ANY`) | puro + adaptador de sistema; el drawer muestra el toast del dispositivo ausente y devuelve el interruptor a apagado sin persistir el encendido (R31) |
 | `MetricsSliderController.setStreaming(streaming, sliderEnabled)` / `sheetTarget(current, streaming, sliderEnabled, linked): SheetMode?` | modos `WAITING` (monitor a pantalla completa), `SHEET` (hoja sobre el vídeo) y `HIDDEN`; con la sesión viva y sin cuadros se conserva el modo vigente y la pérdida de sesión desde `SHEET` devuelve `null` = esperar el margen de 2 500 ms | `sheetTarget` es puro (SPEC-002 R28, TEST-0265); el controlador recibe `sessionAlive: () -> Boolean` en el constructor y el retardo se programa con `View.postDelayed`, cancelándose si la sesión vuelve |
 | `GaugeView` brillo de carga (CR-086 v2) | `ValueAnimator` infinito (0..1, lineal, vuelta de 1800 ms) mueve la fase; `chargingHighlightSpan(fase, arcoLleno)` (función pura) recorta la ventana de 36° al arco lleno y `onDraw` dibuja el tramo con un trazo blanco al 35 % | arranca solo con `hasValue` y `isShown`; se detiene en `onDetachedFromWindow` y al ocultarse; sin dato no hay brillo |
 
@@ -209,6 +212,9 @@ No aplica (sin datos cacheados; la sesión no persiste).
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 0.25.0 | 2026-11-29 | Buffy (agente) (CR-166) | Tarjetas de conexiones guardadas con nombre + IP; `savedDeviceLabel` con fallback a la etiqueta del servidor |
+| 0.26.0 | 2026-11-29 | Buffy (agente) (CR-168) | `pair_ack.device_name` en el codec y en `PairingStateMachine`; `SavedLinksController.remember` guarda el nombre del PC y la tarjeta lo muestra; TEST-0271/0272 |
+| 0.24.0 | 2026-11-29 | Buffy (agente) (CR-165) | La acción Done del IME solo oculta el teclado (sin `confirm`); interruptor de envío sin hardware → toast y apagado (`DeviceSendGate`); TEST-0267/0268 |
 | 0.23.0 | 2026-11-29 | Buffy (agente) (CR-164) | Overlay del teclado como tarjeta Charcoal con campo Ink Surface y acciones contorno/relleno; versiones Android y Servidor 0.13.0. Sin cambio de comportamiento |
 | 0.22.0 | 2026-11-29 | Buffy (agente) (CR-163) | El botón de remapeo físico sigue disponible sin mando y avisa «No se detectó ningún mando físico» al pulsarlo. TEST-061 |
 | 0.21.0 | 2026-11-29 | Buffy (agente) (CR-162) | «Mostrar FPS» como rótulo del interruptor del HUD e interruptores del drawer a todo el ancho para alinear sus controles. TEST-061 |

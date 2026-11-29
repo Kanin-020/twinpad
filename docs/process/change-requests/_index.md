@@ -4,12 +4,16 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-165 |
+| CR | CR-169 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-168 | Android/Servidor: el `pair_ack` transporta el nombre del PC y las conexiones guardadas muestran ese nombre | SPEC-001 (§4.2, §7), SPEC-002 (R32), DES-002, TEST-0271/0272/0273/0274 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-168-pair-ack-device-name.md](CR-168-pair-ack-device-name.md) |
+| CR-167 | Eden Duo como host Twinpad en el PC: anuncio `eden-duo`, Segunda pantalla H.264 y mando en el Npad de Player 1 | SPEC-006 (R15, §7), submódulo `integrations/eden-duo` (`src/twinpad`), TEST-0270 | Applied (2026-11-29) | Buffy (agente) | [CR-167-eden-duo-host.md](CR-167-eden-duo-host.md) |
+| CR-166 | Android: las tarjetas de conexiones guardadas muestran el nombre del dispositivo y la IP | SPEC-002 (R32), DES-002, TEST-0269 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-166-saved-device-card-name-and-ip.md](CR-166-saved-device-card-name-and-ip.md) |
+| CR-165 | Android/Cemu: «Listo» del teclado solo oculta el IME, toast y apagado del interruptor cuando NFC/micrófono/cámara no existen en el teléfono, y supresión de la ruta de teclado físico de Cemu con Twinpad conectado | SPEC-002 (R27, R31), SPEC-006 §4, DES-002, DES-004, TEST-0267/0268 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-165-keyboard-done-device-hardware-and-local-key-suppression.md](CR-165-keyboard-done-device-hardware-and-local-key-suppression.md) |
 | CR-164 | Android y Servidor 0.13.0 y rediseño visual del teclado de la sesión (tarjeta Charcoal, campo Ink Surface y acciones con jerarquía) | DES-002, `fragment_session.xml`, `build.gradle.kts`, `Cargo.toml`/`Cargo.lock` | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-164-keyboard-overlay-design-and-0-13-0.md](CR-164-keyboard-overlay-design-and-0-13-0.md) |
 | CR-163 | Android: «Remapear botones físicos» avisa cuando no hay mando físico en lugar de quedar deshabilitado | SPEC-011 §4/§6/§7.2/§9, DES-002, TEST-061 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-163-gamepad-mapper-no-device-toast.md](CR-163-gamepad-mapper-no-device-toast.md) |
 | CR-162 | Android: rótulo «Mostrar FPS» y todos los interruptores del drawer alineados al ancho del contenido | SPEC-002 R18/R30, DES-002, TEST-061 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-162-drawer-fps-label-and-switch-alignment.md](CR-162-drawer-fps-label-and-switch-alignment.md) |
