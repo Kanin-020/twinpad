@@ -4,23 +4,24 @@
 |---|---|
 | ID | SPEC-008 |
 | Title | Controles táctiles configurables en la app (REQ-008) |
-| Version | 0.2.0 |
+| Version | 0.4.0 |
 | Status | `Draft` |
 | Owner | Eng lead |
 | Implements | REQ-008 (AC-1, AC-2, AC-3) |
-| Realized by | DES-XXX (`-` hasta asignar) |
-| Verified by | TEST-023, TEST-090 |
-| Last updated | 2026-10-07 |
+| Realized by | DES-002 (CR-157) |
+| Verified by | TEST-023, TEST-090, TEST-0264, TEST-0266 |
+| Last updated | 2026-11-29 |
 
 ## 1. Purpose
 
-Fija el comportamiento observable de la superficie de controles táctiles del teléfono y su editor: agregar/mover/asignar controles, guardar perfiles por juego, cargarlos automáticamente y advertir conflictos (REQ-008 AC-1..AC-3). Los inputs generados viajan por la Signature HID (SPEC-004).
+Fija el comportamiento observable de la superficie táctil Android: mover/redimensionar controles en un perfil nombrado, guardar y elegir perfiles globales y por juego, cargar automáticamente con precedencia juego → global → distribución predeterminada y advertir conflictos (REQ-008 AC-1..AC-3). La distribución predeterminada del layout de desarrollador es una plantilla seleccionable e inmutable; la edición no emite inputs. Los inputs de uso viajan por la Signature HID (SPEC-004).
 
 ## 2. Definitions
 
 - **Control táctil**: elemento interactivo de la superficie: `button`, `stick` (joystick virtual) o `dpad`.
 - **Asignación**: el Elemento HID de SPEC-004 §2 al que un control envía.
-- **Perfil**: el conjunto de controles + posiciones + asignaciones de un juego, guardado en el dispositivo.
+- **Perfil táctil**: conjunto nombrado de controles, posiciones y asignaciones guardado en el dispositivo; tiene alcance global o de un juego.
+- **Distribución predeterminada**: plantilla de solo lectura extraída de `res/layout/profile_map.xml`; seleccionable y copiable al crear un perfil, nunca editable directamente.
 - Ver CTX §8: Input táctil.
 
 > **Nota (CR-077 v2, update pendiente — 2026-11-05):** el render de los
@@ -48,8 +49,9 @@ Fija el comportamiento observable de la superficie de controles táctiles del te
 
 | Field | Type | Constraints | Required |
 |---|---|---|---|
-| Acción de editor | evento de usuario | agregar / mover / redimensionar / asignar / eliminar un control | editor |
-| Perfil a aplicar | identificador de juego | el juego detectado o elegido (SPEC-006/007) | uso |
+| Acción de editor | evento de usuario | seleccionar, mover o redimensionar un control del perfil nombrado activo; guardar o salir | edición |
+| Perfil a crear | nombre + alcance | nombre no vacío; alcance global o juego actual; copia de plantilla elegida | crear perfil |
+| Perfil a aplicar | identificador del juego + elección del usuario | juego detectado/elegido o selección manual; precedencia juego → global → predeterminado | uso |
 | Interacción táctil | evento de pantalla | toque/arrastre sobre un control | uso |
 
 Restricciones del perfil: ≤ 24 controles (capacidad de SPEC-004); cada control con exactamente una asignación o ninguna; posiciones en coordenadas normalizadas 0…1 de la superficie.
@@ -59,30 +61,35 @@ Restricciones del perfil: ≤ 24 controles (capacidad de SPEC-004); cada control
 | Result | Value / shape | Condition |
 |---|---|---|
 | Superficie operativa | controles del perfil visibles y capturando | perfil activo con sesión (AC-1) |
-| Perfil guardado | persistente en el dispositivo, asociado al `game`; exportable | acción de guardar |
-| Carga automática | el perfil del juego detectado se activa al iniciar sesión | perfil existente para ese juego (AC-2) |
+| Perfil guardado | persistente en el dispositivo, nombrado y con alcance global o de juego | acción de guardar |
+| Selección/carga automática | perfil de juego elegido; si falta, global activo; si falta, distribución predeterminada | inicio/cambio de juego o selección manual (AC-2) |
 | Advertencia de conflicto | aviso visible; el control sin asignar se muestra atenuado y no envía | control sin asignar (AC-3) |
 
 ## 6. States
 
-- `S0 Editing`: la app permite editar la superficie; no se envían inputs.
-- `S1 InSession`: sesión activa con perfil aplicado; los controles capturan y envían.
+- `S0 Editing`: editor explícitamente activado sobre un perfil guardado y editable; no se emiten inputs táctiles.
+- `S1 InSession`: modo normal; la superficie aplica el perfil elegido y los controles capturan/envían.
+- La distribución predeterminada es un origen de solo lectura, nunca estado editable ni destino de guardado.
 
 | From | Event | To | Side effects |
 |---|---|---|---|
-| `S0` | guardar perfil | `S0` | perfil persistido |
-| `S0` | sesión establecida con juego detectado | `S1` | se aplica el perfil del juego (AC-2) o el default |
-| `S1` | sesión terminada / app a segundo plano | `S0` | la superficie deja de enviar; el perfil activo se recuerda |
+| `S1` | entrar en edición de perfil guardado | `S0` | cancela gestos activos y no emite reportes táctiles de edición |
+| `S0` | mover/redimensionar control | `S0` | cambia solo la copia en edición |
+| `S0` | guardar perfil | `S0` | persiste el perfil nombrado; la selección activa lo usa |
+| `S0` | salir de edición | `S1` | aplica el perfil guardado; sin guardar mantiene el último perfil persistido |
+| `S1` | seleccionar perfil para juego | `S1` | queda como selección de ese juego |
+| `S1` | seleccionar perfil global | `S1` | pasa a ser global activo y fallback |
+| `S1` | no hay selección para juego ni global | `S1` | usa la distribución predeterminada |
 
-Invariant: en `S1`, cada control operativo tiene asignación válida (SPEC-004 R4); los sin asignar no envían.
+Invariant: solo `S1` envía; todo control operativo tiene asignación válida (SPEC-004 R4), y los sin asignar no envían.
 
 ## 7. Main flow
 
-1. El usuario entra a modo edición y agrega un control (p. ej. `button`).
-2. Lo posiciona/redimensiona y lo asigna a un Elemento HID (p. ej. `button_a`) (AC-1).
-3. Guarda el perfil asociado al juego.
-4. En la próxima sesión, al detectar el juego, la app carga automáticamente ese perfil (AC-2).
-5. Los toques sobre los controles generan inputs por la Signature HID (SPEC-004 §7).
+1. El usuario selecciona la distribución predeterminada o un perfil y crea una copia nombrada global o para el juego actual.
+2. Entra a editar esa copia y mueve/redimensiona controles existentes; la edición no emite inputs.
+3. Guarda la copia; la plantilla predeterminada permanece inmutable.
+4. Elige qué perfil aplicar. Para cada juego, la precedencia es: selección para ese juego → perfil global activo → distribución predeterminada (AC-2).
+5. En modo normal, los toques generan inputs por la Signature HID (SPEC-004 §7).
 
 ## 8. Alternative flows
 
@@ -102,7 +109,7 @@ Invariant: en `S1`, cada control operativo tiene asignación válida (SPEC-004 R
 
 | Condition | Observable behavior | Error code / message |
 |---|---|---|
-| Asignación a un Elemento HID inexistente | el editor rechaza la asignación | mensaje en el editor |
+| Intentar editar/guardar directamente la distribución predeterminada | la acción no está disponible; se debe crear una copia nombrada | — |
 | Perfil con > 24 controles al guardar/importar | rechazo indicando el límite | mensaje |
 | Corrupción del perfil persistido | se descarta el perfil corrupto; se aplica el default; aviso al usuario | aviso |
 | Import inválido | rechazo con detalle; perfil vigente intacto | mensaje |
@@ -113,17 +120,22 @@ Invariant: en `S1`, cada control operativo tiene asignación válida (SPEC-004 R
 |---|---|
 | Dos controles superpuestos | permitido; el superior (orden de capa) captura el toque |
 | Control fuera de los límites de pantalla al importar | se clampea a coordenadas válidas |
-| Dos perfiles para el mismo juego | el usuario elige el activo; la carga automática usa el último guardado |
+| Varios perfiles de juego | el usuario elige el activo de ese juego; tiene prioridad sobre el global |
+| Varios perfiles globales | el usuario elige uno como global activo; es fallback para cualquier juego sin selección propia |
+| No existe perfil elegido para juego ni global | se usa la distribución predeterminada inmutable |
 | Cambio de orientación en `S1` | la superficie re-posiciona según coordenadas normalizadas; sin perder estado de pulsación |
-| Juego sin perfil guardado | se aplica la superficie por defecto (gamepad genérico) |
+| Juego sin selección propia y sin global activo | se aplica la distribución predeterminada (plantilla de solo lectura) |
 
 ## 11. Business rules
 
 - **R1:** todo control operativo mapea a exactamente un Elemento HID de SPEC-004 §2; sin asignación no envía (AC-3, SPEC-004 R4).
-- **R2:** el perfil de un juego detectado se carga automáticamente si existe (AC-2); sin perfil, default.
-- **R3:** la edición ocurre en `S0`; nunca se envían inputs durante la edición (NFR-002: la ruta de inputs no se toca al editar).
-- **R4:** los perfiles son portables (export/import) con validación idéntica a la local.
+- **R2:** se activa la selección del juego si existe; en su defecto el perfil global activo; en su defecto la distribución predeterminada.
+- **R3:** solo se puede editar una copia nombrada global o de juego. El preset `profile_map.xml` es seleccionable/plantilla de solo lectura y no se sobrescribe.
+- **R4:** durante `S0` no se envía ningún input táctil; los eventos de edición solo actualizan la copia seleccionada y nunca llegan al controlador HID (NFR-002).
 - **R5 (CR-032):** con la preferencia "Distribución Nintendo" (SPEC-002 R19) activada, el perfil aplicado presenta los cuatro botones de cara en distribución Nintendo: el control en posición derecha envía `button_a` (A), el de abajo `button_b` (B), el de arriba `button_x` (X) y el de izquierda `button_y` (Y); ids, etiquetas y asignaciones viajan con su control, y los demás controles quedan intactos. Desactivada, el perfil se presenta tal como fue guardado. Es una vista del perfil: el JSON persistido no se reescribe. El mando físico aplica el mismo criterio por posición (intercambio A↔B/X↔Y); la Signature de SPEC-004 es invariante.
+- **R6:** los perfiles guardados son portables con validación idéntica a la local.
+- **R7 (CR-157):** crear un perfil copia la distribución actualmente elegida; guardado y selección distinguen alcance global y por juego; perfiles legacy JSON se eliminan una sola vez al actualizar a este formato y no se migran.
+- **R8 (CR-159):** el usuario puede eliminar cualquier perfil guardado, nunca la plantilla predeterminada. La app pide confirmación; al confirmar, elimina el perfil y sus selecciones globales o por juego que lo referencian, y aplica de nuevo la precedencia juego → global → distribución predeterminada.
 
 ## 12. Contracts
 
@@ -136,16 +148,22 @@ Invariant: en `S1`, cada control operativo tiene asignación válida (SPEC-004 R
 ## 13. Examples (Given / When / Then)
 
 ```gherkin
-Scenario: Agregar y asignar un botón (REQ-008 AC-1)
-  Given la app en modo edición
-  When el usuario agrega un button, lo posiciona y lo asigna a button_b
-  And guarda el perfil para "pacdemo"
-  Then en la próxima sesión de "pacdemo" el botón aparece y envía button_b
+Scenario: Editar una copia guardada sin enviar inputs
+  Given una copia nombrada de la distribución predeterminada está en edición
+  When el usuario mueve y redimensiona un control y guarda
+  Then la copia se persiste con las nuevas bounds
+  And no se emiten inputs táctiles durante la edición
+  And la distribución predeterminada permanece sin cambios
 
 Scenario: Carga automática (REQ-008 AC-2)
-  Given un perfil guardado para "pacdemo"
+  Given una selección de perfil para "pacdemo" y un perfil global activo
   When "pacdemo" se detecta en una nueva sesión
-  Then el perfil se aplica automáticamente sin pasos del usuario
+  Then se aplica el perfil de "pacdemo"
+  Given no hay selección de perfil para "pacdemo" y sí hay perfil global activo
+  When "pacdemo" se detecta
+  Then se aplica el perfil global
+  Given no hay perfil específico ni global
+  Then se aplica la distribución predeterminada
 
 Scenario: Control sin asignar (REQ-008 AC-3)
   Given un perfil con un button sin asignación
@@ -156,7 +174,9 @@ Scenario: Control sin asignar (REQ-008 AC-3)
 ## 14. Invariants
 
 - Ningún control sin asignación envía inputs en ningún estado.
-- El perfil activo en `S1` siempre coincide con el último aplicado para el juego detectado.
+- La distribución predeterminada no puede modificarse por las operaciones de edición o guardado.
+- Solo los gestos de `S1` pueden emitir inputs táctiles; ningún gesto de `S0` llega a la ruta HID.
+- En `S1`, la selección específica del juego prevalece sobre la global; la global sobre el preset.
 
 ## 15. What "complies" means
 
@@ -166,12 +186,14 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9, cumpla §10, man
 
 | Aspect | Verified by |
 |---|---|
-| Edición, asignación, carga automática y conflicto (AC-1..AC-3) | TEST-023 |
+| Edición de bounds, copia de solo lectura, perfiles nombrados globales/por juego, precedencia, compatibilidad de datos y no emisión de inputs (CR-157) | TEST-0264 |
+| Eliminación confirmada de un perfil guardado, limpieza de selecciones y fallback según precedencia (CR-159) | TEST-0266 |
+| Carga automática y conflicto (AC-1..AC-3) | TEST-023 |
+
 | Distribución Nintendo de los botones de cara del perfil táctil y swap A↔B/X↔Y del mando físico (CR-032) | TEST-090 |
 
 ## 17. Open questions
 
-- ¿Editor solo en el celular o también desde la PC? — owner: Eng lead — 2026-10-07 — abierta
 - ¿Formato de export (mismo JSON de SPEC-007 u otro)? — owner: Eng lead — 2026-10-07 — abierta
 
 ## Changelog
@@ -180,3 +202,5 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9, cumpla §10, man
 |---|---|---|---|
 | 0.1.0 | 2026-10-07 | Eng lead + agent | Draft inicial: superficie táctil configurable y perfiles |
 | 0.2.0 | 2026-10-28 | Product owner (CR-032) | R5: vista de distribución Nintendo de los botones de cara; el JSON persistido no se reescribe; TEST-090 |
+| 0.3.0 | 2026-11-29 | Product owner + Buffy (CR-157) | Editor de movimiento/tamaño en perfiles nombrados, globales y por juego; precedencia juego → global → preset inmutable; JSON legacy eliminado una sola vez; TEST-0264 |
+| 0.4.0 | 2026-11-29 | Product owner + Buffy (CR-159) | Eliminar perfiles guardados con confirmación y aplicar el fallback por precedencia; TEST-0266 |

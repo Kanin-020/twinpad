@@ -7,12 +7,12 @@
 |---|---|
 | ID | DES-002 |
 | Title | Realización de la app Android de Pairing (SPEC-002) |
-| Version | 0.15.0 |
+| Version | 0.23.0 |
 | Status | `Approved` |
 | Owner | Eng |
 | Realizes | SPEC-002 (full: lógica de vinculación + pantallas; el render de cámara en instrumentación requiere dispositivo — ver §14) |
 | Depends on | DES-001, ADR-001 (stack), ADR-002 (transporte), ADR-004 (QR + challenge) |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-11-29 |
 
 ## 1. Overview
 
@@ -64,6 +64,13 @@ erDiagram
 | `HostMetricsCodec.decode(line): HostMetrics?` | `host_metrics` de SPEC-006 §4: CPU requerida; GPU, fps, temps y par `vramUsedMb`/`vramTotalMb` opcionales (ausentes → `null` = «sin dato»); el par VRAM parcial o incoherente invalida la línea | puro, sin Android; el `HostMetrics` decodificado es el único insumo del panel |
 | `WaitingGaugePanel.renderHost(metrics)` | escribe etiquetas GPU · CPU · RAM · VRAM y pinta cada anillo: RAM y VRAM al centro la usada (GB) con arco `usado/total`; CPU/GPU `%`; «—» sin dato | un único dueño del pintado por origen (PC/teléfono) |
 | `GaugeView.animateProgressTo(progress)` / `progress` | transición del arco 0..1 en 700 ms con `AccelerateDecelerateInterpolator`; una llamada nueva cancela la anterior; `progress` fija el valor sin animar | `hasValue=false` dibuja el anillo atenuado sin arco; el ajuste del texto al anillo es local |
+| `NamedProfileCodec.encode/decode(Document)` | documento `twinpad-profiles-v2` con perfiles nombrados: nombre 1–64 único, alcance global sin juego / de juego con juego, y el perfil validado con SPEC-008 §4; inválido → `ProfileException` | puro; E/S separada en el store |
+| `ProfileLibrary.resolve(game)` | precedencia juego → global activo → preset de `profile_map.xml`; `:preset` fuerza la plantilla para ese juego | puro (SPEC-008 R2) |
+| `TouchControl.movedTo` / `.resizedTo` / `ProfileDraft.applyDrag` | mover conserva el tamaño y redimensionar el origen; ambos acotan a 0…1 con tamaño mínimo 0.05 | puro (SPEC-008 §4); el editor solo toca la copia |
+| `ControlProfileStore` | `library()`, `save(ProfileLibrary)`, `deleteProfile(name)`, `discardLegacyProfilesOnce()` sobre `SharedPreferences` | E/S en `Dispatchers.IO`; un documento corrupto cae al preset |
+| `ProfileSurface.beginEditing/applyLibrary/exitEditing` | `S0` no emite y cancela los gestos activos; `onEditingChanged` gobierna la barra; al salir aplica el último perfil persistido | el controlador táctil no se invoca en edición (SPEC-008 R4) |
+| `TouchProfileController` | diálogo con la plantilla, perfiles globales y del juego actual, creación con nombre/alcance, eliminación confirmada de perfiles y barra Guardar/Salir del editor | UI Views XML; textos en `strings.xml` (R4); la barra va declarada al final de `fragment_session.xml` para quedar encima de `surface_container` y recibir sus clics |
+| `MetricsSliderController.setStreaming(streaming, sliderEnabled)` / `sheetTarget(current, streaming, sliderEnabled, linked): SheetMode?` | modos `WAITING` (monitor a pantalla completa), `SHEET` (hoja sobre el vídeo) y `HIDDEN`; con la sesión viva y sin cuadros se conserva el modo vigente y la pérdida de sesión desde `SHEET` devuelve `null` = esperar el margen de 2 500 ms | `sheetTarget` es puro (SPEC-002 R28, TEST-0265); el controlador recibe `sessionAlive: () -> Boolean` en el constructor y el retardo se programa con `View.postDelayed`, cancelándose si la sesión vuelve |
 | `GaugeView` brillo de carga (CR-086 v2) | `ValueAnimator` infinito (0..1, lineal, vuelta de 1800 ms) mueve la fase; `chargingHighlightSpan(fase, arcoLleno)` (función pura) recorta la ventana de 36° al arco lleno y `onDraw` dibuja el tramo con un trazo blanco al 35 % | arranca solo con `hasValue` y `isShown`; se detiene en `onDetachedFromWindow` y al ocultarse; sin dato no hay brillo |
 
 ## 5. Data model and persistence
@@ -72,6 +79,7 @@ erDiagram
 |---|---|---|---|
 | SessionState | toda la sesión vive en memoria del proceso (SPEC-002 R6) | — | proceso vivo |
 | Preferencias locales | `showGyroMonitor: Boolean`, default false | ninguna | hasta que el usuario lo cambie; guardado en `SharedPreferences` |
+| Perfiles táctiles (CR-157) | `twinpad_touch_profiles` (`SharedPreferences`, clave `profiles_v2`): documento `twinpad-profiles-v2` con `profiles[{name, scope, game, controls[]}]`, `activeGlobal` y `selectedByGame[game] = nombre | :preset` | documento ausente o inválido → biblioteca vacía y se aplica el preset; `filesDir/profiles/*.json` legacy se elimina una sola vez (`legacy_profiles_cleared`) y no se migra | hasta que el usuario guarde, elija otro perfil o lo elimine |
 
 ## 6. Internal flows
 
@@ -156,6 +164,8 @@ No aplica (sin datos cacheados; la sesión no persiste).
 | §10 edge cases (cancelar, fondo, código desconocido, rotación de mensajes) | máquina | TEST-014 |
 | §8.4 entrada manual del código sin cámara (U1 → U3 y E5; trim de borde) (CR-060) | `PairingStateMachine` + diálogo en `PairingActivity` | TEST-0124 |
 | §11 R4 strings en recursos | `res/values/strings.xml` | revisión + TEST-013 (afirma resId/texto) |
+| SPEC-008 §4/§5/§6/§11 R2–R4/R7 (CR-157): perfiles nombrados globales y por juego, editor de mover/redimensionar sin emitir inputs, precedencia juego → global → preset y limpieza única de perfiles legacy | `surface/NamedControlProfile`, `surface/ProfileEditor`, `surface/ControlProfileStore`, `ui/ProfileSurface`, `ui/TouchProfileController` | TEST-0264 |
+| SPEC-008 §11 R8 (CR-159): eliminación confirmada y recálculo de selección tras limpiar referencias | `surface/ProfileEditor` (`withoutProfile`), `surface/ControlProfileStore.deleteProfile`, `ui/TouchProfileController` | TEST-0266 |
 | CR-133: vistas de menú independientes (sesión con su estado vacío, panel solo en «Nueva conexión») | `ui/ConnectionTabsController` (`resolveConnectionView`), `activity_pairing.xml`, `strings.xml` | TEST-0232 |
 | CR-136: vista de agregar independiente del estado (QR/código en U4/U6 como pendiente) y «Cancelar» visible sobre la cámara | `pairing/PairingViewModel`, `ui/PairingActivity`, `fragment_pairing.xml` | TEST-0235 |
 | CR-140: el panel de conexión no rotula el estado «Vinculado» | `ui/PairingActivity` (`renderLinked`), `strings.xml` | sin test (texto de UI) |
@@ -163,12 +173,17 @@ No aplica (sin datos cacheados; la sesión no persiste).
 | CR-138: punto verde de la conexión activa en la lista de guardados (U4/U6, sin depender del stream) | `ui/ConnectionTabsController` (`activeSavedSessionId`), `ui/SavedDevicesRenderer`, `item_saved_device.xml` | TEST-0236 |
 | CR-137: ajuste «Activar envío NFC» bajo la cámara y versión visible 0.12.0 | `AndroidSettingsStore`, `SettingsDrawerController`, `AmiiboNfcController`, `ui/PairingActivity`, `drawer_settings.xml`, `build.gradle.kts` | TEST-069 (extendido) |
 | CR-142: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, preferencia `transport_mode` aplicada a la ruta del gamepad y aviso en vivo cuando la opción elegida no tiene canal operativo (`ui/TransportNotice`, estado `transportAvailability` del ViewModel) | `drawer_settings.xml`, `ui/SettingsDrawerController`, `ui/TransportNotice`, `AndroidSettingsStore`, `hid/HandoverPolicy` (`TransportMode`), `pairing/GamepadBtSwitcher`, `pairing/PairingViewModel`, `ui/PairingActivity` | TEST-0237, TEST-0238 |
+| CR-160/CR-161: Ajustes de transmisión (Resolución, Transporte, Escalado); Gamepad (Volumen, NFC, Micrófono, Cámara); Controles (Mostrar botones, Distribución, Controles táctiles → Remapear botones táctiles, Controles físicos → Remapear botones físicos); HUD (Mostrar FPS, Mostrar slider de métricas); Debug intacto. Se preservan IDs, preferencias y lógica | `res/layout/drawer_settings.xml`, `res/values/strings.xml`, `ui/PhysicalGamepadController` | TEST-061 |
+| CR-162: el interruptor del HUD se rotula «Mostrar FPS» y las filas de interruptor del drawer usan el ancho del contenido (`match_parent`) para alinear sus controles con el borde derecho; IDs y preferencias intactos | `res/layout/drawer_settings.xml`, `res/values/strings.xml` | TEST-061 |
+| CR-163: `PhysicalGamepadController` deja el botón de remapeo físico siempre habilitado y avisa con un toast «No se detectó ningún mando físico» cuando no hay mando conectado | `ui/PhysicalGamepadController`, `res/values/strings.xml` | TEST-061 |
+| CR-164: overlay del teclado de la sesión como tarjeta Charcoal con borde Slate Edge y radio 16 dp (`bg_keyboard_panel`), campo Ink Surface con radio 12 dp (`bg_keyboard_field`) y acciones con jerarquía (Cancelar contorno, Aceptar lleno); solo presentación | `res/layout/fragment_session.xml`, `res/drawable/bg_keyboard_panel.xml`, `res/drawable/bg_keyboard_field.xml` | sin test (estilo; comportamiento en TEST-0263) |
 | CR-150: el receptor de sesión (Cemu) usa la sesión como ruta —LAN o SPP— y el drawer avisa cuando esa sesión va por LAN con Bluetooth elegido (`ui/TransportNotice` con `btSession`/`sessionReceiver`, `BtSessionBridge.active`) | `ui/TransportNotice`, `pairing/network/BtSessionBridge`, `pairing/PairingViewModel`, `ui/SettingsDrawerController`, `hid/HandoverPolicy` (`sessionReceiver`), `strings.xml` | TEST-0238 (extendido) |
 | CR-135: reconexión (U6) en la vista de sesión con `resolveSessionPane`; el panel de vinculación queda sin loader ni acciones de reconexión | `ui/ConnectionTabsController`, `ui/PairingActivity`, `activity_pairing.xml`, `fragment_pairing.xml` | TEST-0234 |
 | CR-134: «Conectar»/«Olvidar» en las tarjetas guardadas y enlace pendiente (QR o guardado) con sesión viva; vuelta a «Sesión actual» y ejecución al terminar la sesión | `ui/SavedDevicesRenderer`, `item_saved_device.xml`, `core/PendingLink`, `pairing/PairingViewModel`, `ui/PairingActivity` | TEST-0207, TEST-0233 |
 | CR-011: landscape inmersivo y marco gyro | Manifest + `PairingActivity` | TEST-059 (instrumentado en dispositivo Android) |
 | CR-016/CR-021: monitor Android opt-in local y captura/serialización de muestras inerciales | `PairingActivity`, `GyroMonitorView`, `ProfileGyroController`, `InputCodec` | TEST-060, TEST-078, TEST-083 |
 | §11 R22 (CR-085/CR-086): retícula de cuatro anillos con VRAM, FPS y temps, sin FAN; transición circular | `HostMetricsCodec`, `WaitingGaugePanel`, `GaugeView`, layout `activity_pairing.xml` | TEST-0177 (códec), TEST-0180 (wire core), TEST-0181 (sampler DRM del server), TEST-0182 (brillo de carga) |
+| §11 R28 (CR-158): el monitor de espera solo se abre sin conexión, con margen anti-parpadeo | `MetricsSliderController`, `PairingActivity` | TEST-0265 |
 
 ## 13. Related decisions
 
@@ -194,6 +209,11 @@ No aplica (sin datos cacheados; la sesión no persiste).
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 0.23.0 | 2026-11-29 | Buffy (agente) (CR-164) | Overlay del teclado como tarjeta Charcoal con campo Ink Surface y acciones contorno/relleno; versiones Android y Servidor 0.13.0. Sin cambio de comportamiento |
+| 0.22.0 | 2026-11-29 | Buffy (agente) (CR-163) | El botón de remapeo físico sigue disponible sin mando y avisa «No se detectó ningún mando físico» al pulsarlo. TEST-061 |
+| 0.21.0 | 2026-11-29 | Buffy (agente) (CR-162) | «Mostrar FPS» como rótulo del interruptor del HUD e interruptores del drawer a todo el ancho para alinear sus controles. TEST-061 |
+| 0.20.0 | 2026-11-29 | Buffy (agente) (CR-161) | Orden exacto del drawer: Gamepad antes de Controles, rótulos de remapeo y ajustes según solicitud; conserva IDs y preferencias. TEST-061 |
+| 0.19.0 | 2026-11-29 | Buffy (agente) (CR-160) | Drawer ordena Transporte antes de Escalado y separa Controles, Gamepad (volumen incluido), HUD y Debug; conserva IDs y preferencias. TEST-061 |
 | 0.1.0 | 2026-10-07 | Twinpad team | Diseño inicial: máquina de estados pura + adaptadores; handshake en Kotlin puro sin JNI |
 | 0.2.0 | 2026-10-18 | Product owner + Twinpad team (CR-011) | Documenta orientación landscape fija, modo inmersivo y remapeo gyro de pantalla |
 | 0.3.0 | 2026-10-22 | Product owner + Twinpad team (CR-016) | Añade monitor Android opt-in con preferencia persistente y render de orientación/ejes en vivo |
@@ -209,6 +229,10 @@ No aplica (sin datos cacheados; la sesión no persiste).
 | 0.8.0 | 2026-11-27 | Buffy (agente) | CR-134: las conexiones guardadas inactivas ofrecen «Conectar» además de «Olvidar»; con sesión viva el enlace pedido (desde la lista o por QR/código) queda pendiente sin interrumpirla, la navegación vuelve a «Sesión actual» y el pendiente se ejecuta al terminar la sesión, también tras una caída; TEST-0207/0233 |
 | 0.9.0 | 2026-11-27 | Buffy (agente) | CR-135: el loader de reconexión con la PC deja el panel «Nueva conexión» y se pinta en la vista de sesión (`session_reconnect_container` con Cancelar), que conserva la Surface del video; la navegación trata U6 como sesión viva; TEST-0234 |
 | 0.10.0 | 2026-11-27 | Buffy (agente) | CR-136: la vista de agregar mantiene QR y código en cualquier estado (el QR en U4/U6 se guarda como pendiente y la reconexión sigue) y «Cancelar» se ancla abajo, visible sobre la cámara en landscape; TEST-0235 |
+| 0.16.0 | 2026-11-29 | Buffy (agente) (CR-157) | Perfiles táctiles nombrados con alcance global o de juego en un documento `twinpad-profiles-v2`; `ProfileSurface` resuelve juego → global → preset del layout y el editor mueve/redimensiona una copia sin emitir inputs (barra Guardar/Salir); los perfiles JSON legacy se eliminan una sola vez sin migrarse; TEST-0264 |
+| 0.17.0 | 2026-11-29 | Buffy (agente) (CR-158) | El monitor de espera del slider solo se abre sin conexión: con la sesión viva un `INTERRUPTED` conserva la hoja sobre el vídeo y la pérdida de sesión espera 2 500 ms (`sheetTarget` puro, retardo cancelable); la barra Guardar/Salir del editor queda por encima de la superficie táctil; TEST-0265 |
+| 0.18.0 | 2026-11-29 | Buffy (agente) (CR-159) | `TouchProfileController` añade borrado confirmado para perfiles nombrados y vuelve a aplicar el perfil resuelto; `ControlProfileStore.deleteProfile` persiste y limpia selecciones. TEST-0266 |
+| 0.18.0 | 2026-11-29 | Buffy (agente) (CR-159) | `TouchProfileController` añade borrado confirmado para perfiles nombrados y vuelve a aplicar el perfil resuelto; `ControlProfileStore.deleteProfile` persiste y limpia selecciones. TEST-0266 |
 | 0.15.0 | 2026-11-27 | Buffy (agente) (CR-142) | El drawer gana la sección «Transporte» (Auto/Bluetooth/LAN) con aviso de canal no operativo; el controlador sigue con una sola raíz y el selector alimenta `HandoverPolicy`; TEST-0237/0238 |
 | 0.14.0 | 2026-11-27 | Buffy (agente) | CR-140: el panel de conexión deja de mostrar el texto «Vinculado»; se retira `pairing_linked` y quedan solo el aviso de escaneo y el de enlace pendiente |
 | 0.13.0 | 2026-11-27 | Buffy (agente) | CR-139: el drawer agrupa micrófono, cámara y NFC bajo «Envío de datos del dispositivo»; se retiran los títulos por dispositivo |

@@ -4,12 +4,20 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-157 |
+| CR | CR-165 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-164 | Android y Servidor 0.13.0 y rediseño visual del teclado de la sesión (tarjeta Charcoal, campo Ink Surface y acciones con jerarquía) | DES-002, `fragment_session.xml`, `build.gradle.kts`, `Cargo.toml`/`Cargo.lock` | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-164-keyboard-overlay-design-and-0-13-0.md](CR-164-keyboard-overlay-design-and-0-13-0.md) |
+| CR-163 | Android: «Remapear botones físicos» avisa cuando no hay mando físico en lugar de quedar deshabilitado | SPEC-011 §4/§6/§7.2/§9, DES-002, TEST-061 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-163-gamepad-mapper-no-device-toast.md](CR-163-gamepad-mapper-no-device-toast.md) |
+| CR-162 | Android: rótulo «Mostrar FPS» y todos los interruptores del drawer alineados al ancho del contenido | SPEC-002 R18/R30, DES-002, TEST-061 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-162-drawer-fps-label-and-switch-alignment.md](CR-162-drawer-fps-label-and-switch-alignment.md) |
+| CR-161 | Android: orden exacto del drawer — Gamepad (Volumen, NFC, Micrófono, Cámara), Controles (Mostrar botones, Distribución, remapeos táctil/físico), HUD y Debug | SPEC-002 R30, DES-002, TEST-061 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-161-drawer-settings-exact-order.md](CR-161-drawer-settings-exact-order.md) |
+| CR-160 | Android: reorganizar las secciones del drawer de ajustes (Transporte antes de Escalado; Controles, Gamepad con volumen y HUD como secciones principales) | SPEC-002 R29, DES-002, TEST-061 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-160-settings-drawer-sections.md](CR-160-settings-drawer-sections.md) |
+| CR-159 | Android: permitir eliminar perfiles táctiles guardados con confirmación y resolución de la siguiente selección por precedencia | SPEC-008 §11 (R8), DES-002, TEST-0266 | Applied (2026-11-29) | Buffy (agente) | [CR-159-delete-touch-profiles.md](CR-159-delete-touch-profiles.md)
+| CR-158 | Android: el monitor de métricas solo se abre sin conexión (no en cortes con la sesión viva) y con un margen anti-parpadeo de 2 500 ms | SPEC-002 §11 (R28), DES-002, TEST-0265 | Applied (2026-11-29) | Buffy (agente) | [CR-158-metrics-monitor-only-when-disconnected.md](CR-158-metrics-monitor-only-when-disconnected.md)
+| CR-157 | Android: editor táctil (mover/redimensionar) y perfiles nombrados globales y por juego, con la distribución predeterminada como plantilla de solo lectura; precedencia juego → global → preset y perfiles legacy eliminados sin migrar | SPEC-008, DES-002, TEST-0264 | Applied (2026-11-29) | Buffy (agente) | [CR-157-touch-control-editor-and-profiles.md](CR-157-touch-control-editor-and-profiles.md)
 | CR-106 | Al seleccionar Cemu el servidor envía `input_reset` y el plugin reinicia el filtro de `seq` de input (reinicio de sesión sin reconexión del socket) | SPEC-006, SPEC-004 §9
 | CR-105 | El `framerate` de apertura del encoder es el presupuesto por frame del rate-control VAAPI: cadencia por mediana y recreación solo por deriva sostenida | SPEC-003 §3, REQ-004/005, DES-003 | Decided (2026-11-23) | Buffy (agente) | [CR-105-vaapi-rate-control-cadence-metadata.md](CR-105-vaapi-rate-control-cadence-metadata.md) |
 | CR-104 | El crédito del relay UDP sigue la demanda real del encoder (CR-101) y una AU descartada por crédito avanza el watermark de `latest` | SPEC-003 §4.4, REQ-004, DES-004 | Decided (2026-11-23) | Buffy (agente) | [CR-104-udp-credit-follows-encoder-demand.md](CR-104-udp-credit-follows-encoder-demand.md) |
