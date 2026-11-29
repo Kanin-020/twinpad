@@ -4,7 +4,7 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-156 |
+| CR | CR-157 |
 
 ## Open / In review
 
@@ -71,6 +71,7 @@
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-156 | Android: resolución nativa y HUD FPS apagado por defecto | SPEC-002 1.22.0 (R17/R18), código Android, TEST-069/0151 | Applied (2026-11-29) | Product owner + Buffy (agente) | [CR-156-android-default-native-resolution-and-fps-off.md](CR-156-android-default-native-resolution-and-fps-off.md) |
 | CR-155 | Servidor en 0.12.0 (Cargo workspace) y sellado de versión desde el tag en el workflow de release (`scripts/stamp-version.py`) | `Cargo.toml`, `Cargo.lock`, `.github/workflows/release.yml`, `scripts/stamp-version.py` | Applied (2026-11-28) | Buffy (agente) | [CR-155-release-version-stamping.md](CR-155-release-version-stamping.md) |
 | CR-154 | Servidor PC: página local como dashboard compacto de dos zonas (vinculación / estado / controles), sin columna única ni scroll en escritorio | DES-005 0.6.0 (§1), `server/ui/index.html`, `server/ui/styles.css` | Applied (2026-11-28); revisión visual en webview pendiente | Buffy (agente) | [CR-154-server-dashboard-layout.md](CR-154-server-dashboard-layout.md) |
 | CR-153 | Android: botón de teclado en la vista de sesión (bajo ajustes) que abre el IME sin `keyboard_request` y envía `keyboard_input` por la sesión —LAN o canal SPP según «Transporte»— | SPEC-002 1.21.0 (§5, §11 R27, §16), TEST-0263, traceability | Applied (2026-11-28); verificación en teléfono pendiente | Buffy (agente) | [CR-153-session-keyboard-button.md](CR-153-session-keyboard-button.md) |

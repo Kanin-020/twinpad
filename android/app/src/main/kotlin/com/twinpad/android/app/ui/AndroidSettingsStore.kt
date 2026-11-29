@@ -19,7 +19,7 @@ data class AndroidSettings(
     val height: Int = DEFAULT_HEIGHT,
     val audioVolumePercent: Int = DEFAULT_AUDIO_VOLUME_PERCENT,
     val showGyroMonitor: Boolean = false,
-    val showHud: Boolean = true,
+    val showHud: Boolean = false,
     val showControls: Boolean = true,
     val scaleMode: VideoScaleMode = VideoScaleMode.CONTAIN,
     /** CR-032: distribución de los botones de cara; true = Nintendo. */
@@ -77,10 +77,10 @@ data class AndroidSettings(
         }
 
     companion object {
-        // CR-031: defaults de fábrica 1080p, pantalla "contener". El bitrate
-        // (20 000 kbps con 1080p) se deriva de la resolución (CR-087).
-        const val DEFAULT_WIDTH = 1920
-        const val DEFAULT_HEIGHT = 1080
+        // CR-156: defaults de fábrica nativo y HUD FPS apagado. El bitrate
+        // inicial nativo usa la clase 540p hasta conocer el frame real (CR-087).
+        const val DEFAULT_WIDTH = 0
+        const val DEFAULT_HEIGHT = 0
         const val DEFAULT_AUDIO_VOLUME_PERCENT = 100
     }
 }
@@ -96,7 +96,7 @@ internal class AndroidSettingsStore(context: Context) {
             audioVolumePercent =
                 preferences.getInt(KEY_AUDIO_VOLUME, AndroidSettings.DEFAULT_AUDIO_VOLUME_PERCENT),
             showGyroMonitor = preferences.getBoolean(KEY_GYRO_MONITOR, false),
-            showHud = preferences.getBoolean(KEY_HUD, true),
+            showHud = preferences.getBoolean(KEY_HUD, false),
             showControls = preferences.getBoolean(KEY_CONTROLS, true),
             // CR-031: el default pasa a CONTAIN; EXPAND solo si quedó persistido.
             scaleMode =

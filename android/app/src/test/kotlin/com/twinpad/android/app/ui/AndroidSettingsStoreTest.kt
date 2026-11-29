@@ -6,7 +6,8 @@ import org.junit.Test
 /** TEST-069/TEST-089 — local drawer settings preserve stream configuration
  * values and wire output (CR-027 bitrate; CR-029 sin fps; CR-032 la
  * distribución Nintendo arranca apagada y no altera el wire; CR-090 el
- * micrófono arranca enviándose y su interruptor tampoco toca el wire). */
+ * micrófono arranca enviándose y su interruptor tampoco toca el wire;
+ * CR-156 nativo y FPS oculto por defecto). */
 class AndroidSettingsStoreTest {
     @Test
     fun stream_settings_encode_all_adjustable_values_together() {
@@ -58,15 +59,16 @@ class AndroidSettingsStoreTest {
 
     @Test
     fun stream_settings_have_stable_defaults() {
-        // CR-031: fábrica = 1080p, escalado "contener" y HUD fps / botones
-        // visibles. CR-087: 1080p → 20 000 kbps (derivado de la resolución).
+        // CR-156: fábrica = resolución nativa y HUD FPS apagado; los botones
+        // táctiles y el escalado «contener» mantienen su default vigente.
+        // CR-087: nativo usa 10 000 kbps provisional hasta conocer el frame.
         val defaults = AndroidSettings()
-        assertEquals(1920, defaults.width)
-        assertEquals(1080, defaults.height)
-        assertEquals(20_000, defaults.videoBitrateKbps)
+        assertEquals(0, defaults.width)
+        assertEquals(0, defaults.height)
+        assertEquals(10_000, defaults.videoBitrateKbps)
         assertEquals(AndroidSettings.DEFAULT_AUDIO_VOLUME_PERCENT, defaults.audioVolumePercent)
         assertEquals(VideoScaleMode.CONTAIN, defaults.scaleMode)
-        assertEquals(true, defaults.showHud)
+        assertEquals(false, defaults.showHud)
         assertEquals(true, defaults.showControls)
         // CR-032: la distribución de cara arranca en Xbox/Play.
         assertEquals(false, defaults.nintendoDistribution)

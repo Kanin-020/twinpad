@@ -7,13 +7,13 @@
 |---|---|
 | ID | SPEC-002 |
 | Title | App Android: escaneo del QR y pantalla de Pairing |
-| Version | 1.21.0 |
+| Version | 1.22.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002; selección de Plugin de REQ-004/005/006 (CR-010) |
 | Realized by | DES-002 (implementado en `android/app`; decodificador de cámara diferido — §14) |
 | Verified by | TEST-010 … TEST-014, TEST-053, TEST-055, TEST-059, TEST-069, TEST-078, TEST-089, TEST-0124, TEST-0130, TEST-0131, TEST-0134, TEST-0177, TEST-0180, TEST-0181, TEST-0182, TEST-0214, TEST-0237, TEST-0238, TEST-0263 (registrados en `testing/traceability.md`) |
-| Last updated | 2026-11-28 |
+| Last updated | 2026-11-29 |
 
 ## 1. Purpose
 
@@ -180,8 +180,8 @@ La app muestra exactamente estas cadenas, no el campo `message` del `pair_error`
 - **R15 (CR-027):** el drawer de ajustes sustituye el slider de calidad JPEG por uno de bitrate objetivo del encoder H.264: 1.000–30.000 kbps (por defecto 30.000, CR-031). Es preferencia local persistente; al cambiarlo, la app conserva el valor y lo envía en caliente dentro de `video_config` como `bitrate_kbps` (reenvío a Cemu según SPEC-003 §3/§8.1). El ajuste de calidad JPEG queda discontinuado.
 - **R11 (CR-016/CR-018):** el monitor opcional de orientación se superpone tanto en la pantalla Pairing como durante la sesión, representa yaw/pitch/roll absoluto remapeado al marco de pantalla con ejes X/Y/Z etiquetados, y se actualiza con las lecturas del sensor. Yaw es verde, pitch rojo y roll azul. No cambia el reporte ni la experiencia de input; está apagado si no hay preferencia y conserva la activación local elegida.
 - **R16 (CR-029):** el drawer de ajustes no expone selector de fps: la Segunda pantalla emite sin tope de tasa ni pacing (SPEC-003 §4.1). `video_config` no lleva `fps`; el valor del wire es metadata informativa que no configura la app.
-- **R17 (CR-030, CR-074):** la opción de resolución del drawer (Nativa, 960×540, 1280×720, 1920×1080) define la resolución de emisión de la pantalla del GamePad (DRC): la app la envía en `video_config` (`w`/`h`; «Nativa» envía 0/0), el Servidor la reenvía a Cemu y el Plugin escala el framebuffer del GamePad antes de codificar, en ambas direcciones (nearest-neighbor; SPEC-003 §3). No cambia la resolución general del juego en la TV. La resolución por defecto es 1920×1080 (CR-031).
-- **R18 (CR-031):** los interruptores "Mostrar fps" (chip HUD) y "Mostrar botones" (controles táctiles) están **activados por defecto** en una instalación nueva; siguen siendo preferencia local persistente (R14 y SPEC-008).
+- **R17 (CR-030, CR-074, CR-156):** la opción de resolución del drawer (Nativa, 960×540, 1280×720, 1920×1080) define la resolución de emisión de la pantalla del GamePad (DRC): la app la envía en `video_config` (`w`/`h`; «Nativa» envía 0/0), el Servidor la reenvía a Cemu y el Plugin escala el framebuffer del GamePad antes de codificar, en ambas direcciones (nearest-neighbor; SPEC-003 §3). No cambia la resolución general del juego en la TV. La resolución por defecto de una instalación nueva es Nativa (`0/0`, CR-156); una preferencia previamente persistida se conserva.
+- **R18 (CR-031, CR-156):** los interruptores "Mostrar fps" (chip HUD) y "Mostrar botones" (controles táctiles) son preferencias locales persistentes (R14 y SPEC-008). En una instalación nueva, "Mostrar fps" está **apagado** y "Mostrar botones" está **activado** (CR-156); las preferencias ya persistidas se conservan.
 - **R19 (CR-032):** el drawer de ajustes incluye el interruptor "Distribución Nintendo": preferencia local persistente, **apagada por defecto**. Activado, los cuatro botones de cara se muestran y se envían en distribución Nintendo (A derecha, B abajo, X arriba, Y izquierda; intercambio A↔B y X↔Y respecto del default Xbox/Play); se aplica en caliente y también al mando físico conectado al teléfono (CR-028). La Signature HID de SPEC-004 §4 no cambia. Ver TEST-089/090.
 - **R20 (CR-060):** la entrada manual del código (§8.4) no solicita permiso de cámara (R2 se exige solo en la vía de escaneo) y no registra el texto del código en logs (R3).
 - **R21 (nota, CR-077 — update a texto definitivo pendiente):** el drawer de ajustes incluye el interruptor «Métricas de la PC» (desmarcado: Gamepad), preferencia local persistente (`metrics_source_host`, default PC): define el origen de los 4 gauges de la ventana de espera de CR-076 — activado, los gauges muestran las métricas del HOST que corre `twinpad-server` (`host_metrics` de SPEC-006 §4); desmarcado, miden el propio teléfono Gamepad (CPU delta `/proc/stat`, GPU busy del driver si existe, RAM de ActivityManager, FPS del render por Choreographer) al menos cada segundo. Al STREAMING o sesión terminada el muestreo del teléfono se detiene. Sin dato («—») se muestra sin inventos (CR-076). Asimismo, la app aplica los tokens de `docs/design/DESIGN.md` (Featurebase dark: Void Canvas, Charcoal, Signal Violet acento restringido, Inter 400–700, radios 12/16 dp) a la actividad principal, drawer, botones, chip HUD y gauges. Ver TEST-0158.
@@ -311,6 +311,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.18.0 | 2026-11-28 | Owner + Buffy (agente) (CR-147) | R26a: los detalles de «Métricas avanzadas» se refrescan en ≤1 s y `HW` describe el backend vigente (ventana de métricas reiniciada al recrear el encoder) |
 | 1.19.0 | 2026-11-28 | Owner + Buffy (agente) (CR-148) | R26: `Inputs:` rotula la ruta real de los `input_report` (sesión SPP de Bluetooth o HID de Bluetooth), nunca la preferencia del drawer; TEST-0259 |
 | 1.21.0 | 2026-11-28 | Owner + Buffy (agente) (CR-153) | §5 + R27: botón de teclado bajo el botón de ajustes que abre el IME sin `keyboard_request` y envía `keyboard_input` por la sesión (LAN o SPP según «Transporte»)
+| 1.22.0 | 2026-11-29 | Product owner + Buffy (agente) (CR-156) | R17/R18: defaults de instalación nueva Nativa (`0/0`) y «Mostrar fps» apagado; botones táctiles activados, preferencias ya persistidas conservadas; TEST-069/0151 |
 | 1.20.0 | 2026-11-28 | Buffy (agente) (CR-150) | R25: aviso cuando el receptor solo consume la sesión (Cemu) y la sesión viva va por LAN con Bluetooth elegido; sin cambio de wire; TEST-0238 |
 | 1.15.0 | 2026-11-26 | Buffy (agente) (CR-102) | R24/§6: «Desconectar dispositivo» envía `pair_revoke` en un socket nuevo y olvida la vinculación sin esperar `pair_ack`; TEST-0195 |
 | 1.16.0 | 2026-11-27 | Buffy (agente) (CR-142) | §5 + R25: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, persistente y aplicada a la ruta de SPEC-004 §8.3, con aviso en vivo cuando la opción elegida no tiene canal operativo; TEST-0237/0238 |

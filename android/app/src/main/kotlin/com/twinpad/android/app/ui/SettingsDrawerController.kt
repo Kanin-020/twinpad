@@ -100,8 +100,8 @@ internal class SettingsDrawerController(
         val knownResolution =
             resolutionButtons().values.any { dims -> dims.first == settings.width && dims.second == settings.height }
         if (!knownResolution) {
-            // CR-031: el default del drawer es 1080p.
-            activity.findViewById<RadioButton>(R.id.resolution_1920x1080).isChecked = true
+            // CR-156: sin resolución guardada, el default del drawer es nativo.
+            activity.findViewById<RadioButton>(R.id.resolution_native).isChecked = true
         }
         activity.findViewById<Slider>(R.id.audio_volume_seek).value = settings.audioVolumePercent.toFloat()
         activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).isChecked = settings.showHud
