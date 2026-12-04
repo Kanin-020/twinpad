@@ -82,9 +82,11 @@ El owner pidió implementar la captura de pantalla de Windows por DXGI en
 siendo Linux (PipeWire/Wayland) y bloqueaba `cargo check --workspace` en
 Windows, «queda para un CR de captura Windows». El crate ya depende de
 `xcap`, cuyo `video_recorder` usa DXGI Desktop Duplication en Windows; no
-hace falta una integración FFI propia ni un driver externo. En el banco del
-agente se compila y ejecuta el ejemplo con un monitor observable: TEST-0278
-pasa (10 frames RGBA).
+hace falta una integración FFI propia ni un driver externo. En una ejecución inicial del
+banco del agente se obtuvieron 10 frames RGBA, pero la repetición más reciente
+en el mismo entorno no produjo ningún frame (10 intentos `ERR Backend`,
+~500 ms cada uno). Por eso TEST-0278 queda *Partial* hasta repetirlo con
+un escritorio Windows observable; véase el límite declarado en §6.
 
 ## 4. Impact analysis
 
