@@ -215,7 +215,10 @@ fn cpu_percent(prev: (u64, u64), now: (u64, u64)) -> Option<u8> {
 /// `card1`/`card2` — el busy fijo de `card0` dejaba la GPU «—» en banco.
 /// Devuelve las rutas existentes en orden de tarjeta leída.
 pub fn scan_gpu_busy_paths(drm_root: &str) -> Option<Vec<String>> {
-    const BUSY_FILE: &str = "device/gpu_busy_percent";
+    // Componentes por separado: `join` usa el separador nativo (los paths
+    // no mezclan `/` y `\` en Windows).
+    const BUSY_DIR: &str = "device";
+    const BUSY_NAME: &str = "gpu_busy_percent";
     let cards = std::fs::read_dir(drm_root).ok()?;
     let mut paths = Vec::new();
     for card in cards.flatten() {
@@ -223,7 +226,7 @@ pub fn scan_gpu_busy_paths(drm_root: &str) -> Option<Vec<String>> {
         if !name.to_string_lossy().starts_with("card") {
             continue;
         }
-        let busy = card.path().join(BUSY_FILE);
+        let busy = card.path().join(BUSY_DIR).join(BUSY_NAME);
         if busy.is_file() {
             paths.push(busy.to_string_lossy().to_string());
         }
@@ -561,12 +564,17 @@ mod tests {
         assert!(std::fs::write(root.join("cardN/device/gpu_busy_percent"), "37\n").is_ok());
         assert!(std::fs::write(root.join("fallback_busy"), "12 %\n").is_ok());
         let paths = scan_gpu_busy_paths(root.to_str().unwrap());
+        // La ruta esperada se compone con `join` para valer igual con los
+        // separadores de Linux y de Windows.
         assert_eq!(
             paths,
-            Some(Vec::from([format!(
-                "{}/cardN/device/gpu_busy_percent",
-                root.to_str().unwrap(),
-            )]))
+            Some(Vec::from([root
+                .join("cardN")
+                .join("device")
+                .join("gpu_busy_percent")
+                .to_str()
+                .unwrap()
+                .to_string(),]))
         );
         assert_eq!(
             parse_gpu_busy(&std::fs::read_to_string(&paths.as_ref().unwrap()[0]).unwrap()),

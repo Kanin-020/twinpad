@@ -1,7 +1,9 @@
 //! Carpeta de datos del Servidor PC (SPEC-010).
 //!
 //! La carpeta es fija: `$XDG_DATA_HOME/twinpad` (fallback
-//! `~/.local/share/twinpad`). No hay selección ni asistente de instalación.
+//! `~/.local/share/twinpad`) en Linux y `%LOCALAPPDATA%\twinpad`
+//! (fallback `%APPDATA%\twinpad`) en Windows, que no tiene XDG. No hay
+//! selección ni asistente de instalación.
 
 use std::fs;
 use std::io;
@@ -18,21 +20,34 @@ pub enum DataDirError {
 impl std::fmt::Display for DataDirError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DataDirError::NoHomeDir => write!(f, "sin HOME/XDG para la carpeta de datos"),
+            DataDirError::NoHomeDir => {
+                write!(
+                    f,
+                    "sin carpeta base del usuario (HOME/XDG o LOCALAPPDATA/APPDATA)"
+                )
+            }
         }
     }
 }
 
-/// Carpeta de datos: `$XDG_DATA_HOME/twinpad` o `$HOME/.local/share/twinpad`.
+/// Carpeta de datos: `$XDG_DATA_HOME/twinpad` o `$HOME/.local/share/twinpad`
+/// en Linux; `%LOCALAPPDATA%\twinpad` o `%APPDATA%\twinpad` en Windows.
 pub fn current_dir() -> Result<PathBuf, DataDirError> {
-    if let Ok(value) = std::env::var("XDG_DATA_HOME") {
-        if !value.trim().is_empty() {
-            return Ok(PathBuf::from(value).join("twinpad"));
-        }
-    }
-    std::env::var("HOME")
-        .map(|home| PathBuf::from(home).join(".local/share/twinpad"))
-        .map_err(|_| DataDirError::NoHomeDir)
+    #[cfg(windows)]
+    let base = env_dir("LOCALAPPDATA").or_else(|| env_dir("APPDATA"));
+    #[cfg(not(windows))]
+    let base = env_dir("XDG_DATA_HOME")
+        .or_else(|| env_dir("HOME").map(|home| home.join(".local").join("share")));
+    base.map(|base| base.join("twinpad"))
+        .ok_or(DataDirError::NoHomeDir)
+}
+
+/// Valor no vacío de una variable de entorno, como ruta base.
+fn env_dir(name: &str) -> Option<PathBuf> {
+    std::env::var(name)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .map(PathBuf::from)
 }
 
 /// Ejecutable en curso: el AppImage si el servidor se lanzó desde uno

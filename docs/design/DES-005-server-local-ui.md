@@ -4,12 +4,12 @@
 |---|---|
 | ID | DES-005 |
 | Title | Interfaz local del Servidor PC: tray + página HTTP loopback |
-| Version | 0.6.0 |
-| Status | `Approved` (CR-061; CR-063 apertura en webview del sistema; CR-129 menú simplificado; CR-154 distribución de la página) |
+| Version | 0.7.0 |
+| Status | `Approved` (CR-061; CR-063 apertura en webview del sistema; CR-129 menú simplificado; CR-154 distribución de la página; CR-170 bandeja de Windows) |
 | Owner | Eng lead |
 | Realizes | SPEC-010 (full) |
 | Depends on | DES-001, ADR-010 |
-| Last updated | 2026-11-28 |
+| Last updated | 2026-12-03 |
 
 ## 1. Overview
 
@@ -30,6 +30,16 @@ Dos componentes nuevos en el adaptador ejecutable del Servidor PC
   `--app=URL` del Blink local/host → `xdg-open`/`gio open` (local/host).
   El arranque del server abre la ventana UNA vez por sí mismo
   (`main.rs`, fail-soft; CR-063 §2 0.1.1).
+- `server/src/tray_windows.rs` (CR-170) — misma bandeja en Windows:
+  `tray-icon` sobre `Shell_NotifyIcon` y menú `muda` con el repertorio de
+  W1; «Iniciar al arrancar el equipo» y «Mando virtual (DualSense)»
+  quedan deshabilitados (sin backend en Windows). El icono exige un bucle
+  de mensajes Win32 en el hilo que lo crea: `spawn_tray` (llamado desde el
+  hilo de bandeja de `main.rs`) crea el icono y bombea mensajes hasta que
+  el proceso termina. El rasterizador del icono vive en
+  `server/src/brand_icon.rs` (RGBA) y lo comparten las dos bandejas:
+  `tray.rs` lo convierte a ARGB32 para SNI y `tray_windows.rs` lo pasa
+  tal cual a `tray-icon`.
 - `server/src/webui.rs` — hilo HTTP artesanal (std::net) en
   `127.0.0.1:WEBUI_PORT` (defecto 8430). `GET /` renderiza una página
   HTML estática con datos vivos (QR, URI, sesiones, juegos,
@@ -85,7 +95,9 @@ Sesión activa, Juego compatible). El estado compartido es el flag
 | `webui::spawn_webui(listener, ctx)` | hilo; `ctx` = uref al `TokenStore` + `SessionRegistry` + `VideoConfig` del plugin + `Arc<AtomicBool>` de parada + modo autostart | bloqueante `std`-only; una conexión por petición |
 | `UiDeps.current_uri` | `Fn() -> (uri, ttl_ms_restantes)` | reutiliza `ensure_fresh_qr_with_ttl` (tokens.rs, CR-073): ciclo R7 intacto (W8) |
 | `UiDeps.rotate_uri` | `Fn() -> (uri, ttl_ms_restantes)` | reutiliza `tokens::rotate_qr` (tokens.rs, CR-073 0.2.0): invalida el vigente y emite nuevo (W9 manual) |
-| `tray::spawn_tray(ctx)` | `Result<(), TrayError>` (fail-soft en caller) | `ksni::blocking`; callback de menú invoca acciones compartidas |
+| `tray::spawn_tray(actions)` | `Result<(), String>` (fail-soft en caller) | Linux: `ksni::blocking` (callback de menú); Windows: `tray-icon` + bucle de mensajes Win32, que ocupa el hilo del caller (CR-170) |
+| `tray::open_app_window(port)` | sin retorno; abre la página en una ventana del sistema | Linux: webview/`--app`/`xdg-open`; Windows: navegador predeterminado (`cmd /C start`, W12) |
+| `brand_icon::rgba()` | `(u32, u32, Vec<u8>)` (RGBA) | rasterizador compartido del icono; `tray.rs` deriva ARGB32 para SNI |
 | `autostart::install() / remove() / is_installed()` | idempotentes (SPEC-010 W5) | ruta `$XDG_CONFIG_HOME/autostart` (fallback `~/.config/autostart`) |
 | `shutdown flag` | `Arc<AtomicBool>`; el accept-loop de control lo consulta | semántica W4 |
 
@@ -122,6 +134,7 @@ sequenceDiagram
 | Accept-loop de control vs parada | timeout de 500 ms en `accept` (socket2 con nonblocking + poll) para checar el flag |
 | Lecturas concurrentes del store | `TokenStore`/`SessionRegistry` ya son internamente sincronizados (`Mutex`) |
 | Tray callback vs hilo ksni | acciones solo tocan flag/comandos compartidos (`Arc`), sin locks largos |
+| Tray callback vs bucle de mensajes Win32 | el handler de `muda` corre en el hilo del bucle y solo toca flag/comandos compartidos (`Arc`), sin locks largos (CR-170) |
 
 ## 8. Error handling
 
@@ -129,6 +142,7 @@ sequenceDiagram
 |---|---|
 | Puerto local ocupado (E1) | log + sin página; el resto sigue (W7) |
 | Sin host de bandeja (E4) | `spawn_tray` falla → log, servidor continúa |
+| Sin icono de bandeja en Windows (E4/E10) | `build_tray` falla → log, servidor continúa por stdout + página (CR-170) |
 | Autostart no escribible (E5) | `install()` devuelve error → log en el toggle |
 
 ## 9. Caching
@@ -162,6 +176,7 @@ No aplica (cada petición re-lee estado; W8 exige frescura por consulta).
 | W5 (autoarranque idempotente) | `autostart::install/remove/is_installed` | TEST-0137 |
 | W6 (solo loopback) | bind estricto a 127.0.0.1 | TEST-0135 (bind + aserción) |
 | W1/W3/W7 | `tray.rs` fail-soft + acciones | TEST-0141 (argv modo app) + manual (bandeja del owner) |
+| W12 (bandeja nativa de Windows) | `tray_windows.rs` (`tray-icon`/`muda`) + bucle de mensajes Win32; `brand_icon` compartido | TEST-0276 (manual, icono creado) + TEST-0277 (rasterizador) |
 
 ## 13. Related decisions
 
@@ -193,4 +208,5 @@ No aplica (cada petición re-lee estado; W8 exige frescura por consulta).
 | 0.4.0 | 2026-11-04 | Buffy (agente) | Ruta GET /qr (JSON uri+ttl_ms+svg del mismo token, W8) + contador y regeneración sin recargar en la página (dashboard de 2 columnas); CR-073; TEST-0146 |
 | 0.4.1 | 2026-11-04 | Buffy (agente) | «Regenerar QR» con rotación real: GET /qr/rotate + tokens::rotate_qr (invalida el vigente y emite nuevo; vencimiento automático sin rotación); CR-073 0.2.0; TEST-0147/0148 |
 | 0.6.0 | 2026-11-28 | Owner + Buffy (agente) (CR-154) | Dashboard compacto de dos zonas: vinculación (QR, contador, regenerar, URI copiable) a la izquierda y tarjetas «Estado» y «Servidor» a la derecha con una fila por control; sin columna única ni scroll en escritorio, mismo contenido W2/W9/W10 |
+| 0.7.0 | 2026-12-03 | Buffy (agente) (CR-170) | `tray_windows.rs` (bandeja nativa de Windows con `tray-icon` y bucle de mensajes Win32), `brand_icon.rs` compartido y ajustes de errores/concurrencia |
 | 0.5.0 | 2026-11-26 | Owner + Buffy (agente) (CR-129) | «Abrir interfaz de gestión» sin icono y eliminación de «¿Dónde está el URI?» del menú del tray; la página de gestión y la salida URI al arrancar permanecen |

@@ -1,4 +1,4 @@
-//! Sonda: latencia real del grabber en release (portal screenshot vs pipewire).
+//! Sonda: latencia real del grabber en release (DXGI, portal screenshot o PipeWire).
 fn main() {
     let Ok(mut g) = twinpad_capture::DesktopGrabber::new() else {
         eprintln!("grabber no disponible (sin monitores o sin portal)");

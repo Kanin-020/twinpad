@@ -33,6 +33,17 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
+  rust-windows:
+    name: Rust workspace (Windows build + test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo build --workspace --all-targets
+        run: cargo build --workspace --all-targets
+      - name: cargo test --workspace
+        run: cargo test --workspace
+
   android:
     name: Android gates (ktlint, detekt)
     runs-on: ubuntu-latest

@@ -32,6 +32,17 @@ zbus = "5"
 # sigue siendo std-only (misma familia `async-io` que arrastra zbus).
 async-io = "2"
 
+# CR-170 (SPEC-010 W12): bandeja nativa de Windows. `tray-icon` (MIT/Apache,
+# mantenido por tauri-apps) crea el icono y su menú sobre Shell_NotifyIcon;
+# `windows-sys` (ya en el lock, del mismo mantenedor) aporta el bucle de
+# mensajes Win32 que `tray-icon` exige en el hilo del icono.
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.27"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [dev-dependencies]
 # Los tests de integración simulan al juego con SDK (AC-2) contra el
 # listener IPC real en loopback (test-strategy §10: el protocolo no se

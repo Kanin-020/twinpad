@@ -9,25 +9,29 @@
 |---|---|
 | ID | SPEC-010 |
 | Title | Interfaz local de gestión del Servidor PC |
-| Version | 0.7.0 |
+| Version | 0.9.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
-| Implements | REQ-001 (AC-1, AC-2) y operación/detención de CR-061 |
+| Implements | REQ-001 (AC-1, AC-2), operación/detención de CR-061, plataforma Windows de CR-169 y bandeja nativa de Windows de CR-170 |
 | Realized by | DES-005 |
-| Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205 |
-| Last updated | 2026-11-28 |
+| Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205, TEST-0275, TEST-0276, TEST-0277 |
+| Last updated | 2026-12-03 |
 
 ## 1. Purpose
 
 Define el comportamiento de la superficie de control local del Servidor
 PC: bandeja del sistema persistente, página HTTP restringida a loopback
 con el QR copiable y las configs vigentes, autoarranque conmutado por el
-usuario y parada con gracia (CR-061).
+usuario y parada con gracia (CR-061). En Windows el Servidor arranca,
+sirve la página y muestra la bandeja nativa del sistema (W12); las
+superficies que solo existen en Linux (autoarranque XDG y mando virtual)
+quedan ausentes en fail-soft (W11/W12, CR-169/CR-170).
 
 ## 2. Definitions
 
-- **Tray:** icono en la bandeja del sistema (StatusNotifierItem) que
-  persiste mientras el Servidor PC corre. See CTX glossary for Servidor PC.
+- **Tray:** icono en la bandeja del sistema que persiste mientras el
+  Servidor PC corre: StatusNotifierItem en Linux y bandeja nativa del
+  sistema en Windows (W12). See CTX glossary for Servidor PC.
 - **Página de gestión:** página HTTP servida exclusivamente en
   `127.0.0.1:<puerto_local>` que muestra el estado del servidor.
 - **Puerto_local:** puerto TCP en 127.0.0.1 distinto de los puertos de
@@ -63,11 +67,13 @@ usuario y parada con gracia (CR-061).
 ## 5. Behavior (rules)
 
 - **W1 — Tray persistente:** mientras el Servidor PC corre, existe un
-  icono de bandeja. Su tooltip indica el estado «Twinpad — activo» y el
-  URI vigente queda accesible en la página (W2). El icono
-  puede aparecer DESPUÉS que el proceso (el host de bandeja aún no existe) y
-  debe reaparecer si el host se reinicia: el servicio de bandeja no se rinde
-  ante un `StatusNotifierWatcher` ausente (CR-114; ver W7).
+  icono de bandeja. En Linux es un StatusNotifierItem; en Windows es el
+  icono nativo de la bandeja del sistema (W12). Su tooltip indica el estado
+  «Twinpad — activo» y el URI vigente queda accesible en la página (W2).
+  En Linux el icono puede aparecer DESPUÉS que el proceso (el host de
+  bandeja aún no existe) y debe reaparecer si el host se reinicia: el
+  servicio de bandeja no se rinde ante un `StatusNotifierWatcher` ausente
+  (CR-114; ver W7).
 - **W2 — Página muestra estado:** `GET /` desde loopback responde 200 con
   contenido HTML que incluye: (a) el QR de vinculación vigente renderizado
   como imagen; (b) el URI en una casilla de texto copiable; (c) el estado
@@ -105,7 +111,8 @@ usuario y parada con gracia (CR-061).
   bandeja espera y registra el icono en cuanto el host aparece, y vuelve a
   registrarlo si el host se reinicia (CR-114). Los fallos duros (sin bus de
   sesión, p. ej. dentro de un sandbox) se reintentan unas pocas veces y, si
-  persisten, el log lo dice junto con la URL local de la página.
+  persisten, el log lo dice junto con la URL local de la página. En
+  Windows, un fallo al crear el icono nativo deja el servidor igual (W12).
 - **W8 — QR siempre fresco:** la página (y el URI del tooltip) muestran
   el URI vigente del momento de la consulta; si el token de 300 s (R7)
   venció, la consulta fuerza la emisión de uno nuevo. El QR en pantalla y
@@ -143,6 +150,29 @@ usuario y parada con gracia (CR-061).
   con el mismo `POST /virtual-pad` y cabecera S1. Si no puede leer el estado,
   el interruptor queda deshabilitado; si el servidor responde 500 (E9),
   muestra el motivo y no cambia el estado local por su cuenta.
+- **W11 — Plataforma Windows (CR-169):** en Windows no existen XDG,
+  StatusNotifierItem, `/dev/uhid` ni BlueZ. El Servidor PC arranca igual,
+  sirve la página (W2), muestra la bandeja nativa (W12) y abre la página
+  en el navegador del sistema (W3, último escalón de la cascada); el
+  autoarranque (W5) y el mando virtual (W10) NO están disponibles y
+  fallan en fail-soft (E5/E9) sin afectar al pairing. El QR de SPEC-001
+  omite `b` (SPEC-012 BT-1) y la sesión sigue por TCP en la LAN
+  (SPEC-001). La carpeta de datos es `%LOCALAPPDATA%\twinpad` (fallback
+  `%APPDATA%\twinpad`), que no tiene XDG.
+- **W12 — Bandeja nativa de Windows (CR-170):** mientras el Servidor PC
+  corre, existe un icono en la bandeja del sistema de Windows, creado con
+  el icono de marca de la app (el mismo de W1) y con el mismo repertorio
+  de menú de W1: «Abrir interfaz de gestión» (sin icono), «Iniciar al
+  arrancar el equipo», «Mando virtual (DualSense)» y «Detener servidor».
+  «Abrir interfaz de gestión» abre la página en el navegador
+  predeterminado del PC (último escalón de la cascada de W3, CR-169);
+  «Detener servidor» activa el mismo flag de parada que W4. Como en
+  Windows no existen el autoarranque XDG (W5) ni `/dev/uhid` (W10), sus
+  dos ítems se muestran DESHABILITADOS (visibles, no ocultos) y su error
+  queda en fail-soft (E5/E9/E10) sin afectar al pairing. El icono vive
+  en un hilo propio con el bucle de mensajes Win32 que la plataforma
+  exige (ENG §4, excepción FFI declarada); si el icono no se puede
+  crear, el servidor sigue por stdout y la página HTTP (W7/E4).
 
 ## 6. Outputs
 
@@ -156,6 +186,7 @@ usuario y parada con gracia (CR-061).
 | Entrada de autoarranque | W5 on | archivo de desktop entry presente bajo la configuración de usuario |
 | Ausencia de entrada | W5 off | archivo ausente |
 | URI por stdout | W7 (sin bandeja) | línea con `twinpad://v1#…` en el terminal |
+| Icono de bandeja | proceso activo | W1 (Linux) / W12 (Windows) |
 
 ## 7. Edge cases and limits
 
@@ -176,6 +207,10 @@ usuario y parada con gracia (CR-061).
 - **E9 — Mando virtual no disponible (W10):** `/dev/uhid` ausente, sin
   permiso o fuera de Linux; el toggle (página o menú del tray) informa del
   motivo, el estado del mando NO cambia y el servidor sigue vivo.
+- **E10 — Superficie ausente en Windows (W11/W12):** autoarranque XDG
+  o mando virtual ausentes en Windows; el fallo se informa (E5/E9), el
+  estado del servidor no cambia y la página sigue operativa. La bandeja
+  ya no está ausente: tiene su regla propia (W12) y su fail-soft (W7).
 
 ## 8. Errors
 
@@ -199,6 +234,8 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 - AC-4: dado el toggle de autoarranque activado, la entrada de autoarranque existe; desactivado, ausente; repetir no duplica (W5).
 - AC-5: dado el server activo, `GET /qr` desde loopback responde 200 con JSON que contiene el uri vigente, ttl_ms ∈ (0; 300 000] y el svg del MISMO token (W8); desincronizar QR y casilla es imposible por diseño (misma respuesta, única consulta). TEST-0146. La cadencia del contador y el swap visual sin recarga son verificación manual (owner).
 - AC-6: dado el server activo, `GET /qr/rotate` desde loopback invalida el token vigente no consumido, emite uno nuevo (distinto por llamada) y es idempotente en la condescendencia (sin vigente: emite); el URI anterior queda fuera (E2/E3 via `lookup`). TEST-0147/0148.
+- AC-8: dado Windows, el proceso del Servidor PC arranca, `GET /` en loopback responde 200 con el URI vigente y el QR se renderiza (W2/W11); la ausencia de autoarranque y mando virtual deja el pairing intacto y la carpeta de datos se publica bajo `%LOCALAPPDATA%\twinpad` (W11). TEST-0275.
+- AC-9: dado Windows, el proceso del Servidor PC arranca y crea el icono de bandeja nativo con el menú de W1; «Abrir interfaz de gestión» abre la página y «Detener servidor» termina el proceso; «Iniciar al arrancar el equipo» y «Mando virtual (DualSense)» aparecen deshabilitados; sin icono el arranque continúa (W7/W12, E10). TEST-0276. El rasterizador compartido del icono lo cubre TEST-0277.
 
 ## 10. Non-functional concerns
 
@@ -210,8 +247,10 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 
 ## 11. Related docs
 
-- DES-005 (realización), ADR-010 (decisión), CR-061 (origen).
+- DES-005 (realización), ADR-010 (gestión de bandeja), CR-061 (origen).
 - REQ-001 (requisito implementado).
+- CR-169 (plataforma Windows del Servidor PC: W11, E10, AC-8).
+- CR-170 (bandeja nativa de Windows: W12, AC-9; excepción FFI en ENG §4).
 
 ## Changelog
 
@@ -226,3 +265,5 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 | 0.7.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | W10: sin preferencia guardada el mando virtual nace activado; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva |
 | 0.6.0 | 2026-11-26 | Owner + Buffy (agente) (CR-129) | Menú del tray: «Abrir interfaz de gestión» sin icono y eliminación de «¿Dónde está el URI?»; la página local y el URI de arranque no cambian |
 | 0.7.0 | 2026-11-26 | Owner + Buffy (agente) (CR-132) | W10: el panel Decky añade el interruptor «Mando virtual (DualSense)» reutilizando `GET /` y `POST /virtual-pad`; TEST-0231 |
+| 0.8.0 | 2026-12-03 | Owner + Buffy (agente) (CR-169) | W11: plataforma Windows del Servidor PC — arranca y sirve W2/W3; bandeja W1, autoarranque W5 y mando virtual W10 ausentes en fail-soft (E4/E5/E9); QR sin `b` (SPEC-012 BT-1); carpeta de datos `%LOCALAPPDATA%\twinpad`; E10 y AC-8; TEST-0275 |
+| 0.9.0 | 2026-12-03 | Owner + Buffy (agente) (CR-170) | W12: bandeja nativa de Windows (`tray-icon`) con el menú de W1, ítems Linux-only deshabilitados y parada W4; W1/W7/W11 y E10 precisados; AC-9; TEST-0276/0277 |

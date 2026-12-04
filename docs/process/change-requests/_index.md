@@ -4,12 +4,15 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-169 |
+| CR | CR-172 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-171 | Captura de escritorio Windows por DXGI en el crate de demo `twinpad-capture` (`xcap::VideoRecorder`), con el portal PipeWire aislado en Linux | ENG §2/§11, TEST-0278 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-171-windows-dxgi-capture.md](CR-171-windows-dxgi-capture.md) |
+| CR-170 | Bandeja nativa de Windows del Servidor PC (`tray-icon`), con la excepción FFI del bucle de mensajes declarada en ENG §4 | SPEC-010 (W12, W1/W7/W11, E10, AC-9), ENG §4/§13, TEST-0276/0277 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-170-windows-tray.md](CR-170-windows-tray.md) |
+| CR-169 | Servidor PC en Windows: compila y arranca con superficies Linux-only fail-soft; CI Windows de Cemu reactivado | SPEC-010 (W11, E10, AC-8), `integrations/cemu/.github/workflows/build.yml`, TEST-0275 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-169-server-windows-support.md](CR-169-server-windows-support.md) |
 | CR-168 | Android/Servidor: el `pair_ack` transporta el nombre del PC y las conexiones guardadas muestran ese nombre | SPEC-001 (§4.2, §7), SPEC-002 (R32), DES-002, TEST-0271/0272/0273/0274 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-168-pair-ack-device-name.md](CR-168-pair-ack-device-name.md) |
 | CR-167 | Eden Duo como host Twinpad en el PC: anuncio `eden-duo`, Segunda pantalla H.264 y mando en el Npad de Player 1 | SPEC-006 (R15, §7), submódulo `integrations/eden-duo` (`src/twinpad`), TEST-0270 | Applied (2026-11-29) | Buffy (agente) | [CR-167-eden-duo-host.md](CR-167-eden-duo-host.md) |
 | CR-166 | Android: las tarjetas de conexiones guardadas muestran el nombre del dispositivo y la IP | SPEC-002 (R32), DES-002, TEST-0269 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-166-saved-device-card-name-and-ip.md](CR-166-saved-device-card-name-and-ip.md) |

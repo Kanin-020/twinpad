@@ -9,26 +9,44 @@
 //! testeables (ENG P10); el efecto real de captura vive solo en
 //! [`DesktopGrabber`], el adaptador inyectable.
 //!
-//! En Wayland la captura de VIDEO usa [`wayland_pipewire::PortalCapture`]:
+//! En Wayland la captura de VIDEO usa `wayland_pipewire::PortalCapture`:
 //! portal ScreenCast + conexión PipeWire **por el fd del portal** (medido
 //! 2026-10-09: el shortcut de xcap por `capture_image` tarda ~700 ms/frame
 //! por el round-trip DBus, y el `video_recorder` queda `idle` al conectar
 //! al core por defecto con un `node.target` del portal que solo existe
 //! dentro de esa conexión remota). Si el portal no está disponible cae al
 //! modo screenshot (degradación R3 de SPEC-003).
+//!
+//! En Windows la captura continua usa DXGI Desktop Duplication a través de
+//! `xcap::VideoRecorder` (CR-171): frames RGBA nativos del monitor y último
+//! frame cacheado cuando DXGI no publica uno nuevo. macOS conserva el
+//! screenshot puntual de `xcap`. El crate es una utilidad de demo: el
+//! Servidor PC no captura (REQ-004, SPEC-003 §1).
 
+#[cfg(target_os = "linux")]
 mod wayland_pipewire;
+#[cfg(windows)]
+mod windows_dxgi;
+#[cfg(not(windows))]
+mod xcap_grabber;
 
-use wayland_pipewire::PortalCapture;
+#[cfg(windows)]
+pub use windows_dxgi::DesktopGrabber;
+#[cfg(not(windows))]
+pub use xcap_grabber::DesktopGrabber;
 
 /// Backend de captura activo (diagnóstico/telemetría; `Debug` para el log).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GrabMode {
     /// Stream PipeWire continuo vía portal (Wayland).
+    #[cfg(target_os = "linux")]
     PipeWire,
-    /// Screenshot puntual del portal (fallback): cadencia limitada por el
-    /// round-trip del portal (~1 fps medido), solo para no perder el stream.
+    /// Screenshot puntual de `xcap` (Linux sin portal; macOS).
+    #[cfg(not(windows))]
     PortalScreenshot,
+    /// Stream continuo por DXGI Desktop Duplication (Windows, CR-171).
+    #[cfg(windows)]
+    Dxgi,
 }
 
 /// Error de la captura de escritorio (delimitado al grabber).
@@ -66,68 +84,6 @@ impl ChannelLayout {
             Self::Bgrx => [2, 1, 0],
             Self::Xrgb => [1, 2, 3],
         }
-    }
-}
-
-/// Captura de escritorio del PC host. Implementación única y reutilizable
-/// por sesión; `frame` entrega el buffer 4 B/px fila-mayor del monitor y el
-/// layout de canal con el que leerlo.
-pub struct DesktopGrabber {
-    /// Captura continua por portal fd (Wayland; `None` en X11 o sin portal).
-    continuous: Option<PortalCapture>,
-    monitor: xcap::Monitor,
-    mode: GrabMode,
-}
-
-impl DesktopGrabber {
-    /// Abre el primer monitor disponible (v1: un solo escritorio). En
-    /// Wayland abre el stream continuo del portal; si el portal rechaza o
-    /// no está, cae al modo screenshot (`GrabMode::PortalScreenshot`).
-    ///
-    /// # Errors
-    /// [`GrabError::NoMonitor`] si el SO no expone monitores (o la
-    /// plataforma de captura no está disponible).
-    pub fn new() -> Result<Self, GrabError> {
-        let monitors = xcap::Monitor::all().map_err(|_| GrabError::Backend)?;
-        let monitor = monitors.into_iter().next().ok_or(GrabError::NoMonitor)?;
-        let continuous = PortalCapture::start();
-        let mode = if continuous.is_ok() {
-            GrabMode::PipeWire
-        } else {
-            GrabMode::PortalScreenshot
-        };
-        Ok(Self {
-            continuous: continuous.ok(),
-            monitor,
-            mode,
-        })
-    }
-
-    /// Backend activo (log de arranque del server).
-    #[must_use]
-    pub fn mode(&self) -> GrabMode {
-        self.mode
-    }
-
-    /// Un frame del escritorio: `(width, height, layout, buffer)` fila-mayor,
-    /// 4 B/px con el orden de canal declarado en `layout`.
-    ///
-    /// En modo continuo espera (con timeouts) el siguiente frame del
-    /// compositor y entrega el más reciente. En modo screenshot hace la
-    /// captura puntual (siempre RGBA).
-    ///
-    /// # Errors
-    /// [`GrabError::Backend`] si la captura del SO falla en este frame.
-    pub fn frame(&mut self) -> Result<(u32, u32, ChannelLayout, Vec<u8>), GrabError> {
-        if let Some(capture) = &mut self.continuous {
-            return capture.next_frame().ok_or(GrabError::Backend);
-        }
-        let image = self
-            .monitor
-            .capture_image()
-            .map_err(|_| GrabError::Backend)?;
-        let (width, height) = (image.width(), image.height());
-        Ok((width, height, ChannelLayout::Rgba, image.into_raw()))
     }
 }
 

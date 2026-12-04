@@ -10,6 +10,15 @@
 
 pub mod audio;
 pub mod autostart;
+/// Icono de marca compartido por las bandejas de Linux y Windows (CR-170).
+pub mod brand_icon;
+/// SPEC-012: el canal SPP habla con BlueZ por D-Bus del sistema (solo
+/// Linux). Fuera de Linux no hay BlueZ y el módulo cede a un stub: el QR
+/// queda sin `b` (BT-1, best-effort) y la sesión sigue por TCP en la LAN.
+#[cfg(target_os = "linux")]
+pub mod bt_channel;
+#[cfg(not(target_os = "linux"))]
+#[path = "bt_channel_other.rs"]
 pub mod bt_channel;
 pub mod data_dir;
 pub mod device_store;
@@ -25,7 +34,27 @@ pub mod qr_render;
 pub mod registry;
 pub mod session;
 pub mod tokens;
+/// SPEC-010 W1: la bandeja es un StatusNotifierItem (`ksni`) sobre D-Bus
+/// del escritorio Linux. En Windows la bandeja es el icono nativo de la
+/// bandeja del sistema (`tray-icon` sobre Shell_NotifyIcon, CR-170). En
+/// macOS no existe ninguno de los dos: el stub mantiene el arranque y abre
+/// la página en el navegador del sistema (W3).
+#[cfg(target_os = "linux")]
+pub mod tray;
+#[cfg(windows)]
+#[path = "tray_windows.rs"]
+pub mod tray;
+#[cfg(not(any(target_os = "linux", windows)))]
+#[path = "tray_other.rs"]
 pub mod tray;
 pub mod video;
+/// CR-113: el mando virtual DualSense se publica por `/dev/uhid`, que solo
+/// existe en Linux. Fuera de Linux el módulo cede a un stub que conserva
+/// preferencia y `ENV_VAR` y deja el mando apagado (el Servidor arranca
+/// igual; SPEC-010 W10).
+#[cfg(target_os = "linux")]
+pub mod virtual_pad;
+#[cfg(not(target_os = "linux"))]
+#[path = "virtual_pad_other.rs"]
 pub mod virtual_pad;
 pub mod webui;

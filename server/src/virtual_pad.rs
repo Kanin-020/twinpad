@@ -297,7 +297,6 @@ pub struct VirtualPad {
 
 impl VirtualPad {
     /// Crea el dispositivo UHID y arranca los hilos de reporte.
-    #[cfg(target_os = "linux")]
     pub fn start() -> std::io::Result<Self> {
         if PS5_USB_REPORT_DESCRIPTOR.len() > HID_DESCRIPTOR_MAX {
             return Err(std::io::Error::new(
@@ -320,14 +319,6 @@ impl VirtualPad {
         spawn_reader(reader, Arc::clone(&shared));
         spawn_reporter(Arc::clone(&shared));
         Ok(Self { shared })
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    pub fn start() -> std::io::Result<Self> {
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Unsupported,
-            "el mando virtual DualSense solo está disponible en Linux (/dev/uhid)",
-        ))
     }
 
     /// Aplica la última instantánea aceptada de la Signature (SPEC-004 §4).
