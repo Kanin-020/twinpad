@@ -43,11 +43,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate manifest and protocol schemas
-        run: python3 scripts/check-compatibility.py
+        run: python3 scripts/common/check-compatibility.py
       - name: Generate release manifest
         env:
           RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 scripts/check-compatibility.py "$RELEASE_VERSION" > compatibility.json
+        run: python3 scripts/common/check-compatibility.py "$RELEASE_VERSION" > compatibility.json
       - uses: actions/upload-artifact@v4
         with:
           name: compatibility
@@ -61,11 +61,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # La versión del tag manda: el APK declara ese versionName/versionCode
-      # aunque el repo se haya quedado atrás (scripts/stamp-version.py).
+      # aunque el repo se haya quedado atrás (scripts/common/stamp-version.py).
       - name: Stamp release version
         env:
           RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 scripts/stamp-version.py "${RELEASE_VERSION#v}"
+        run: python3 scripts/common/stamp-version.py "${RELEASE_VERSION#v}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -99,7 +99,7 @@ jobs:
       - name: Stamp release version
         env:
           RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 scripts/stamp-version.py "${RELEASE_VERSION#v}"
+        run: python3 scripts/common/stamp-version.py "${RELEASE_VERSION#v}"
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Linux build dependencies
         run: |
