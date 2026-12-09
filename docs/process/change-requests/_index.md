@@ -4,12 +4,17 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-169 |
+| CR | CR-174 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-173 | Eden Duo: con la Segunda pantalla presente el táctil del teléfono llega también al panel de la consola que lee el juego (paridad con `tpData` de Cemu) y el `seq` de una app reabierta se acepta | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0279 | Applied (2026-12-01) | Owner + Buffy (agente) | [CR-173-eden-duo-tactil-del-juego.md](CR-173-eden-duo-tactil-del-juego.md) |
+| CR-172 | Eden Duo: el keyframe de respaldo se cumple por reloj (≤2 s) y no por número de frames, para que el teléfono no quede en negro al entrar con el juego en marcha | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0278 | Applied (2026-12-01) | Owner + Buffy (agente) | [CR-172-eden-duo-keyframe-por-reloj.md](CR-172-eden-duo-keyframe-por-reloj.md) |
+| CR-171 | Eden Duo: la inercia del `input_report` llega al gamepad virtual y la Segunda pantalla sigue emitiendo cuando el lienzo no cambia | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0277 | Applied (2026-11-30) | Owner + Buffy (agente) | [CR-171-eden-duo-motion-and-live-second-screen.md](CR-171-eden-duo-motion-and-live-second-screen.md) |
+| CR-170 | Eden Duo consume el táctil del `input_report` sobre la capa táctil de la Segunda pantalla (down/move/up; el lienzo es el panel cuando el teléfono es la única salida) | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0276 | Applied (2026-11-30) | Owner + Buffy (agente) | [CR-170-eden-duo-touch-on-second-screen.md](CR-170-eden-duo-touch-on-second-screen.md) |
+| CR-169 | Eden Duo publica siempre la Segunda pantalla del juego (cuña inline o lienzo del mod, nunca la TV) y el teléfono cuenta como presencia del panel | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0275 | Applied (2026-11-30) | Owner + Buffy (agente) | [CR-169-eden-duo-second-screen-only.md](CR-169-eden-duo-second-screen-only.md) |
 | CR-168 | Android/Servidor: el `pair_ack` transporta el nombre del PC y las conexiones guardadas muestran ese nombre | SPEC-001 (§4.2, §7), SPEC-002 (R32), DES-002, TEST-0271/0272/0273/0274 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-168-pair-ack-device-name.md](CR-168-pair-ack-device-name.md) |
 | CR-167 | Eden Duo como host Twinpad en el PC: anuncio `eden-duo`, Segunda pantalla H.264 y mando en el Npad de Player 1 | SPEC-006 (R15, §7), submódulo `integrations/eden-duo` (`src/twinpad`), TEST-0270 | Applied (2026-11-29) | Buffy (agente) | [CR-167-eden-duo-host.md](CR-167-eden-duo-host.md) |
 | CR-166 | Android: las tarjetas de conexiones guardadas muestran el nombre del dispositivo y la IP | SPEC-002 (R32), DES-002, TEST-0269 | Applied (2026-11-29) | Owner + Buffy (agente) | [CR-166-saved-device-card-name-and-ip.md](CR-166-saved-device-card-name-and-ip.md) |
