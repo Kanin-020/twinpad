@@ -10,3 +10,6 @@
 [submodule "integrations/eden-duo"]
 	path = integrations/eden-duo
 	url = https://github.com/Kanin-020/eden-duo.git
+[submodule "integrations/retroarch"]
+	path = integrations/retroarch
+	url = https://github.com/Kanin-020/RetroArch.git
