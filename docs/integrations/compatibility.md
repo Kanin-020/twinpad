@@ -84,7 +84,9 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - **Táctil:** `touch_x`/`touch_y`/`touch_pressed` del `input_report` aplicados a
   la pantalla táctil o al puntero del host.
 - **Cambio de resolución:** opción del drawer que viaja como `video_config`
-  (`w`/`h`, con `0/0` = nativa) y cambia la resolución de emisión.
+  (`w`/`h`, con `0/0` = nativa). `w`×`h` es el marco de emisión (presupuesto de
+  calidad): el adaptador encuadra el contenido con su relación de aspecto,
+  centrado con barras negras, y nunca lo deforma (CR-179).
 - **Escalado en pantalla:** modo local `contain`/`expand` del cliente Android;
   es común a todas las integraciones.
 - **Sonido de gamepad:** audio del GamePad/Segunda pantalla por `game_audio_*`,

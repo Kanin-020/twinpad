@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-179 |
+| CR | CR-180 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-179 | La resolución de emisión es presupuesto de calidad: el contenido se encuadra con su relación de aspecto y barras negras | SPEC-003 §4.1/§8.1, adaptadores de RetroArch/Cemu/Dusklight/Eden Duo, TEST-0290 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-179-encuadre-con-relacion-de-aspecto.md](CR-179-encuadre-con-relacion-de-aspecto.md) |
 | CR-178 | Cemu anuncia `input_consumption` en su `game_announce` para que el Servidor no espeje sus inputs en el DualSense virtual | SPEC-006 §7 R12, `integrations/cemu`, `server/integrations.json`, TEST-0289 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-178-cemu-announces-input-consumption.md](CR-178-cemu-announces-input-consumption.md) |
 | CR-177 | Con una integración seleccionada que consume inputs el Servidor no espeja botones ni sticks en el DualSense virtual (A/B dejan de duplicarse) | SPEC-004 §8.4, `server/src/games.rs`, `server/src/main.rs`, TEST-0288 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-177-virtual-pad-buttons-not-duplicated.md](CR-177-virtual-pad-buttons-not-duplicated.md) |
 | CR-176 | Con cualquier integración seleccionada el toque del teléfono no alimenta el touchpad del DualSense virtual (no mueve el cursor ni clickea); sin Plugin se conserva | SPEC-004 §8.4, `server/src/virtual_pad.rs`, `server/src/main.rs`, TEST-0287 | Applied (2026-12-09) | Owner + Buffy (agente) | [CR-176-virtual-pad-touch-not-cursor.md](CR-176-virtual-pad-touch-not-cursor.md) |

@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-003 |
 | Title | Stream de video de la Segunda pantalla (H.264/AVC) |
-| Version | 1.20.1 |
+| Version | 1.21.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-004 (primario), REQ-005 (parcial: solo video) |
 | Realized by | DES-003 (CR-014; Draft), DES-004 (CR-020; Draft) |
-| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224 |
-| Last updated | 2026-11-28 |
+| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290 |
+| Last updated | 2026-12-10 |
 
 ## 1. Purpose
 
@@ -41,7 +41,7 @@ Define transporte y presentación del Stream de video de la Segunda pantalla, pu
 | `stream_stop` | `reason` | `plugin_stopped` \| `server_shutdown` |
 | `media_route` | `route` | `lan` \| `bt`; CR-146; una vez por socket tras el handshake; ausente = `lan` |
 
-El control se codifica como línea UTF-8 JSON + LF. `stream_start` se emite solo para la fuente seleccionada y cuando existe una AU IDR disponible. Una actualización de encoder/dimensiones genera `stream_stop`, `stream_start` nuevo y una IDR; no se envían medios sin un start vigente. Desde CR-029 el framerate no es un parámetro de control: ninguna capa fija el ritmo por un fps objetivo. La fuente (Plugin/Cemu) publica cada AU en cuanto captura+encoder lo permiten y el Servidor la retransmite en cuanto llega; `stream_start.fps` es metadata informativa (`0` = sin límite declarado, valor que anuncia el Servidor) sin validación de rango 1–60 ni efecto de pacing. La línea `video_config` de sesión (drawer de la app, SPEC-002 R15/R17) puede incluir `w`/`h` (dimensiones 16–3840 × 16–2160, o `0/0` = cargar la dimensión nativa del DRC), `bitrate_kbps` (1.000–30.000, por defecto 8.000) o ambas (clamp idéntico en server y adaptador; el `0/0` pasa sin clamp como centinela de nativo): el Servidor conserva el valor vigente y reenvía w/h y bitrate a Cemu; Cemu reinicia su encoder cuando cambian (CR-027/CR-030) y aplica w/h como resolución de emisión SOLO de la pantalla GamePad (DRC): escalado nearest-neighbor del frame capturado antes del encode, en ambas direcciones (CR-074 sube o baja según el target elegido; impares se reducen al par inferior). La resolución general del juego en TV no cambia. `video_config` ya no lleva `fps` (CR-029): el Servidor ignora ese campo si una app antigua lo envía. `video_frame`, `video_patch` y `stream_gap` no forman parte de v1.5.0.
+El control se codifica como línea UTF-8 JSON + LF. `stream_start` se emite solo para la fuente seleccionada y cuando existe una AU IDR disponible. Una actualización de encoder/dimensiones genera `stream_stop`, `stream_start` nuevo y una IDR; no se envían medios sin un start vigente. Desde CR-029 el framerate no es un parámetro de control: ninguna capa fija el ritmo por un fps objetivo. La fuente (Plugin/Cemu) publica cada AU en cuanto captura+encoder lo permiten y el Servidor la retransmite en cuanto llega; `stream_start.fps` es metadata informativa (`0` = sin límite declarado, valor que anuncia el Servidor) sin validación de rango 1–60 ni efecto de pacing. La línea `video_config` de sesión (drawer de la app, SPEC-002 R15/R17) puede incluir `w`/`h` (dimensiones 16–3840 × 16–2160, o `0/0` = cargar la dimensión nativa del DRC), `bitrate_kbps` (1.000–30.000, por defecto 8.000) o ambas (clamp idéntico en server y adaptador; el `0/0` pasa sin clamp como centinela de nativo): el Servidor conserva el valor vigente y reenvía w/h y bitrate a Cemu; Cemu reinicia su encoder cuando cambian (CR-027/CR-030). `w`/`h` son el **marco de emisión** —presupuesto de calidad y de píxeles— y no la geometría del contenido (CR-179): el adaptador escala el frame capturado al mayor rectángulo con la relación de aspecto del contenido que cabe en `w`×`h`, lo centra y rellena el resto del marco con negro opaco; el frame codificado mide exactamente `w`×`h` y el contenido nunca se deforma. El ajuste aplica SOLO a la pantalla GamePad (DRC); la resolución general del juego en TV no cambia. Con impares, el marco y el rectángulo de contenido se reducen al par inferior para I420. `video_config` ya no lleva `fps` (CR-029): el Servidor ignora ese campo si una app antigua lo envía. `video_frame`, `video_patch` y `stream_gap` no forman parte de v1.5.0.
 
 ### 4.2 Handshake del canal media TCP
 
@@ -127,7 +127,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 ### 8.1 Cambio de resolución
 
 - **Trigger:** Cemu recibe `video_config` con dimensión o bitrate_kbps nuevos (fps ya no es parámetro, CR-029).
-- **Flow:** Cemu reinicia el encoder y escala el framebuffer del DRC a la dimensión objetivo (nearest-neighbor, en ambas direcciones; CR-030/CR-074); el servidor envía `stream_stop` y después `stream_start` con `fmt="h264"`, nueva configuración y `media_port=8425`. El primer AU es IDR con SPS/PPS; `fn` reinicia en cero.
+- **Flow:** Cemu reinicia el encoder y encuadra el framebuffer del DRC en la dimensión objetivo (escalado nearest-neighbor con la relación de aspecto del contenido y barras negras; CR-030/CR-074/CR-179); el servidor envía `stream_stop` y después `stream_start` con `fmt="h264"`, nueva configuración y `media_port=8425`. El primer AU es IDR con SPS/PPS; `fn` reinicia en cero.
 - **Result:** Android reinicia MediaCodec/surface; no mezcla resoluciones ni requiere Pairing nuevo.
 
 ### 8.2 Corte transitorio del canal media (REQ-005 AC-2)
@@ -309,5 +309,6 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 | 1.19.0 | 2026-11-27 | Buffy (agente) (CR-145) | §4.1: rango de `bitrate_kbps` ampliado a 500–30.000 kbps para el techo de la ruta BT de SPEC-013 (y el suelo de la escalera de CR-058); wire sin cambios |
 | 1.20.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §4.1: rango de `bitrate_kbps` de vuelta a 1.000–30.000 y mensaje `media_route` (`lan`\|`bt`) para que el Servidor sepa si la sesión consume medios; wire de vídeo sin cambios |
 | 1.20.1 | 2026-11-28 | Owner (CR-152) | §4.3/§8.4: suelo de la escalera R10 alineado a 1 000 kbps con el rango normativo 1.000–30.000 de §4.1; sin cambio de wire |
+| 1.21.0 | 2026-12-10 | Owner + Buffy (agente) (CR-179) | §4.1/§8.1: `video_config` fija el marco de emisión (presupuesto de calidad); el contenido se encuadra con su relación de aspecto y se centra con barras negras, sin deformarse; wire sin cambios; TEST-0290 |
 
 
