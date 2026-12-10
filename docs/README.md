@@ -28,6 +28,7 @@
 | Decision record | `ADR` | `decisions/ADR-XXX-slug.md` | Why an architectural choice was made | Why this way | Eng lead | New decision, or one changes state |
 | Testing strategy | `TEST-S` | `testing/test-strategy.md` | How compliance with the specs is demonstrated | How it is verified | Eng + QA | Test approach changes |
 | Traceability matrix | — | `testing/traceability.md` | REQ → SPEC → DES → TEST links | What verifies what | Eng | A link is created or changed |
+| Integration compatibility | — | `integrations/compatibility.md` | Current per-host support matrix for Twinpad features | Which features each host supports and in what state | Eng | A host capability or state changes |
 | Engineering guidelines | `ENG` | `engineering/guidelines.md` | Transversal implementation rules | How to write code | Eng lead | Standard change |
 | Workflow | — | `process/workflow.md` | The SDD process: artifacts created/modified at each stage, and change management | In what order | Eng lead | Process change |
 | AI agent rules | — | `process/ai-agent-rules.md` | Rules for AI agents consuming this documentation | How to work with it | Eng lead | Rule change |

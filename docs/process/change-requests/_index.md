@@ -4,12 +4,17 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-174 |
+| CR | CR-179 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-178 | Cemu anuncia `input_consumption` en su `game_announce` para que el Servidor no espeje sus inputs en el DualSense virtual | SPEC-006 §7 R12, `integrations/cemu`, `server/integrations.json`, TEST-0289 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-178-cemu-announces-input-consumption.md](CR-178-cemu-announces-input-consumption.md) |
+| CR-177 | Con una integración seleccionada que consume inputs el Servidor no espeja botones ni sticks en el DualSense virtual (A/B dejan de duplicarse) | SPEC-004 §8.4, `server/src/games.rs`, `server/src/main.rs`, TEST-0288 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-177-virtual-pad-buttons-not-duplicated.md](CR-177-virtual-pad-buttons-not-duplicated.md) |
+| CR-176 | Con cualquier integración seleccionada el toque del teléfono no alimenta el touchpad del DualSense virtual (no mueve el cursor ni clickea); sin Plugin se conserva | SPEC-004 §8.4, `server/src/virtual_pad.rs`, `server/src/main.rs`, TEST-0287 | Applied (2026-12-09) | Owner + Buffy (agente) | [CR-176-virtual-pad-touch-not-cursor.md](CR-176-virtual-pad-touch-not-cursor.md) |
+| CR-175 | Micrófono del teléfono en RetroArch por la interfaz de libretro y captura Android para cualquier Plugin con demanda | SPEC-006 (§4, §7, R17), SPEC-005 (R7), `server/integrations.json`, `integrations/retroarch`, Android, TEST-0285/0286 | Applied (2026-12-09) | Owner + Buffy (agente) | [CR-175-retroarch-microphone.md](CR-175-retroarch-microphone.md) |
+| CR-174 | Multigamepad `false`: medios y táctil compartidos con un jugador estable por sesión y `player` en el wire Servidor→Plugin; adaptadores Cemu/Eden Duo/Dusklight/RetroArch enrutan 1..10/1..4/1..8 a sus pads | SPEC-006 (§4, §7, R8/R12/R14/R15/R16, §12), `core`, `server`, `integrations/*`, TEST-0282/0283/0284 | Applied (2026-12-09) | Owner + Buffy (agente) | [CR-174-multigamepad-false-jugadores.md](CR-174-multigamepad-false-jugadores.md) |
 | CR-173 | Eden Duo: con la Segunda pantalla presente el táctil del teléfono llega también al panel de la consola que lee el juego (paridad con `tpData` de Cemu) y el `seq` de una app reabierta se acepta | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0279 | Applied (2026-12-01) | Owner + Buffy (agente) | [CR-173-eden-duo-tactil-del-juego.md](CR-173-eden-duo-tactil-del-juego.md) |
 | CR-172 | Eden Duo: el keyframe de respaldo se cumple por reloj (≤2 s) y no por número de frames, para que el teléfono no quede en negro al entrar con el juego en marcha | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0278 | Applied (2026-12-01) | Owner + Buffy (agente) | [CR-172-eden-duo-keyframe-por-reloj.md](CR-172-eden-duo-keyframe-por-reloj.md) |
 | CR-171 | Eden Duo: la inercia del `input_report` llega al gamepad virtual y la Segunda pantalla sigue emitiendo cuando el lienzo no cambia | SPEC-006 (§7, R15), submódulo `integrations/eden-duo`, TEST-0277 | Applied (2026-11-30) | Owner + Buffy (agente) | [CR-171-eden-duo-motion-and-live-second-screen.md](CR-171-eden-duo-motion-and-live-second-screen.md) |

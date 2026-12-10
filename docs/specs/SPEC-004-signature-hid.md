@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.24.1 |
+| Version | 1.26.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
 | Realized by | DES-002, DES-004 (CR-005/CR-016/CR-017/CR-018/CR-019/CR-021, Draft) |
-| Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230 |
-| Last updated | 2026-11-28 |
+| Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230, TEST-0287, TEST-0288 |
+| Last updated | 2026-12-10 |
 
 ## 1. Purpose
 
@@ -171,7 +171,19 @@ Invariant: dentro de `H1`, dos cambios del mismo elemento siempre producen repor
 - **Flow:** por cada `input_report` aceptado del dueño de inputs de la sesión el Servidor
   actualiza un DualSense virtual (report id `0x01`, 64 bytes, repetido a 100 Hz)
   con sticks, D-pad, los 12 botones —`Home` → `PS`, `extra_2` → click del
-  touchpad—, triggers, touch y muestras inerciales; responde los feature reports
+  touchpad—, triggers y muestras inerciales. **Con cualquier integración
+  seleccionada no publica el touchpad**: ni el punto de contacto ni el click de
+  `extra_2`. Ese toque ya tiene como destino la pantalla táctil del juego (en
+  Cemu, `tpData`), y duplicarlo en el DualSense hace que el SO lo trate como
+  cursor. Sin integración seleccionada el touchpad sigue reflejando el toque.
+  **Con una integración seleccionada cuyo Plugin anuncia `input_consumption` el
+  mando no refleja el `input_report`**: ese Plugin ya lo aplica al juego y
+  espejarlo además en el DualSense duplicaba cada botón en el SO (RetroArch,
+  que mapea el mando por posición, veía `button_a` como B). En ese caso el mando
+  queda en neutro; con una integración que no anuncia la capability (Cemu, por
+  ejemplo) el espejo se mantiene —sin touchpad, por CR-176—, e igual sin
+  integración seleccionada.
+  Responde los feature reports
   `0x05` (calibración), `0x09` (emparejamiento) y `0x20` (firmware) que pide el
   host. Al terminar la sesión deja el mando en neutro.
 - **Result:** el SO de la PC lista «Twinpad DualSense» (VID `054C`, PID `0CE6`,
@@ -319,6 +331,8 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.18.0 | 2026-11-26 | Owner + Buffy (agente) (CR-125) | §8.3: watchdog de la ronda de conexión HID — 10 s sin `CONNECTED` aborta los enlaces pendientes y reintenta con el backoff existente; TEST-0218 |
 | 1.19.0 | 2026-11-26 | Owner + Buffy (agente) (CR-128) | §8.3/§8.4: con el Plugin Cemu (`game_id` `cemu`) y sesión Linked la ruta del gamepad es LAN (el Plugin no consume el HID del sistema); BT como respaldo sin sesión; TEST-0225 |
 | 1.24.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §8.4: el mando virtual nace activado por defecto; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva y la preferencia guardada sigue mandando |
+| 1.26.0 | 2026-12-10 | Owner + Buffy (agente) (CR-177) | §8.4: con una integración seleccionada que declara `input_consumption` el DualSense virtual no espeja el `input_report` (botones/sticks/triggers/inercia quedan en neutro) porque el Plugin ya lo aplica al juego; `generic` y sin selección conservan el espejo; TEST-0288 |
+| 1.25.0 | 2026-12-09 | Owner + Buffy (agente) (CR-176) | §8.4: con cualquier integración seleccionada el touchpad del DualSense virtual no recibe punto ni click; el toque solo va a la pantalla táctil del juego; TEST-0287 |
 | 1.24.1 | 2026-11-28 | Buffy (agente) (CR-150) | §8.3: la ruta de Cemu es la sesión —LAN o canal SPP de Bluetooth—, no «LAN» como medio; el aviso del drawer queda en SPEC-002 R25; TEST-0238 |
 | 1.20.0 | 2026-11-26 | Owner + Buffy (agente) (CR-130) | §8.3/§8.4: el estado del mando virtual suspende el HID BT del teléfono, fuerza inputs por LAN al DualSense y restaura BT al apagarse o terminar la sesión; TEST-0227 |
 | 1.21.0 | 2026-11-26 | Owner + Buffy (agente) (CR-131) | §8.4/§16: el Servidor lee el output report `0x02` del DualSense virtual y reenvía `motor_left`/`motor_right` al dueño de inputs como `rumble_motors`; TEST-0228/0229/0230 |
