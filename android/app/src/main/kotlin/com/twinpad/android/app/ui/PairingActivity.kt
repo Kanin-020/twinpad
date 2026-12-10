@@ -209,8 +209,9 @@ class PairingActivity : AppCompatActivity() {
             viewModel.onBluetoothPermissionResult(granted)
         }
 
-    /** CR-035: permiso del micrófono bajo demanda; al concederlo se reevalúa
-     * el estado combinado de la sesión (juego «cemu» + `mic_request`). */
+    /** CR-035/CR-175: permiso del micrófono bajo demanda; al concederlo se
+     * reevalúa el estado combinado de la sesión (Plugin seleccionado +
+     * `mic_request`). */
     private val micPermissionLauncher: ActivityResultLauncher<String> =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) micDemand.apply()
@@ -581,12 +582,13 @@ class PairingActivity : AppCompatActivity() {
         renderState(viewModel.uiState.value)
     }
 
-    /** CR-035/CR-090/CR-115: el gate y la captura viven en el controlador. */
+    /** CR-035/CR-090/CR-115/CR-175: el gate y la captura viven en el controlador;
+     * cualquier Plugin seleccionado puede pedir micrófono. */
     private val micDemand by lazy {
         MicDemandController(
             audioManager = audioManager,
             mic = micController,
-            gameSelected = { viewModel.selectedGameId.value == "cemu" },
+            gameSelected = { micGameSelected(viewModel.selectedGameId.value) },
             micRequested = { viewModel.micRequested.value },
             switchEnabled = { drawer.load().microphoneStream },
             requestPermission = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },

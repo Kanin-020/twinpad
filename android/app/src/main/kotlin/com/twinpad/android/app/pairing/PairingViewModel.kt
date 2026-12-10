@@ -300,9 +300,10 @@ internal class PairingViewModel(
     private val _cameraRequested = MutableStateFlow<Boolean>(false)
     val cameraRequested: StateFlow<Boolean> = _cameraRequested
 
-    /** CR-035: demanda vigente del micrófono emitida por Cemu
-     * (`mic_request`); gobernada por MICOpen/MICClose del juego en el HLE
-     * `mic`. El teléfono solo graba con demanda activa (bajo demanda). */
+    /** CR-035/CR-175: demanda vigente del micrófono emitida por el Plugin
+     * seleccionado (`mic_request`); gobernada por MICOpen/MICClose del HLE
+     * `mic` en Cemu o por la interfaz de micrófono de libretro en RetroArch.
+     * El teléfono solo graba con demanda activa (bajo demanda). */
     private val _micRequested = MutableStateFlow<Boolean>(false)
     val micRequested: StateFlow<Boolean> = _micRequested
 

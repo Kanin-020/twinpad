@@ -25,7 +25,7 @@ data class AndroidSettings(
     /** CR-032: distribución de los botones de cara; true = Nintendo. */
     val nintendoDistribution: Boolean = false,
     /** CR-090: envío del micrófono del teléfono al GamePad (CR-035). Nace
-     * activado: CR-035 ya lo gobierna por demanda (`mic_request` + juego
+     * activado: CR-035 ya lo gobierna por demanda (`mic_request` + Plugin
      * seleccionado) y añadir un opt-in apagado por defecto habría dejado sin
      * micrófono a los juegos que ya lo usan; desmarcado silencia la captura. */
     val microphoneStream: Boolean = true,
