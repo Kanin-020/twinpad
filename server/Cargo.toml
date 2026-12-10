@@ -12,6 +12,7 @@ getrandom = "0.3"
 # libc ya era transitiva (zbus); se declara explícita por uso directo.
 libc = "0.2"
 base64 = "0.22"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"
 # Render del QR de vinculación en terminal (ENG §11: MIT/Apache, sin unsafe,
 # sin deps transitivas, mantenido por Nayuki)

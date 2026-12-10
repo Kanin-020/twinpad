@@ -99,7 +99,7 @@ impl Default for PadState {
 }
 
 impl PadState {
-    fn set_from(&mut self, msg: &InputMsg) {
+    fn set_from(&mut self, msg: &InputMsg, include_touch: bool) {
         let InputMsg::InputReport {
             stick_lx,
             stick_ly,
@@ -120,11 +120,19 @@ impl PadState {
         self.stick_rx = *stick_rx;
         self.stick_ry = *stick_ry;
         self.dpad = *dpad;
-        self.buttons = *buttons;
+        // CR-176: con cualquier Plugin seleccionado el touchpad entero queda
+        // fuera del DualSense virtual: ni el punto de contacto (que el SO usa
+        // como cursor) ni el click de `extra_2` (que actuaría donde esté ese
+        // cursor). El Plugin sigue recibiendo ambos en su `input_report`.
+        self.buttons = if include_touch {
+            *buttons
+        } else {
+            *buttons & !(1 << 11)
+        };
         self.trigger_l2 = *trigger_l2;
         self.trigger_r2 = *trigger_r2;
         self.motion = motion.clone();
-        self.touch = if *touch_pressed {
+        self.touch = if include_touch && *touch_pressed {
             Some((*touch_x, *touch_y))
         } else {
             None
@@ -333,7 +341,16 @@ impl VirtualPad {
     /// Aplica la última instantánea aceptada de la Signature (SPEC-004 §4).
     pub fn update(&self, msg: &InputMsg) {
         if let Ok(mut state) = self.shared.state.lock() {
-            state.set_from(msg);
+            state.set_from(msg, true);
+        }
+    }
+
+    /// CR-176: con cualquier integración seleccionada el toque ya va a la
+    /// pantalla táctil del juego; el touchpad del DualSense se deja sin
+    /// contacto ni click para que el SO no lo trate como puntero.
+    pub fn update_without_touch(&self, msg: &InputMsg) {
+        if let Ok(mut state) = self.shared.state.lock() {
+            state.set_from(msg, false);
         }
     }
 
@@ -456,6 +473,17 @@ impl VirtualPadManager {
         if let Ok(slot) = self.pad.lock() {
             if let Some(pad) = slot.as_ref() {
                 pad.update(msg);
+            }
+        }
+    }
+
+    /// CR-176: igual que `update`, pero sin reflejar el touchpad cuando el
+    /// toque ya tiene como destino la pantalla táctil de cualquier integración
+    /// seleccionada.
+    pub fn update_without_touch(&self, msg: &InputMsg) {
+        if let Ok(slot) = self.pad.lock() {
+            if let Some(pad) = slot.as_ref() {
+                pad.update_without_touch(msg);
             }
         }
     }
@@ -818,6 +846,46 @@ mod tests {
         );
     }
 
+    // TEST-0287 — verifies SPEC-004 §8.4 (CR-176): con cualquier Plugin
+    // seleccionado el touchpad del DualSense virtual queda sin punto de
+    // contacto y sin click (el SO lo trataría como cursor); sin Plugin se
+    // conserva el touchpad completo.
+    #[test]
+    fn virtual_pad_omits_touch_when_plugin_owns_the_touchscreen() {
+        let msg = InputMsg::InputReport {
+            seq: 1,
+            stick_lx: 0,
+            stick_ly: 0,
+            stick_rx: 0,
+            stick_ry: 0,
+            dpad: 8,
+            buttons: 1 << 11, // extra_2 → click del touchpad
+            trigger_l2: 0,
+            trigger_r2: 0,
+            motion: None,
+            touch_x: 65_535,
+            touch_y: 123,
+            touch_pressed: true,
+            player: None,
+        };
+
+        let mut with_plugin = PadState::default();
+        with_plugin.set_from(&msg, false);
+        assert_eq!(None, with_plugin.touch);
+        assert_eq!(0, with_plugin.buttons & (1 << 11));
+        let report = encode_input_report(&with_plugin, 0, 0);
+        assert_eq!([0x80, 0, 0, 0], report[33..37]);
+        assert_eq!(0, report[10] & 0x02);
+
+        let mut without_plugin = PadState::default();
+        without_plugin.set_from(&msg, true);
+        assert_eq!(Some((65_535, 123)), without_plugin.touch);
+        assert_ne!(0, without_plugin.buttons & (1 << 11));
+        let report = encode_input_report(&without_plugin, 0, 0);
+        assert_ne!([0x80, 0, 0, 0], report[33..37]);
+        assert_ne!(0, report[10] & 0x02);
+    }
+
     #[test]
     fn dualsense_feature_reports_match_declared_sizes() {
         let mac = [0x02, 0x11, 0x22, 0x33, 0x44, 0x55];
@@ -938,6 +1006,7 @@ mod tests {
                     touch_x: 0,
                     touch_y: 0,
                     touch_pressed: false,
+                    player: None,
                 });
                 pad.release_all();
             }

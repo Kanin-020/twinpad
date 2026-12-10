@@ -16,12 +16,17 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::integrations::{Integration, IntegrationCatalog, MessageKind};
 use crate::media::{AccessUnit, MediaHub, MediaSource};
 use twinpad_core::game::{GameInfo, GameMsg};
 
 /// Timeout para recibir el anuncio tras conectar (§9: el SDK anuncia al
 /// arrancar; una conexión muda no queda viva).
 pub const ANNOUNCE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Capability de SPEC-006 que declara que el Plugin aplica los `input_report`
+/// al juego (CR-177).
+const INPUT_CONSUMPTION: &str = "input_consumption";
 
 /// Un Framebuffer publicado por un juego (REQ-006 AC-2), ya decodificado y
 /// listo para el emisor de SPEC-003 (contiene `w×h×bpp` bytes).
@@ -58,12 +63,19 @@ struct GameEntry {
     /// publique el primero (§10: capacidades sin usar → sin stream).
     last_frame: Option<GameFrame>,
     audio_start: Option<(u32, u8)>,
-    audio_chunks: std::collections::VecDeque<Vec<u8>>,
+    /// CR-174: el audio se difunde con un `seq` monotónico; cada sesión lleva
+    /// su propio cursor y lee la misma cola sin consumirla.
+    audio_chunks: std::collections::VecDeque<(u64, Vec<u8>)>,
+    audio_next_seq: u64,
     audio_connection_active: bool,
     /// Patrones de vibración pendientes (CR-033), acotados como el audio.
-    rumble_queue: std::collections::VecDeque<Vec<u8>>,
+    /// CR-174: también se difunden con `seq` por sesión.
+    rumble_queue: std::collections::VecDeque<(u64, Vec<u8>)>,
+    rumble_next_seq: u64,
     // CR-053: la última línea `video_stage_stats` validada del juego (HUD).
-    video_stage_line: Option<String>,
+    // CR-174: con `seq` para que todas las sesiones la reciban.
+    video_stage_line: Option<(u64, String)>,
+    video_stage_seq: u64,
     /// Estados de demanda de cámara pendientes (CR-038), acotados como el audio.
     camera_request_queue: std::collections::VecDeque<bool>,
     /// Último estado de demanda de camera_request vigente (CR-038) para
@@ -100,15 +112,55 @@ impl KeyboardDemand {
 }
 
 /// Registro en memoria de juegos compatibles vivos (§6: D0/D1 por juego).
-#[derive(Default)]
+/// El diccionario de integraciones gobierna las rutas por `game_id`.
 pub struct GameRegistry {
     games: Mutex<BTreeMap<String, GameEntry>>,
+    integrations: Arc<IntegrationCatalog>,
+}
+
+impl Default for GameRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl GameRegistry {
-    /// Registro vacío.
+    /// Registro vacío con el manifiesto embebido.
     pub fn new() -> Self {
-        Self::default()
+        Self::with_catalog(Arc::new(IntegrationCatalog::builtin()))
+    }
+
+    /// Registro vacío con un diccionario inyectado (tests o manifiesto externo).
+    pub fn with_catalog(integrations: Arc<IntegrationCatalog>) -> Self {
+        Self {
+            games: Mutex::new(BTreeMap::new()),
+            integrations,
+        }
+    }
+
+    fn integration(&self, game_id: &str) -> &Integration {
+        self.integrations.for_game(game_id)
+    }
+
+    /// `true` conserva el modo histórico de un único dueño de inputs; `false`
+    /// reparte un jugador por sesión y comparte los medios (CR-174).
+    pub fn multigamepad(&self, game_id: &str) -> bool {
+        self.integration(game_id).multigamepad
+    }
+
+    /// CR-177: `true` si el Plugin vivo anunció `input_consumption`, es decir,
+    /// aplica el `input_report` al juego (`SPEC-006` §4), de modo que el
+    /// Servidor no debe espejarlo además en el mando virtual del SO
+    /// (`SPEC-004` §8.4).
+    pub fn consumes_input(&self, game_id: &str) -> bool {
+        let games = lock_or_reset(&self.games);
+        games.get(game_id).is_some_and(|entry| {
+            entry
+                .info
+                .capabilities
+                .iter()
+                .any(|declared| declared == INPUT_CONSUMPTION)
+        })
     }
 
     /// Registra un anuncio vivo. `Duplicate` si el `game_id` ya está vivo (§9).
@@ -139,10 +191,13 @@ impl GameRegistry {
                 last_frame: None,
                 audio_start: None,
                 audio_chunks: std::collections::VecDeque::new(),
+                audio_next_seq: 0,
                 audio_connection_active: false,
                 rumble_queue: std::collections::VecDeque::new(),
+                rumble_next_seq: 0,
                 // CR-053: sin telemetría de etapas hasta el primer flush.
                 video_stage_line: None,
+                video_stage_seq: 0,
                 camera_request_queue: std::collections::VecDeque::new(),
                 camera_request_last: None,
                 mic_request_queue: std::collections::VecDeque::new(),
@@ -224,6 +279,9 @@ impl GameRegistry {
             return false;
         };
         if !entry.info.capabilities.iter().any(|cap| cap == "audio")
+            || !self
+                .integration(game_id)
+                .supports_message(MessageKind::Audio)
             || entry.audio_connection_active
         {
             return false;
@@ -234,7 +292,8 @@ impl GameRegistry {
         true
     }
 
-    /// Encola PCM recibido; al saturar descarta los chunks antiguos (CR-003).
+    /// Encola PCM recibido para todas las sesiones del juego; al saturar
+    /// descarta los chunks antiguos (CR-003/CR-174).
     pub fn push_audio(&self, game_id: &str, pcm: Vec<u8>) -> bool {
         let mut games = lock_or_reset(&self.games);
         let Some(entry) = games.get_mut(game_id) else {
@@ -246,13 +305,52 @@ impl GameRegistry {
         while entry.audio_chunks.len() >= 8 {
             entry.audio_chunks.pop_front();
         }
-        entry.audio_chunks.push_back(pcm);
+        let seq = entry.audio_next_seq;
+        entry.audio_next_seq = entry.audio_next_seq.wrapping_add(1);
+        entry.audio_chunks.push_back((seq, pcm));
         true
+    }
+
+    /// Cursor inicial de audio de una sesión: los chunks anteriores al
+    /// momento de seleccionar no se reproducen (audio en vivo, CR-174).
+    pub fn audio_cursor(&self, game_id: &str) -> u64 {
+        lock_or_reset(&self.games)
+            .get(game_id)
+            .map_or(0, |entry| entry.audio_next_seq)
+    }
+
+    /// Siguiente chunk de audio para el cursor de la sesión, sin consumirlo
+    /// (las demás sesiones leen los mismos chunks).
+    pub fn pop_audio_after(&self, game_id: &str, cursor: &mut u64) -> Option<((u32, u8), Vec<u8>)> {
+        let mut games = lock_or_reset(&self.games);
+        let entry = games.get_mut(game_id)?;
+        let (rate, channels) = entry.audio_start?;
+        if entry.audio_chunks.is_empty() {
+            return None;
+        }
+        if *cursor < entry.audio_chunks.front()?.0 {
+            // La sesión se atrasó más que la ventana de 8 chunks: salta al
+            // más antiguo disponible en vez de quedarse muda para siempre.
+            *cursor = entry.audio_chunks.front()?.0;
+        }
+        let (seq, pcm) = entry
+            .audio_chunks
+            .iter()
+            .find(|(seq, _)| *seq >= *cursor)?
+            .clone();
+        *cursor = seq.wrapping_add(1);
+        Some(((rate, channels), pcm))
     }
 
     /// Encola un patrón de vibración de un juego vivo (CR-033). Al
     /// saturar descarta los más antiguos: solo importa el último estado.
     pub fn push_rumble(&self, game_id: &str, pattern: Vec<u8>) -> bool {
+        if !self
+            .integration(game_id)
+            .supports_message(MessageKind::Rumble)
+        {
+            return false;
+        }
         let mut games = lock_or_reset(&self.games);
         let Some(entry) = games.get_mut(game_id) else {
             return false;
@@ -260,25 +358,64 @@ impl GameRegistry {
         while entry.rumble_queue.len() >= 8 {
             entry.rumble_queue.pop_front();
         }
-        entry.rumble_queue.push_back(pattern);
+        let seq = entry.rumble_next_seq;
+        entry.rumble_next_seq = entry.rumble_next_seq.wrapping_add(1);
+        entry.rumble_queue.push_back((seq, pattern));
         true
     }
 
-    /// Siguiente patrón de vibración pendiente del juego (CR-033).
+    /// Cursor inicial de rumble de una sesión (solo patrones posteriores).
+    pub fn rumble_cursor(&self, game_id: &str) -> u64 {
+        lock_or_reset(&self.games)
+            .get(game_id)
+            .map_or(0, |entry| entry.rumble_next_seq)
+    }
+
+    /// Siguiente patrón de vibración para el cursor de la sesión, sin
+    /// consumirlo (CR-033/CR-174).
+    pub fn pop_rumble_after(&self, game_id: &str, cursor: &mut u64) -> Option<Vec<u8>> {
+        let mut games = lock_or_reset(&self.games);
+        let entry = games.get_mut(game_id)?;
+        if entry.rumble_queue.is_empty() {
+            return None;
+        }
+        if *cursor < entry.rumble_queue.front()?.0 {
+            *cursor = entry.rumble_queue.front()?.0;
+        }
+        let (seq, pattern) = entry
+            .rumble_queue
+            .iter()
+            .find(|(seq, _)| *seq >= *cursor)?
+            .clone();
+        *cursor = seq.wrapping_add(1);
+        Some(pattern)
+    }
+
+    /// Siguiente patrón de vibración pendiente del juego (CR-033); consumo
+    /// destructivo conservado para compatibilidad interna.
     pub fn pop_rumble(&self, game_id: &str) -> Option<Vec<u8>> {
         lock_or_reset(&self.games)
             .get_mut(game_id)?
             .rumble_queue
             .pop_front()
+            .map(|(_, pattern)| pattern)
     }
 
     /// CR-053: guarda la última línea `video_stage_stats` del juego vivo
     /// (ya validada por `GameMsg::decode` en la recepción). La de la sesión
     /// drena con `pop_video_stage_stats`: una por juego y ventana.
     pub fn push_video_stage_stats(&self, game_id: &str, line: String) -> bool {
+        if !self
+            .integration(game_id)
+            .supports_message(MessageKind::VideoStageStats)
+        {
+            return false;
+        }
         match lock_or_reset(&self.games).get_mut(game_id) {
             Some(entry) => {
-                entry.video_stage_line = Some(line);
+                let seq = entry.video_stage_seq;
+                entry.video_stage_seq = entry.video_stage_seq.wrapping_add(1);
+                entry.video_stage_line = Some((seq, line));
                 true
             }
             None => false,
@@ -293,11 +430,27 @@ impl GameRegistry {
             .get_mut(game_id)?
             .video_stage_line
             .take()
+            .map(|(_, line)| line)
+    }
+
+    /// CR-174: línea de etapas con `seq` para difundirla a todas las
+    /// sesiones sin que una se la lleve.
+    pub fn latest_video_stage_stats(&self, game_id: &str) -> Option<(u64, String)> {
+        lock_or_reset(&self.games)
+            .get(game_id)?
+            .video_stage_line
+            .clone()
     }
 
     /// Registra un cambio de demanda de cámara (CR-038): actualiza el
     /// último estado vigente y encola la entrega a la sesión.
     pub fn push_camera_request(&self, game_id: &str, on: bool) -> bool {
+        if !self
+            .integration(game_id)
+            .supports_message(MessageKind::CameraRequest)
+        {
+            return false;
+        }
         let mut games = lock_or_reset(&self.games);
         let Some(entry) = games.get_mut(game_id) else {
             return false;
@@ -335,9 +488,21 @@ impl GameRegistry {
             .pop_front()
     }
 
+    /// Último estado de camera_request para difundirlo a todas las sesiones
+    /// (CR-174).
+    pub fn camera_request(&self, game_id: &str) -> Option<bool> {
+        lock_or_reset(&self.games).get(game_id)?.camera_request_last
+    }
+
     /// Registra un cambio de demanda de micrófono (CR-035): actualiza el
     /// último estado vigente y encola la entrega a la sesión.
     pub fn push_mic_request(&self, game_id: &str, on: bool) -> bool {
+        if !self
+            .integration(game_id)
+            .supports_message(MessageKind::MicRequest)
+        {
+            return false;
+        }
         let mut games = lock_or_reset(&self.games);
         let Some(entry) = games.get_mut(game_id) else {
             return false;
@@ -375,9 +540,21 @@ impl GameRegistry {
             .pop_front()
     }
 
+    /// Último estado de mic_request para difundirlo a todas las sesiones
+    /// (CR-174).
+    pub fn mic_request(&self, game_id: &str) -> Option<bool> {
+        lock_or_reset(&self.games).get(game_id)?.mic_request_last
+    }
+
     /// Registra un cambio de demanda del teclado del juego (CR-044):
     /// actualiza el último estado vigente y encola la entrega a la sesión.
     pub fn push_keyboard_request(&self, game_id: &str, demand: KeyboardDemand) -> bool {
+        if !self
+            .integration(game_id)
+            .supports_message(MessageKind::KeyboardRequest)
+        {
+            return false;
+        }
         if demand.on && demand.max_length == 0 {
             return false;
         }
@@ -418,6 +595,15 @@ impl GameRegistry {
             .pop_front()
     }
 
+    /// Último estado del teclado para difundirlo a todas las sesiones
+    /// (CR-174).
+    pub fn keyboard_request(&self, game_id: &str) -> Option<KeyboardDemand> {
+        lock_or_reset(&self.games)
+            .get(game_id)?
+            .keyboard_request_last
+            .clone()
+    }
+
     /// Retira una fuente de audio al recibir stop o perder su conexión.
     pub fn stop_audio(&self, game_id: &str) -> Option<(u32, u8)> {
         let mut games = lock_or_reset(&self.games);
@@ -434,11 +620,14 @@ impl GameRegistry {
             .is_some_and(|entry| entry.audio_start.is_some())
     }
 
-    /// Audio pendiente del juego vivo seleccionado, sin clonar si no existe.
+    /// Audio pendiente para consumo destructivo heredado (tests). La
+    /// producción usa `pop_audio_after` para difundir a todas las sesiones.
     pub fn pop_audio(&self, game_id: &str) -> Option<((u32, u8), Vec<u8>)> {
         let mut games = lock_or_reset(&self.games);
         let entry = games.get_mut(game_id)?;
-        Some((entry.audio_start?, entry.audio_chunks.pop_front()?))
+        let start = entry.audio_start?;
+        let (_, pcm) = entry.audio_chunks.pop_front()?;
+        Some((start, pcm))
     }
 
     /// Formato vigente de una fuente de audio activa.
@@ -463,9 +652,13 @@ impl GameRegistry {
     }
 
     /// Conserva el último `input_report` aceptado para la sesión y lo reenvía
-    /// únicamente al Plugin seleccionado. Devuelve false si no hay destino vivo.
+    /// únicamente al Plugin seleccionado si el manifiesto habilita la ruta.
+    /// Devuelve false si no hay destino vivo o la integración no la soporta.
     pub fn retain_and_send_input(&self, game_id: Option<&str>, line: &str) -> bool {
-        Self::write_line_to(self.game_writer(game_id), line)
+        let Some(game_id) = game_id else {
+            return false;
+        };
+        self.send_message(game_id, MessageKind::InputReport, line)
     }
 
     /// CR-052: toma el escritor de una entrada bajo el lock del mapa y lo
@@ -480,12 +673,24 @@ impl GameRegistry {
         games.get(game_id).map(|entry| Arc::clone(&entry.writer))
     }
 
-    /// Envía al adaptador Cemu la resolución y el bitrate configurados en la
-    /// sesión Android (CR-027/CR-030). El framerate ya no viaja ni se
+    /// Envía al Plugin seleccionado la resolución y el bitrate configurados en
+    /// la sesión Android (CR-027/CR-030). El framerate ya no viaja ni se
     /// reenvía: sin tope ni pacing (CR-029), la tasa es la que sostenga
-    /// captura+encoder. Cemu aplica w/h SOLO al framebuffer del GamePad
-    /// (DRC); la resolución del juego en TV no cambia.
-    pub fn send_cemu_video_config(&self, width: u16, height: u16, bitrate_kbps: u32) -> bool {
+    /// captura+encoder. El adaptador aplica w/h SOLO al framebuffer del
+    /// GamePad (DRC); la resolución del juego en TV no cambia.
+    pub fn send_video_config(
+        &self,
+        game_id: &str,
+        width: u16,
+        height: u16,
+        bitrate_kbps: u32,
+    ) -> bool {
+        if !self
+            .integration(game_id)
+            .supports_message(MessageKind::VideoConfig)
+        {
+            return false;
+        }
         // CR-074: el 0 atraviesa como centinela de nativo (el adaptador
         // reinicia ambos ejes ante cualquier 0); el resto se clampcea.
         let clamp_or_native = |dim: u16, max: u16| {
@@ -500,65 +705,150 @@ impl GameRegistry {
             clamp_or_native(height, twinpad_core::stream::MAX_HEIGHT),
         );
         // SPEC-003 §4.1 (CR-146): el bitrate del encoder vive en
-        // 1 000–30 000 kbps; el mismo rango acota lo que se reenvía a Cemu.
+        // 1 000–30 000 kbps; el mismo rango acota lo que se reenvía.
         let bitrate_kbps = bitrate_kbps.clamp(1_000, 30_000);
         let line = format!(
             "{{\"type\":\"video_config\",\"w\":{width},\"h\":{height},\"bitrate_kbps\":{bitrate_kbps}}}"
         );
-        Self::write_line_to(self.game_writer(Some("cemu")), &line)
+        Self::write_line_to(self.game_writer(Some(game_id)), &line)
     }
 
-    /// Reenvía a Cemu una access unit de la cámara frontal (CR-034). No se
-    /// persiste: si Cemu no está vivo el frame se descarta.
-    pub fn send_cemu_camera_frame(&self, line: &str) -> bool {
-        Self::write_line_to(self.game_writer(Some("cemu")), line)
+    /// Envía `video_config` a todos los hosts vivos que lo soportan. La
+    /// escalera de bitrate es global y no conoce una sesión concreta.
+    pub fn send_video_config_to_supported(
+        &self,
+        width: u16,
+        height: u16,
+        bitrate_kbps: u32,
+    ) -> bool {
+        let mut sent = false;
+        for game_id in self.live_ids_where(MessageKind::VideoConfig) {
+            sent |= self.send_video_config(&game_id, width, height, bitrate_kbps);
+        }
+        sent
     }
 
-    /// Reenvía a Cemu un chunk de PCM del micrófono del teléfono (CR-035).
-    /// No se persiste: si Cemu no está vivo o no está seleccionado, el
-    /// chunk se descarta (rachas en tiempo real).
-    pub fn send_cemu_mic_chunk(&self, line: &str) -> bool {
-        self.send_cemu_camera_frame(line)
+    /// Reenvía una access unit de la cámara frontal (CR-034). No se persiste:
+    /// si el Plugin no está vivo o su integración no la soporta, se descarta.
+    pub fn send_camera_frame(&self, game_id: &str, line: &str) -> bool {
+        self.send_message(game_id, MessageKind::CameraFrame, line)
     }
 
-    /// Reenvía a Cemu el texto teleteado desde el teléfono (CR-044).
-    /// No se persiste: si Cemu no está vivo, el texto se descarta.
-    pub fn send_cemu_keyboard_input(&self, line: &str) -> bool {
-        self.send_cemu_camera_frame(line)
+    /// Reenvía un chunk de PCM del micrófono del teléfono (CR-035).
+    /// No se persiste: si el Plugin no está vivo, el chunk se descarta.
+    pub fn send_mic_chunk(&self, game_id: &str, line: &str) -> bool {
+        self.send_message(game_id, MessageKind::MicChunk, line)
     }
 
-    /// Reenvía a Cemu la lectura NFC de un Amiibo del teléfono (CR-126).
-    /// Solo con Cemu vivo Y seleccionado; no se persiste en el Servidor.
-    pub fn send_cemu_amiibo_tag(&self, line: &str, cemu_selected: bool) -> bool {
-        cemu_selected && Self::write_line_to(self.game_writer(Some("cemu")), line)
+    /// Reenvía el texto tecleado desde el teléfono (CR-044).
+    /// No se persiste: si el Plugin no está vivo, el texto se descarta.
+    pub fn send_keyboard_input(&self, game_id: &str, line: &str) -> bool {
+        self.send_message(game_id, MessageKind::KeyboardInput, line)
     }
 
-    /// Solicita a Cemu una IDR inmediata (CR-051, SPEC-003 §8.2). Se dispara
-    /// cuando un cliente media se (re)autentica: el teléfono recupera la
-    /// imagen en el siguiente frame sin esperar la cadencia periódica de
-    /// IDR (~1 s) del encoder. No se persiste: sin Cemu vivo no hay efecto.
-    pub fn send_cemu_video_force_idr(&self) -> bool {
-        Self::write_line_to(
-            self.game_writer(Some("cemu")),
+    /// Reenvía la lectura NFC de un Amiibo del teléfono (CR-126).
+    /// Solo con el Plugin vivo Y seleccionado; no se persiste en el Servidor.
+    pub fn send_amiibo_tag(&self, game_id: &str, line: &str, selected: bool) -> bool {
+        selected && self.send_message(game_id, MessageKind::AmiiboTag, line)
+    }
+
+    /// Solicita una IDR inmediata (CR-051, SPEC-003 §8.2). Se dispara cuando
+    /// un cliente media se (re)autentica: el teléfono recupera la imagen en el
+    /// siguiente frame sin esperar la cadencia periódica de IDR (~1 s) del
+    /// encoder. No se persiste: sin Plugin vivo no hay efecto.
+    pub fn send_video_force_idr(&self, game_id: &str) -> bool {
+        self.send_message(
+            game_id,
+            MessageKind::VideoForceIdr,
             "{\"type\":\"video_force_idr\"}",
         )
     }
 
-    /// CR-106: reinicia el filtro de `seq` de input del plugin Cemu al
-    /// seleccionar el juego. No se persiste: sin Cemu vivo no hay efecto.
-    pub fn send_cemu_input_reset(&self) -> bool {
-        Self::write_line_to(self.game_writer(Some("cemu")), "{\"type\":\"input_reset\"}")
+    /// Solicita IDR a todos los hosts vivos que lo soportan (hooks media sin
+    /// sesión asociada).
+    pub fn send_video_force_idr_to_supported(&self) -> bool {
+        let mut sent = false;
+        for game_id in self.live_ids_where(MessageKind::VideoForceIdr) {
+            sent |= self.send_video_force_idr(&game_id);
+        }
+        sent
+    }
+
+    /// CR-106: reinicia el filtro de `seq` de input del Plugin al seleccionar
+    /// el juego. No se persiste: sin Plugin vivo no hay efecto.
+    pub fn send_input_reset(&self, game_id: &str) -> bool {
+        self.send_message(
+            game_id,
+            MessageKind::InputReset,
+            "{\"type\":\"input_reset\"}",
+        )
     }
 
     /// Entrega el snapshot inicial a un Plugin recién seleccionado.
     pub fn send_input_snapshot(&self, game_id: &str, snapshot: &str) -> bool {
-        Self::write_line_to(self.game_writer(Some(game_id)), snapshot)
+        self.send_message(game_id, MessageKind::InputReport, snapshot)
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_video_config(&self, width: u16, height: u16, bitrate_kbps: u32) -> bool {
+        self.send_video_config("cemu", width, height, bitrate_kbps)
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_camera_frame(&self, line: &str) -> bool {
+        self.send_camera_frame("cemu", line)
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_mic_chunk(&self, line: &str) -> bool {
+        self.send_mic_chunk("cemu", line)
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_keyboard_input(&self, line: &str) -> bool {
+        self.send_keyboard_input("cemu", line)
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_amiibo_tag(&self, line: &str, cemu_selected: bool) -> bool {
+        self.send_amiibo_tag("cemu", line, cemu_selected)
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_video_force_idr(&self) -> bool {
+        self.send_video_force_idr("cemu")
+    }
+
+    /// Compatibilidad interna de los tests existentes centrados en Cemu.
+    #[cfg(test)]
+    pub fn send_cemu_input_reset(&self) -> bool {
+        self.send_input_reset("cemu")
     }
 
     /// Mantiene el test de forwarding legacy centrado en Cemu.
     #[cfg(test)]
     pub fn send_cemu_input(&self, line: &str) -> bool {
         self.retain_and_send_input(Some("cemu"), line)
+    }
+
+    /// Entrega un mensaje al Plugin si el manifiesto lo habilita.
+    fn send_message(&self, game_id: &str, message: MessageKind, line: &str) -> bool {
+        self.integration(game_id).supports_message(message)
+            && Self::write_line_to(self.game_writer(Some(game_id)), line)
+    }
+
+    /// Snapshot de los `game_id` vivos que habilitan un mensaje.
+    fn live_ids_where(&self, message: MessageKind) -> Vec<String> {
+        let ids: Vec<String> = lock_or_reset(&self.games).keys().cloned().collect();
+        ids.into_iter()
+            .filter(|game_id| self.integration(game_id).supports_message(message))
+            .collect()
     }
 
     /// CR-052: escribe la línea completa (con '\n' y flush) bajo el lock del
@@ -912,6 +1202,26 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].game_id, "alfa"); // §5: orden por game_id
         assert_eq!(registry.len(), 2);
+    }
+
+    // TEST-0288 — verifies SPEC-004 §8.4 (CR-177): solo la integración viva
+    // que anunció `input_consumption` suprime el espejo del `input_report` en
+    // el DualSense virtual, porque su Plugin ya lo aplica al juego. Un host que
+    // no la anuncia —Cemu, o uno sin Plugin vivo— conserva el espejo: es su
+    // única vía para que el juego reciba el mando.
+    #[test]
+    fn announced_input_consumption_suppresses_the_virtual_pad_mirror() {
+        let registry = GameRegistry::new();
+        let (plugin, _peer) = loopback_pair();
+        let mut consumer = info("retroarch");
+        consumer.capabilities = vec!["second_screen".into(), "input_consumption".into()];
+        registry.register(consumer, plugin).unwrap();
+        let (other, _peer) = loopback_pair();
+        registry.register(info("cemu"), other).unwrap();
+
+        assert!(registry.consumes_input("retroarch"));
+        assert!(!registry.consumes_input("cemu")); // anuncia solo second_screen
+        assert!(!registry.consumes_input("sin-anuncio"));
     }
 
     // TEST-044 — verifies SPEC-006/CR-005: NDJSON input is forwarded to a live Cemu adapter.
@@ -1438,5 +1748,112 @@ mod tests {
         assert!(registry.unregister("pacdemo"));
         assert!(!registry.unregister("pacdemo"));
         assert!(registry.is_empty());
+    }
+
+    // TEST-0281 — verifies SPEC-006: the integration manifest gates routes by
+    // `game_id`; Dusklight accepts video_config but not audio, camera or reset.
+    #[test]
+    fn manifest_gates_routes_per_integration() {
+        use std::io::{BufRead, BufReader};
+
+        let registry = GameRegistry::new();
+        let (server_side, client) = loopback_pair();
+        registry
+            .register(
+                GameInfo {
+                    game_id: "dusklight".into(),
+                    game_name: "Dusklight".into(),
+                    // El anuncio declara audio, pero el manifiesto lo bloquea.
+                    capabilities: vec![
+                        "second_screen".into(),
+                        "input_consumption".into(),
+                        "audio".into(),
+                    ],
+                },
+                server_side,
+            )
+            .unwrap();
+
+        assert!(!registry.start_audio("dusklight", 48_000, 2));
+        assert!(registry.send_video_config("dusklight", 1280, 720, 8_000));
+        let mut line = String::new();
+        BufReader::new(client.try_clone().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        assert_eq!(
+            line,
+            "{\"type\":\"video_config\",\"w\":1280,\"h\":720,\"bitrate_kbps\":8000}\n"
+        );
+        assert!(!registry.send_camera_frame(
+            "dusklight",
+            r#"{"type":"camera_frame","w":320,"h":240,"ts_capture_us":0,"idr":true,"data":"AAEC"}"#
+        ));
+        assert!(!registry.send_input_reset("dusklight"));
+        assert!(registry.unregister("dusklight"));
+    }
+
+    // TEST-0283 — verifies SPEC-006/CR-174: two sessions of the same game
+    // share media and demand state instead of consuming one another's queue.
+    #[test]
+    fn two_sessions_share_audio_rumble_demands_and_stats() {
+        let registry = GameRegistry::new();
+        let (stream, _peer) = loopback_pair();
+        let mut game = info("cemu");
+        game.capabilities = vec!["second_screen".into(), "audio".into()];
+        registry.register(game, stream).unwrap();
+        assert!(registry.start_audio("cemu", 48_000, 2));
+
+        // Cada sesión tiene su cursor; ninguna agota la cola de la otra.
+        let mut first = registry.audio_cursor("cemu");
+        let mut second = registry.audio_cursor("cemu");
+        assert!(registry.push_audio("cemu", vec![1, 2]));
+        assert!(registry.push_audio("cemu", vec![3, 4]));
+        assert_eq!(
+            registry.pop_audio_after("cemu", &mut first).unwrap().1,
+            vec![1, 2]
+        );
+        assert_eq!(
+            registry.pop_audio_after("cemu", &mut second).unwrap().1,
+            vec![1, 2]
+        );
+        assert_eq!(
+            registry.pop_audio_after("cemu", &mut first).unwrap().1,
+            vec![3, 4]
+        );
+        assert_eq!(
+            registry.pop_audio_after("cemu", &mut second).unwrap().1,
+            vec![3, 4]
+        );
+
+        let mut first_rumble = registry.rumble_cursor("cemu");
+        let mut second_rumble = registry.rumble_cursor("cemu");
+        assert!(registry.push_rumble("cemu", vec![7, 8]));
+        assert_eq!(
+            registry.pop_rumble_after("cemu", &mut first_rumble),
+            Some(vec![7, 8])
+        );
+        assert_eq!(
+            registry.pop_rumble_after("cemu", &mut second_rumble),
+            Some(vec![7, 8])
+        );
+
+        assert!(registry.push_camera_request("cemu", true));
+        assert!(registry.push_mic_request("cemu", false));
+        assert!(registry.push_keyboard_request(
+            "cemu",
+            KeyboardDemand {
+                on: true,
+                text: "hola".into(),
+                max_length: 8,
+            }
+        ));
+        assert!(registry.push_video_stage_stats("cemu", "stats-a".into()));
+        assert_eq!(registry.camera_request("cemu"), Some(true));
+        assert_eq!(registry.mic_request("cemu"), Some(false));
+        assert_eq!(registry.keyboard_request("cemu").unwrap().text, "hola");
+        assert_eq!(
+            registry.latest_video_stage_stats("cemu").unwrap().1,
+            "stats-a"
+        );
     }
 }

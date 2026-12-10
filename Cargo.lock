@@ -2282,6 +2282,7 @@ dependencies = [
  "libc",
  "mdns-sd",
  "qrcodegen",
+ "serde",
  "serde_json",
  "socket2",
  "twinpad-core",
