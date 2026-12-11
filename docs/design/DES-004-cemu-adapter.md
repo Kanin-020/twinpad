@@ -4,10 +4,10 @@
 |---|---|
 | ID | DES-004 |
 | Title | Realización del adaptador experimental Cemu bidireccional |
-| Version | 1.24.0 |
+| Version | 1.25.0 |
 | Status | `Draft` |
 | Owner | Eng |
-| Realizes | SPEC-003 §4–§16; SPEC-004 §4/§7/§12; SPEC-005 §8.4; SPEC-006 §3/§4/§7/§9/§12/§16 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-014/CR-015/CR-016/CR-017/CR-018/CR-019/CR-020/CR-021/CR-119/CR-126) |
+| Realizes | SPEC-003 §4–§16; SPEC-004 §4/§7/§12; SPEC-005 §8.4; SPEC-006 §3/§4/§7/§9/§12/§16 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-014/CR-015/CR-016/CR-017/CR-018/CR-019/CR-020/CR-021/CR-119/CR-126/CR-187) |
 | Depends on | DES-003, ADR-007, ADR-008 |
 | Last updated | 2026-12-11 |
 
@@ -27,8 +27,8 @@ Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el re
 
 - `TwinpadInputState`: último snapshot válido y secuencia recibido del Servidor; se reinicia al terminar la conexión del título.
 - `Cemu host lifecycle`: se conecta automáticamente al cargar el título, anuncia `cemu` y reintenta mientras el título siga activo; no inicia/reutiliza el Servidor ni presenta QR.
-- `VPADStatus_t`: recibe el estado Twinpad más reciente mientras el Plugin Cemu es el destino seleccionado; controles locales no se combinan.
-- `Temporary Player 1 VPAD`: InputManager crea un VPAD en memoria al conectarse Twinpad solo si no hay uno para Jugador 1; el objeto es propiedad temporal del adaptador, no se persiste y se retira al desconectar. Un VPAD existente nunca se reemplaza.
+- `VPADStatus_t`: recibe el estado Twinpad más reciente cuando ese VPAD está mapeado con Twinpad (o no tiene controladores); controles locales de ese VPAD no se combinan. Un VPAD configurado solo con DualSense/SDL conserva la ruta normal de Cemu y el Servidor vuelve a espejar el `input_report` en el DualSense virtual (CR-187).
+- `Temporary Player 1 VPAD`: InputManager crea un VPAD en memoria al conectarse Twinpad solo si no hay uno para Jugador 1; el objeto es propiedad temporal del adaptador, no se persiste y se retira al desconectar. Un VPAD existente nunca se reemplaza. `Twinpad 1/2` es la ruta directa recomendada (táctil, giro y dos jugadores); `DualSense` es el mando virtual estándar y sigue operativo si el usuario lo elige en Input Settings (CR-187).
 - `DRC source`: textura GamePad publicada por el adaptador a la tasa configurada del stream, máximo 60 fps; Separate GamePad View permanece independiente.
 - `Amiibo virtual`: tag NTAG215 leído por NFC del teléfono y montado en el HLE `nn::nfp` como tag virtual (CR-126). Se identifica por el UID de 7 bytes y su copia cifrada vive en `<userData>/twinpad/amiibo/<uid>.bin` (532 B); los cambios que el juego escribe van a esa copia, nunca al tag físico.
 - `Twinpad gyro monitor`: preferencia local host opt-in (default false); conserva las muestras inerciales recibidas y el estado fusionado de VPAD, y los visualiza en una ventana wxWidgets externa y redimensionable (640×480 inicial, mínimo 480×360). Muestra aceleración Android en m/s², velocidad angular Android en rad/s y orientación fusionada VPAD en vueltas; el diagrama usa yaw verde, pitch rojo y roll azul. Sin muestras válidas indica espera; si la fusión no tiene salida indica espera VPAD. No envía mensajes ni toca los datos de juego.
@@ -108,7 +108,7 @@ sequenceDiagram
   Note over V: al desconectar retira solo el VPAD temporal; los perfiles no cambian
 ```
 
-Audio/input/selección mantienen los contratos existentes. El video usa el framing cifrado binario SPEC-003; al cambiar fuente, dimensión o Pairing se cierra/reinicia el canal y el encoder comienza con IDR. El Servidor nunca captura, decodifica ni genera medios.
+Audio/input/selección mantienen los contratos existentes. El video usa el framing cifrado binario SPEC-003; al cambiar fuente, dimensión o Pairing se cierra/reinicia el canal y el encoder comienza con IDR. El Servidor nunca captura, decodifica ni genera medios. El snapshot de input se consulta por polling; `InputManager` lo inyecta solo en el VPAD mapeado con Twinpad, y un VPAD configurado con DualSense/SDL usa su ruta normal mientras el Servidor espeja el reporte en el DualSense virtual (CR-187).
 
 ### 7.1 Micrófono del teléfono bajo demanda (CR-035)
 
@@ -374,6 +374,7 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.25.0 | 2026-12-11 | Owner + Buffy (agente) (CR-187) | §1/§3/§6: Cemu deja de anunciar `input_consumption` y el Servidor vuelve a espejar el input en el DualSense virtual; la inyección directa de Twinpad solo sustituye a los controladores de un VPAD mapeado con Twinpad, y un VPAD con DualSense/SDL conserva su ruta normal; TEST-0289/TEST-0293 |
 | 1.24.0 | 2026-12-11 | Owner + Buffy (agente) (CR-186) | §1/§3: Cemu intenta siempre H.264 hardware; se retira la preferencia `twinpad_hardware_acceleration`, su persistencia y el checkbox; el fallback OpenH264 CPU queda como garantía; el readback se convierte directamente a RGBA en una pasada |
 | 1.23.0 | 2026-12-10 | Owner + Buffy (agente) (CR-185) | §1/§4/§7.5/§7.6/§12: el adaptador ya no ejecuta ni documenta el encoder, la conversión, el escalado, el framing, Base64/JSON ni el canal media (del SDK, CR-182); la línea `video_stage_stats` solo lleva las etapas del host (`readback_copy`, `readback_ready`, `pixel_convert`) |
 | 1.22.0 | 2026-11-29 | Buffy (agente) (CR-165) | §7.3: con Twinpad conectado el teclado físico del PC no alimenta el swkbd (`swkbd_localKeyboardInputAllowed`); el único texto es el `update` del teléfono |

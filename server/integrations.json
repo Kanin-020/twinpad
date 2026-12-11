@@ -32,7 +32,7 @@
     "cemu": {
       "display_name": "Cemu",
       "multigamepad": false,
-      "capabilities": ["second_screen", "audio", "input_consumption"],
+      "capabilities": ["second_screen", "audio"],
       "features": {
         "touch": "implemented",
         "resolution": "implemented",

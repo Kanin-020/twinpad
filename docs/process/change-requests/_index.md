@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-187 |
+| CR | CR-188 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-187 | Cemu: la inyección directa de Twinpad se limita a los VPAD mapeados con Twinpad y el DualSense virtual deja de quedar inerte | SPEC-006 (§4/§7 R12), DES-004 (§1/§3/§6), manifiesto, TEST-0289/TEST-0293 | Applied (2026-12-11) | Owner + Buffy (agente) | [CR-187-cemu-input-direct-only-for-twinpad-vpad.md](CR-187-cemu-input-direct-only-for-twinpad-vpad.md) |
 | CR-186 | Cemu: la aceleración H.264 por hardware deja de ser una preferencia y pasa a ser la única ruta | SPEC-003 (§1/§4.3), DES-004 (§1/§3), ARCH (§5), TEST-082 | Applied (2026-12-11) | Owner + Buffy (agente) | [CR-186-cemu-hardware-encoder-only.md](CR-186-cemu-hardware-encoder-only.md) |
 | CR-185 | DES-004: retirar los símbolos y etapas del encoder que ya no existen en el adaptador Cemu | DES-004 (§1, §4, §7.5, §7.6, §12), SPEC-002 (§11 R26a), traceability | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-185-des-004-simbolos-y-etapas-retirados.md](CR-185-des-004-simbolos-y-etapas-retirados.md) |
 | CR-184 | El SDK valida y serializa el teclado, el NFC, el rumble y `video_stage_stats`, y Cemu borra su canal de teclado | SPEC-006 (§11 R18.3, §12, §16), `client-sdk`, `integrations/cemu`, TEST-0291/TEST-0110/TEST-0223 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-184-sdk-canales-genericos-teclado-nfc-rumble-stats.md](CR-184-sdk-canales-genericos-teclado-nfc-rumble-stats.md) |
