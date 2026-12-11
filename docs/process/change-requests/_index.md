@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-181 |
+| CR | CR-183 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-182 | El SDK cubre los canales media 8426/audio 8422, las líneas del host, `input_reset` y el encoder por hardware, y Cemu se migra a él | SPEC-006 (§11 R18.2, §12, §16), `client-sdk`, `integrations/cemu`, TEST-0291 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-182-sdk-canales-cemu.md](CR-182-sdk-canales-cemu.md) |
 | CR-181 | El SDK cubre snapshot completo (`seq`/`motion`), micrófono y telemetría, y RetroArch, Dusklight y Eden Duo se migran a él | SPEC-006 (§11 R18.1, §16), `client-sdk`, `integrations/{retroarch,dusklight,eden-duo}`, TEST-0291 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-181-sdk-superficie.md](CR-181-sdk-superficie.md) |
 | CR-180 | SDK de integración en C ABI como única implementación del wire, compartido por todos los hosts | SPEC-006 (§11 R18, §12, §16), ARCH §2, ADR-012, `client-sdk`, TEST-0291 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-180-sdk-integracion-c-abi.md](CR-180-sdk-integracion-c-abi.md) |
 | CR-179 | La resolución de emisión es presupuesto de calidad: el contenido se encuadra con su relación de aspecto y barras negras | SPEC-003 §4.1/§8.1, adaptadores de RetroArch/Cemu/Dusklight/Eden Duo, TEST-0290 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-179-encuadre-con-relacion-de-aspecto.md](CR-179-encuadre-con-relacion-de-aspecto.md) |

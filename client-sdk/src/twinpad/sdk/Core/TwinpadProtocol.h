@@ -62,7 +62,7 @@ enum ButtonBit : uint16_t {
 // Último `input_report` aceptado. `motion` no se consume en v1 (el giroscopio
 // del teléfono no tiene consumidor en este port todavía): se valida su forma y
 // se marca `hasMotion`, sin retener muestras.
-constexpr uint8_t kMaxTwinpadPlayers = 4;
+constexpr uint8_t kMaxTwinpadPlayers = 10;
 
 struct InputReport {
     // CR-174: jugador 1..4; el Servidor lo omite para el jugador 1.
@@ -149,5 +149,41 @@ std::string BuildMicRequestLine(bool on);
 // Parseo estricto de una línea `mic_chunk` (sin `\n`): `samples` 32…32000 a
 // 32 kHz y `data` base64url con exactamente el doble de bytes que muestras.
 bool ParseMicChunk(std::string_view line, std::vector<int16_t>& out);
+
+// ---- Canales de Cemu (SPEC-006 §7 R12, SPEC-005 R4/R8) ----------------------
+
+// Servidor: audio del juego (8422) y media binario (8426). El canal primario
+// (8421) sigue llevando anuncio, input y, como fallback, `game_frame`.
+#ifndef TWINPAD_SDK_AUDIO_PORT
+#define TWINPAD_SDK_AUDIO_PORT 8422
+#endif
+#ifndef TWINPAD_SDK_MEDIA_PORT
+#define TWINPAD_SDK_MEDIA_PORT 8426
+#endif
+inline constexpr uint16_t kAudioIpcPort = TWINPAD_SDK_AUDIO_PORT;
+inline constexpr uint16_t kMediaIpcPort = TWINPAD_SDK_MEDIA_PORT;
+
+// Framing del canal media (CR-054): header LE de 32 bytes + access unit.
+inline constexpr size_t kMediaFrameHeaderBytes = 32;
+inline constexpr uint16_t kMediaFrameMagic = 0x5457;  // "TW"
+inline constexpr uint8_t kMediaFrameFormatH264 = 1;
+
+// Handshake de los canales extra. Sin listener, el SDK sigue por el canal
+// primario (NDJSON) y no falla el anuncio.
+std::string BuildMediaStartLine(std::string_view gameId);
+std::string BuildAudioStartLine(std::string_view gameId, uint32_t rate, unsigned channels);
+std::string BuildAudioStopLine(std::string_view gameId);
+// `pcmBase64Url` ya viene codificado (s16 LE intercalado).
+std::string BuildAudioChunkLine(std::string_view gameId, uint64_t seq, uint64_t timestampMs,
+    std::string_view pcmBase64Url);
+
+// Header little-endian del canal media: magic u16 | gfn u64 | ts u64 | idr u8 |
+// w u16 | h u16 | len u32 | fmt u8 | reservado[4].
+void BuildMediaFrameHeader(uint8_t* header, uint64_t gfn, uint64_t timestampUs, bool idr,
+    uint16_t width, uint16_t height, uint32_t length);
+
+// `input_reset` (CR-106): sesión de input nueva; el siguiente `input_report`
+// abre la serie aunque su `seq` vuelva a empezar.
+bool IsInputResetLine(std::string_view line);
 
 }  // namespace twinpad::sdk

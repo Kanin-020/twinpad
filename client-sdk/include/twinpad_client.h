@@ -34,7 +34,7 @@ extern "C" {
 
 /* Jugadores que admite un mismo cliente (SPEC-006 §7 R16: el Servidor reparte
  * 1..10 por juego; cada adaptador soporta su propio subconjunto). */
-#define TWINPAD_CLIENT_MAX_PLAYERS 4
+#define TWINPAD_CLIENT_MAX_PLAYERS 10
 
 /* Bits de `twinpad_input.buttons` (SPEC-004 §4). Los nombra el wire, no la
  * posición física: qué botón del mando es cada uno lo decide el adaptador. */
@@ -137,6 +137,31 @@ TWINPAD_CLIENT_API void twinpad_client_set_mic_demand(twinpad_client* client, in
  * las muestras escritas (silencio si aún no llegó audio) o 0 sin demanda. */
 TWINPAD_CLIENT_API unsigned twinpad_client_read_mic(twinpad_client* client,
     int16_t* samples, unsigned count, unsigned rate);
+
+/* Canales de Cemu (SPEC-006 §7 R12): audio del juego hacia el canal 8422.
+ * `samples_per_channel` en la tasa de la sesión (48 kHz); `channels` 1 o 2. El
+ * bloque se intercala a estéreo s16 LE y el hilo de red lo trocea. Devuelve 0
+ * sin conexión. */
+TWINPAD_CLIENT_API int twinpad_client_publish_audio(twinpad_client* client,
+    const int16_t* samples, unsigned long samples_per_channel, unsigned channels);
+
+/* Envía una línea NDJSON suelta por el canal primario (por ejemplo
+ * `camera_request`, `keyboard_request` o `mic_request`). El SDK añade el `\n`.
+ * Devuelve 1 si se encoló, 0 sin conexión. */
+TWINPAD_CLIENT_API int twinpad_client_send_line(twinpad_client* client, const char* line);
+
+/* Siguiente línea que el SDK no consume (`camera_frame`, `keyboard_input`,
+ * `amiibo_tag`, `mic_chunk`, `video_stage_stats`…), ya sin `\n`. Devuelve la
+ * longitud copiada (0 si la cola está vacía o `capacity` no basta). */
+TWINPAD_CLIENT_API unsigned long twinpad_client_take_line(twinpad_client* client,
+    char* buffer, unsigned long capacity);
+
+/* Backend por hardware del encoder (GUI del host). Cambiarlo recrea el encoder
+ * en el siguiente frame; es solo una preferencia: sin soporte se usa OpenH264. */
+TWINPAD_CLIENT_API void twinpad_client_set_hardware_encoder(twinpad_client* client, int enabled);
+
+/* 1 mientras el frame se codifica con el backend por hardware. */
+TWINPAD_CLIENT_API int twinpad_client_hardware_encoder_active(const twinpad_client* client);
 
 /* Frames publicados en la conexión vigente (diagnóstico del adaptador). */
 TWINPAD_CLIENT_API uint64_t twinpad_client_frames_sent(const twinpad_client* client);

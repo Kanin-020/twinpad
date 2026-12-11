@@ -10,6 +10,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(TWINPAD_CLIENT_BUILD_TESTS "Compilar el test de host del SDK" ON)
+option(TWINPAD_CLIENT_HARDWARE_ENCODER
+    "Codificar con el backend por hardware de FFmpeg cuando el equipo lo soporte" ON)
 
 add_library(twinpad-client STATIC
     src/twinpad_client.cpp
@@ -35,6 +37,20 @@ target_link_libraries(twinpad-client PUBLIC Threads::Threads)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(OPENH264 REQUIRED IMPORTED_TARGET openh264)
 target_link_libraries(twinpad-client PRIVATE PkgConfig::OPENH264)
+
+# Backend por hardware (VAAPI/NVENC/QSV/AMF/VideoToolbox) vía FFmpeg. Es
+# opcional: sin libavcodec el SDK compila igual y codifica con OpenH264.
+if(TWINPAD_CLIENT_HARDWARE_ENCODER)
+    pkg_check_modules(FFMPEG IMPORTED_TARGET libavcodec libavutil)
+endif()
+if(TWINPAD_CLIENT_HARDWARE_ENCODER AND FFMPEG_FOUND)
+    target_sources(twinpad-client PRIVATE src/twinpad/sdk/Video/TwinpadH264Hw.cpp)
+    target_compile_definitions(twinpad-client PUBLIC TWINPAD_CLIENT_HARDWARE_ENCODER=1)
+    target_link_libraries(twinpad-client PRIVATE PkgConfig::FFMPEG)
+else()
+    target_sources(twinpad-client PRIVATE src/twinpad/sdk/Video/TwinpadH264HwStub.cpp)
+    target_compile_definitions(twinpad-client PUBLIC TWINPAD_CLIENT_HARDWARE_ENCODER=0)
+endif()
 
 if(WIN32)
     target_link_libraries(twinpad-client PUBLIC ws2_32)

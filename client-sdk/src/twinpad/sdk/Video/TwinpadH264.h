@@ -1,6 +1,7 @@
 #pragma once
 
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
+#include "twinpad/sdk/Video/TwinpadH264Hw.h"
 
 #include <cstdint>
 #include <vector>
@@ -45,16 +46,29 @@ public:
     uint32_t width() const { return mWidth; }
     uint32_t height() const { return mHeight; }
 
+    // Preferencia del host (ajuste de la GUI): el backend por hardware se
+    // intenta primero y OpenH264 queda como fallback. Cambiarla recrea el
+    // encoder en el siguiente frame.
+    void setHardwareEnabled(bool enabled) { mHardwareEnabled = enabled; }
+    // true mientras el frame se codifica con el backend por hardware.
+    bool hardwareActive() const { return mHardwareUsed; }
+
 private:
     struct Impl;
 
     bool ensureEncoder(uint32_t width, uint32_t height, int bitrateKbps);
+    bool encodeOpenH264(std::vector<uint8_t>& annexB, bool& idr);
     void destroy();
 
     Impl* mImpl = nullptr;
     uint32_t mWidth = 0;
     uint32_t mHeight = 0;
     int mBitrateKbps = 0;
+    bool mHardwareEnabled = true;
+    bool mHardwareUsed = false;
+    int64_t mFrameIndex = 0;
+    uint64_t mLastTimestampUs = 0;
+    std::vector<uint8_t> mNv12;
     uint64_t mEpochUs = 0;
     std::vector<uint8_t> mScaled;
     std::vector<uint8_t> mI420;

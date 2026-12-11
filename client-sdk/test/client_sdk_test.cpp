@@ -170,6 +170,95 @@ void test_frontier() {
     expect(true, "destroy acepta NULL");
 }
 
+// CR-182: con los canales de Cemu dentro del SDK, el framing binario y las
+// líneas de audio las emite la librería y no el adaptador.
+void test_media_channel() {
+    uint8_t header[twinpad::sdk::kMediaFrameHeaderBytes];
+    twinpad::sdk::BuildMediaFrameHeader(header, 0x0102030405060708ULL, 123456789ULL, true,
+        1920, 1080, 4096);
+
+    const auto u16 = [&](size_t offset) {
+        return static_cast<uint16_t>(header[offset] | (header[offset + 1] << 8));
+    };
+    const auto u32 = [&](size_t offset) {
+        return static_cast<uint32_t>(header[offset]) |
+            (static_cast<uint32_t>(header[offset + 1]) << 8) |
+            (static_cast<uint32_t>(header[offset + 2]) << 16) |
+            (static_cast<uint32_t>(header[offset + 3]) << 24);
+    };
+    const auto u64 = [&](size_t offset) {
+        uint64_t value = 0;
+        for (size_t byte = 0; byte < 8; ++byte) {
+            value |= static_cast<uint64_t>(header[offset + byte]) << (8 * byte);
+        }
+        return value;
+    };
+
+    expect(u16(0) == 0x5457 && u64(2) == 0x0102030405060708ULL && u64(10) == 123456789ULL &&
+            header[18] == 1 && u16(19) == 1920 && u16(21) == 1080 && u32(23) == 4096 &&
+            header[27] == 1,
+        "header media little-endian de 32 bytes");
+    expect(header[28] == 0 && header[31] == 0, "reservado del header media a cero");
+
+    expect(twinpad::sdk::BuildMediaStartLine("cemu") ==
+            "{\"type\":\"game_media_start\",\"game_id\":\"cemu\"}",
+        "game_media_start con game_id");
+    expect(twinpad::sdk::BuildAudioStartLine("cemu", 48000, 2) ==
+            "{\"type\":\"game_audio_start\",\"game_id\":\"cemu\",\"rate\":48000,"
+            "\"channels\":2,\"sample_fmt\":\"s16le\"}",
+        "game_audio_start con rate, canales y formato");
+    expect(twinpad::sdk::BuildAudioStopLine("cemu") ==
+            "{\"type\":\"game_audio_stop\",\"game_id\":\"cemu\"}",
+        "game_audio_stop con game_id");
+    expect(twinpad::sdk::BuildAudioChunkLine("cemu", 3, 1500, "AQID") ==
+            "{\"type\":\"game_audio_chunk\",\"game_id\":\"cemu\",\"seq\":3,"
+            "\"ts\":1500,\"data\":\"AQID\"}",
+        "game_audio_chunk con seq, ts y data base64url");
+    expect(twinpad::sdk::kAudioIpcPort == 8422 && twinpad::sdk::kMediaIpcPort == 8426,
+        "puertos de audio y media de la sesión");
+}
+
+void test_host_lines() {
+    expect(twinpad::sdk::IsInputResetLine("{\"type\":\"input_reset\"}") ,
+        "input_reset se reconoce");
+    expect(!twinpad::sdk::IsInputResetLine("{\"type\":\"input_report\",\"seq\":1}"),
+        "input_report no se confunde con input_reset");
+
+    twinpad_client_config config{};
+    config.game_id = "cemu";
+    config.game_name = "Cemu";
+    twinpad_client* client = twinpad_client_create(&config);
+    if (client == nullptr) {
+        expect(false, "cliente para las líneas del host");
+        return;
+    }
+
+    char line[256];
+    std::string text;
+    expect(twinpad_client_take_line(client, line, sizeof(line)) == 0,
+        "sin conexión no hay líneas del host");
+    expect(twinpad_client_send_line(client, "{\"type\":\"camera_request\"}") == 0,
+        "sin conexión send_line no encola");
+    expect(twinpad_client_send_line(client, nullptr) == 0 && twinpad_client_send_line(client, "") == 0,
+        "send_line rechaza cadenas vacías");
+    const int16_t pcm[2] = {1, -1};
+    expect(twinpad_client_publish_audio(client, pcm, 1, 2) == 0,
+        "sin conexión publish_audio devuelve 0");
+    expect(twinpad_client_hardware_encoder_active(client) == 0,
+        "sin encoder el backend por hardware no está activo");
+    twinpad_client_set_hardware_encoder(client, 0);
+    twinpad_client_set_hardware_encoder(client, 1);
+    twinpad_client_set_hardware_encoder(client, 0);
+    expect(twinpad_client_hardware_encoder_active(client) == 0,
+        "cambiar la preferencia no activa el backend sin conexión");
+    expect(twinpad_client_take_line(nullptr, line, sizeof(line)) == 0 &&
+            twinpad_client_publish_audio(nullptr, pcm, 1, 2) == 0 &&
+            twinpad_client_send_line(nullptr, "x") == 0 &&
+            twinpad_client_hardware_encoder_active(nullptr) == 0,
+        "la frontera acepta NULL en los canales y la telemetría del encoder");
+    twinpad_client_destroy(client);
+}
+
 }  // namespace
 
 int main() {
@@ -178,6 +267,8 @@ int main() {
     test_mic();
     test_framing();
     test_frontier();
+    test_media_channel();
+    test_host_lines();
 
     std::printf("%s\n", failures == 0 ? "OK. SDK de integración" : "FALLOS");
     return failures == 0 ? 0 : 1;

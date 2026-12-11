@@ -20,6 +20,16 @@ constexpr size_t kMaxOutboxBytes = 8u * 1024u * 1024u;
 // mirar si el hilo de juego dejó un frame nuevo.
 constexpr int kIdleWaitMs = 15;
 
+// Cola de líneas del host: acotada y drop-old. Un host que no drene (Cemu sin
+// ventana de cámara, por ejemplo) no puede hacer crecer la memoria.
+constexpr size_t kMaxHostLines = 64;
+// Bloques de audio pendientes (~20 ms cada uno a 48 kHz).
+constexpr size_t kMaxAudioBlocks = 8;
+// Tamaño máximo de un `game_audio_chunk` antes de base64 (CR-027).
+constexpr size_t kMaxAudioChunkBytes = 16 * 1024;
+constexpr uint32_t kAudioRate = 48000;
+constexpr unsigned kAudioChannels = 2;
+
 uint64_t steadyMicros() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -95,9 +105,82 @@ size_t Client::readMic(int16_t* samples, size_t count, unsigned rate) {
     return mMic.read(samples, count, rate);
 }
 
+bool Client::publishAudio(const int16_t* samples, size_t samplesPerChannel, unsigned channels) {
+    if (!mConnected.load() || samples == nullptr || samplesPerChannel == 0 || channels == 0) {
+        return false;
+    }
+    // El wire pide estéreo s16 LE: un bloque mono se duplica.
+    std::vector<int16_t> block(samplesPerChannel * 2);
+    for (size_t sample = 0; sample < samplesPerChannel; ++sample) {
+        const int16_t left = samples[sample * channels];
+        const int16_t right = channels > 1 ? samples[sample * channels + 1] : left;
+        block[sample * 2] = left;
+        block[sample * 2 + 1] = right;
+    }
+    {
+        std::lock_guard lock{mAudioMutex};
+        if (mAudioQueue.size() >= kMaxAudioBlocks) {
+            mAudioQueue.pop_front();
+        }
+        mAudioQueue.push_back(std::move(block));
+    }
+    mWake.notify_one();
+    return true;
+}
+
+bool Client::sendLine(std::string line) {
+    if (!mConnected.load() || line.empty()) {
+        return false;
+    }
+    {
+        std::lock_guard lock{mOutLinesMutex};
+        mSendLines.push_back(std::move(line));
+    }
+    mWake.notify_one();
+    return true;
+}
+
+bool Client::takeLine(std::string& out) const {
+    std::lock_guard lock{mLinesMutex};
+    if (mHostLines.empty()) {
+        return false;
+    }
+    out = mHostLines.front();
+    mHostLines.pop_front();
+    return true;
+}
+
+void Client::setHardwareEncoder(bool enabled) {
+    mEncoder.setHardwareEnabled(enabled);
+}
+
+bool Client::hardwareEncoderActive() const {
+    return mEncoder.hardwareActive();
+}
+
+void Client::pushHostLine(std::string line) {
+    std::lock_guard lock{mLinesMutex};
+    if (mHostLines.size() >= kMaxHostLines) {
+        mHostLines.pop_front();
+    }
+    mHostLines.push_back(std::move(line));
+}
+
 void Client::resetConnectionState() {
     mConnected = false;
     mMic.reset();
+    {
+        std::lock_guard linesLock{mOutLinesMutex};
+        mSendLines.clear();
+    }
+    {
+        std::lock_guard audioLock{mAudioMutex};
+        mAudioQueue.clear();
+    }
+    {
+        std::lock_guard hostLines{mLinesMutex};
+        mHostLines.clear();
+    }
     	std::lock_guard lock{mMutex};
 	// Sin conexión no hay demanda vigente: el pad virtual se limpia en el
 	// llamador y el teléfono no reanuda con una pulsación vieja.
@@ -108,13 +191,42 @@ void Client::resetConnectionState() {
 
 void Client::workerMain() {
     Socket socket;
+    Socket media;
+    Socket audio;
     LineBuffer lines;
     std::string outbox;
+    std::string mediaOutbox;
+    std::string audioOutbox;
     char chunk[64 * 1024];
     uint64_t gfn = 0;
+    uint64_t audioSeq = 0;
     // -1 = todavía no se envió el estado; al reconectar se reenvía.
     int micSent = -1;
     auto nextAttempt = std::chrono::steady_clock::now();
+    auto nextExtraAttempt = nextAttempt;
+
+    // Los canales extra (media 8426, audio 8422) son opcionales: si el Servidor
+    // no los expone, el SDK sigue con el canal primario (NDJSON).
+    const auto closeExtras = [&] {
+        media.close();
+        audio.close();
+        mediaOutbox.clear();
+        audioOutbox.clear();
+    };
+    const auto tryExtras = [&](const std::chrono::steady_clock::time_point& now) {
+        if (now < nextExtraAttempt) {
+            return;
+        }
+        nextExtraAttempt = now + kReconnectDelay;
+        if (!media.valid() && media.connectLoopback(kMediaIpcPort)) {
+            mediaOutbox = BuildMediaStartLine(mAnnounce.gameId);
+            mediaOutbox.push_back('\n');
+        }
+        if (!audio.valid() && audio.connectLoopback(kAudioIpcPort)) {
+            audioOutbox = BuildAudioStartLine(mAnnounce.gameId, kAudioRate, kAudioChannels);
+            audioOutbox.push_back('\n');
+        }
+    };
 
     while (mRunning.load()) {
         if (!socket.valid()) {
@@ -129,6 +241,8 @@ void Client::workerMain() {
             if (!socket.connectLoopback(mPort)) {
                 continue;
             }
+            closeExtras();
+            nextExtraAttempt = now;
             // Conexión nueva = anuncio nuevo; `gfn` es monotónico POR conexión
             // (SPEC-003 §4), no por proceso.
             gfn = 0;
@@ -142,6 +256,9 @@ void Client::workerMain() {
             continue;
         }
 
+        // Canales extra: se reintentan cada 2 s mientras no existan.
+        tryExtras(std::chrono::steady_clock::now());
+
         // CR-175: la demanda de micrófono del host viaja como `mic_request`
         // canónico. Se envía al cambiar y al reconectar; el Servidor la
         // coalesce.
@@ -151,6 +268,45 @@ void Client::workerMain() {
                 outbox += BuildMicRequestLine(wanted != 0);
                 outbox.push_back('\n');
                 micSent = wanted;
+            }
+        }
+
+        // Líneas que el host pidió enviar (demandas propias: cámara, teclado…).
+        while (outbox.size() < kMaxOutboxBytes) {
+            std::string line;
+            {
+                std::lock_guard lock{mOutLinesMutex};
+                if (mSendLines.empty()) {
+                    break;
+                }
+                line = std::move(mSendLines.front());
+                mSendLines.pop_front();
+            }
+            outbox += line;
+            outbox.push_back('\n');
+        }
+
+        // Audio del juego: un bloque pendiente por vuelta, troceado en mensajes
+        // de 16 KiB (CR-027) y serializado con base64url.
+        if (audio.valid() && audioOutbox.size() < kMaxOutboxBytes) {
+            std::vector<int16_t> block;
+            {
+                std::lock_guard lock{mAudioMutex};
+                if (!mAudioQueue.empty()) {
+                    block = std::move(mAudioQueue.front());
+                    mAudioQueue.pop_front();
+                }
+            }
+            const auto* bytes = reinterpret_cast<const uint8_t*>(block.data());
+            const size_t byteCount = block.size() * sizeof(int16_t);
+            for (size_t offset = 0; offset < byteCount; offset += kMaxAudioChunkBytes) {
+                const size_t amount = std::min(kMaxAudioChunkBytes, byteCount - offset);
+                const uint64_t nowMs = static_cast<uint64_t>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count());
+                audioOutbox += BuildAudioChunkLine(mAnnounce.gameId, audioSeq++, nowMs,
+                    Base64UrlEncode(bytes + offset, amount));
+                audioOutbox.push_back('\n');
             }
         }
 
@@ -178,10 +334,23 @@ void Client::workerMain() {
                     mLastEncodeUs.store(steadyMicros() - encodeStartUs);
                     mEncoded.fetch_add(1);
                     mEncodeBytes.fetch_add(annexB.size());
-                    outbox += BuildFrameLine(gfn, static_cast<uint16_t>(mEncoder.width()),
-                        static_cast<uint16_t>(mEncoder.height()), timestampUs, idr,
-                        Base64UrlEncode(annexB.data(), annexB.size()));
-                    outbox.push_back('\n');
+                    if (media.valid()) {
+                        // CR-054: camino binario, sin base64 ni JSON.
+                        uint8_t header[kMediaFrameHeaderBytes];
+                        BuildMediaFrameHeader(header, gfn, timestampUs, idr,
+                            static_cast<uint16_t>(mEncoder.width()),
+                            static_cast<uint16_t>(mEncoder.height()),
+                            static_cast<uint32_t>(annexB.size()));
+                        mediaOutbox.append(reinterpret_cast<const char*>(header),
+                            sizeof(header));
+                        mediaOutbox.append(reinterpret_cast<const char*>(annexB.data()),
+                            annexB.size());
+                    } else {
+                        outbox += BuildFrameLine(gfn, static_cast<uint16_t>(mEncoder.width()),
+                            static_cast<uint16_t>(mEncoder.height()), timestampUs, idr,
+                            Base64UrlEncode(annexB.data(), annexB.size()));
+                        outbox.push_back('\n');
+                    }
                     ++gfn;
                     mFramesSent.fetch_add(1);
                 }
@@ -197,6 +366,7 @@ void Client::workerMain() {
         const IoStatus rx = socket.receive(chunk, sizeof(chunk), received);
         if (rx == IoStatus::Closed || rx == IoStatus::Error) {
             socket.close();
+            closeExtras();
             resetConnectionState();
             continue;
         }
@@ -206,6 +376,14 @@ void Client::workerMain() {
             while (lines.next(line)) {
                 if (IsForceIdrLine(line)) {
                     mForceIdr = true;
+                    continue;
+                }
+                // CR-106: sesión de input nueva; el siguiente `input_report` abre
+                // la serie aunque su `seq` vuelva a empezar.
+                if (IsInputResetLine(line)) {
+                    std::lock_guard lock{mMutex};
+                    mHasSeq = {};
+                    mHasInput = {};
                     continue;
                 }
                 // `video_config` es la configuración de emisión que el Servidor
@@ -226,31 +404,31 @@ void Client::workerMain() {
                 std::vector<int16_t> pcm;
                 if (ParseMicChunk(line, pcm)) {
                     mMic.push(pcm.data(), pcm.size());
+                    // El host que lleve su propia cola (Cemu) lo recibe tal cual.
+                    pushHostLine(line);
                     continue;
                 }
                 InputReport report;
                 if (!ParseInputReport(line, report)) {
-                    // Línea ajena o inválida: por este canal el servidor solo
-                    // manda `input_report` y `video_force_idr`, así que se
-                    // descarta.
+                    // Línea que solo entiende el host: se entrega por `takeLine`.
+                    pushHostLine(line);
                     continue;
                 }
-                				std::lock_guard lock{mMutex};
-				// El orden lo determina `seq` (SPEC-004 R2) por jugador: un
-				// repetido o un reporte viejo no reemplaza al vigente.
-				// El wire admite 1..10; este host solo publica 1..4.
-				if (report.player > kMaxTwinpadPlayers) {
-					continue;
-				}
-				const size_t playerIndex = report.player - 1;
-				if (mHasSeq[playerIndex] &&
-				    static_cast<int32_t>(report.seq - mLastSeq[playerIndex]) <= 0) {
-					continue;
-				}
-				mLastSeq[playerIndex] = report.seq;
-				mHasSeq[playerIndex] = true;
-				mInputs[playerIndex] = report;
-				mHasInput[playerIndex] = true;
+                std::lock_guard lock{mMutex};
+                // El orden lo determina `seq` (SPEC-004 R2) por jugador: un
+                // repetido o un reporte viejo no reemplaza al vigente.
+                if (report.player > kMaxTwinpadPlayers) {
+                    continue;
+                }
+                const size_t playerIndex = report.player - 1;
+                if (mHasSeq[playerIndex] &&
+                    static_cast<int32_t>(report.seq - mLastSeq[playerIndex]) <= 0) {
+                    continue;
+                }
+                mLastSeq[playerIndex] = report.seq;
+                mHasSeq[playerIndex] = true;
+                mInputs[playerIndex] = report;
+                mHasInput[playerIndex] = true;
             }
         }
 
@@ -259,6 +437,7 @@ void Client::workerMain() {
             const IoStatus tx = socket.send(outbox.data(), outbox.size(), sent);
             if (tx == IoStatus::Error || tx == IoStatus::Closed) {
                 socket.close();
+                closeExtras();
                 resetConnectionState();
                 continue;
             }
@@ -266,9 +445,31 @@ void Client::workerMain() {
                 outbox.erase(0, sent);
             }
         }
+        if (media.valid() && !mediaOutbox.empty()) {
+            size_t sent = 0;
+            const IoStatus tx = media.send(mediaOutbox.data(), mediaOutbox.size(), sent);
+            if (tx == IoStatus::Error || tx == IoStatus::Closed) {
+                // Canal muerto: los siguientes frames vuelven al NDJSON.
+                media.close();
+                mediaOutbox.clear();
+            } else if (sent > 0) {
+                mediaOutbox.erase(0, sent);
+            }
+        }
+        if (audio.valid() && !audioOutbox.empty()) {
+            size_t sent = 0;
+            const IoStatus tx = audio.send(audioOutbox.data(), audioOutbox.size(), sent);
+            if (tx == IoStatus::Error || tx == IoStatus::Closed) {
+                audio.close();
+                audioOutbox.clear();
+            } else if (sent > 0) {
+                audioOutbox.erase(0, sent);
+            }
+        }
     }
 
     socket.close();
+    closeExtras();
     resetConnectionState();
 }
 

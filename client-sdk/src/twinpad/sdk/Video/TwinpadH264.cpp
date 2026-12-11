@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <memory>
 
 namespace twinpad::sdk {
 namespace {
@@ -130,8 +131,26 @@ uint8_t nalType(const uint8_t* data, size_t size) {
 
 }  // namespace
 
+// NV12 (UV intercalado) a partir del I420 ya convertido: los encoders por
+// hardware de AMF/VideoToolbox/VAAPI/QSV quieren ese layout.
+void i420ToNv12(const std::vector<uint8_t>& i420, uint32_t width, uint32_t height,
+    std::vector<uint8_t>& nv12) {
+    const uint32_t lumaSize = width * height;
+    const uint32_t chromaSize = lumaSize / 4;
+    nv12.resize(lumaSize + chromaSize * 2);
+    std::copy(i420.begin(), i420.begin() + lumaSize, nv12.begin());
+    const uint8_t* u = i420.data() + lumaSize;
+    const uint8_t* v = u + chromaSize;
+    uint8_t* dst = nv12.data() + lumaSize;
+    for (uint32_t index = 0; index < chromaSize; ++index) {
+        dst[index * 2] = u[index];
+        dst[index * 2 + 1] = v[index];
+    }
+}
+
 struct H264Encoder::Impl {
     ISVCEncoder* encoder = nullptr;
+    std::unique_ptr<hw::TwinpadHardwareEncoder> hardware;
 };
 
 H264Encoder::~H264Encoder() {
@@ -142,6 +161,8 @@ void H264Encoder::destroy() {
     if (mImpl == nullptr) {
         return;
     }
+    mImpl->hardware.reset();
+    mHardwareUsed = false;
     if (mImpl->encoder != nullptr) {
         mImpl->encoder->Uninitialize();
         WelsDestroySVCEncoder(mImpl->encoder);
@@ -154,11 +175,38 @@ void H264Encoder::destroy() {
 }
 
 bool H264Encoder::ensureEncoder(uint32_t width, uint32_t height, int bitrateKbps) {
-    if (mImpl != nullptr && mImpl->encoder != nullptr && width == mWidth && height == mHeight &&
-        bitrateKbps == mBitrateKbps) {
+    if (mImpl != nullptr && (mImpl->encoder != nullptr || mImpl->hardware != nullptr) &&
+        width == mWidth && height == mHeight && bitrateKbps == mBitrateKbps &&
+        mHardwareUsed == (mImpl->hardware != nullptr) &&
+        (mImpl->hardware != nullptr) == mHardwareEnabled) {
         return true;
     }
     destroy();
+
+    // Backend por hardware primero (CR-039/CR-041 del repo): con soporte y
+    // preferencia activa baja la CPU del host de forma notable. Si no hay
+    // candidato que cumpla el contrato (Baseline/Main, nivel <= 4.2, sin
+    // B-frames), se cae a OpenH264 sin que el host lo note.
+    if (mHardwareEnabled) {
+        if (auto hardware = hw::TwinpadHardwareEncoder::TryCreate(
+                static_cast<uint16_t>(width), static_cast<uint16_t>(height),
+                static_cast<uint8_t>(kFrameRate), static_cast<uint32_t>(bitrateKbps))) {
+            if (mImpl == nullptr) {
+                mImpl = new Impl{};
+            }
+            mImpl->hardware = std::move(hardware);
+            mHardwareUsed = true;
+            mWidth = width;
+            mHeight = height;
+            mBitrateKbps = bitrateKbps;
+            mFrameIndex = 0;
+            mEpochUs = static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now().time_since_epoch())
+                    .count());
+            return true;
+        }
+    }
 
     ISVCEncoder* encoder = nullptr;
     if (WelsCreateSVCEncoder(&encoder) != 0 || encoder == nullptr) {
@@ -210,7 +258,11 @@ bool H264Encoder::ensureEncoder(uint32_t width, uint32_t height, int bitrateKbps
         return false;
     }
 
-    mImpl = new Impl{encoder};
+    if (mImpl == nullptr) {
+        mImpl = new Impl{};
+    }
+    mImpl->encoder = encoder;
+    mHardwareUsed = false;
     mWidth = width;
     mHeight = height;
     mBitrateKbps = bitrateKbps;
@@ -262,18 +314,75 @@ bool H264Encoder::encode(const uint8_t* rgba, uint32_t width, uint32_t height,
         return false;
     }
 
-    if (forceIdr) {
-        mImpl->encoder->ForceIntraFrame(true);
-    }
-
-    rgbaToI420(pixels, mWidth, mHeight, mI420);
-
     const uint64_t nowUs = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now().time_since_epoch())
             .count());
     timestampUs = nowUs >= mEpochUs ? nowUs - mEpochUs : 0;
 
+    rgbaToI420(pixels, mWidth, mHeight, mI420);
+
+    mLastTimestampUs = timestampUs;
+    if (mImpl->hardware != nullptr) {
+        const uint32_t lumaSize = mWidth * mHeight;
+        const uint32_t chromaSize = lumaSize / 4;
+        const uint8_t* planeU = mI420.data() + lumaSize;
+        const uint8_t* planeV = planeU + chromaSize;
+        if (mImpl->hardware->UsesNv12()) {
+            i420ToNv12(mI420, mWidth, mHeight, mNv12);
+            planeU = mNv12.data() + lumaSize;
+            planeV = nullptr;
+        }
+        if (!mImpl->hardware->Encode(mI420.data(), planeU, planeV,
+                static_cast<int>(mWidth), static_cast<int>(mHeight), mFrameIndex,
+                forceIdr, annexB)) {
+            // Frame almacenado en el pipeline del encoder o error del backend:
+            // no hay AU en este frame (el siguiente la trae).
+            return false;
+        }
+        ++mFrameIndex;
+    } else {
+        if (forceIdr) {
+            mImpl->encoder->ForceIntraFrame(true);
+        }
+        if (!encodeOpenH264(annexB, idr)) {
+            return false;
+        }
+        return true;
+    }
+
+    // Una AU de hardware también trae SPS/PPS delante cuando es IDR, pero el
+    // backend puede devolver una AU sin keyframe: se detecta igual que en CPU.
+    size_t index = 0;
+    size_t prefix = 0;
+    bool hasSps = false;
+    bool hasPps = false;
+    bool hasIdr = false;
+    while (index < annexB.size()) {
+        index = hw::FindAnnexBStartCode(annexB.data(), annexB.size(), index, prefix);
+        if (index == std::string::npos) {
+            break;
+        }
+        const size_t header = index + prefix;
+        if (header >= annexB.size()) {
+            break;
+        }
+        switch (annexB[header] & 0x1F) {
+        case 7: hasSps = true; break;
+        case 8: hasPps = true; break;
+        case 5: hasIdr = true; break;
+        default: break;
+        }
+        index = header;
+    }
+    if (annexB.empty()) {
+        return false;
+    }
+    idr = hasIdr && hasSps && hasPps;
+    return true;
+}
+
+bool H264Encoder::encodeOpenH264(std::vector<uint8_t>& annexB, bool& idr) {
     SSourcePicture picture{};
     picture.iColorFormat = videoFormatI420;
     picture.iPicWidth = static_cast<int>(mWidth);
@@ -284,7 +393,7 @@ bool H264Encoder::encode(const uint8_t* rgba, uint32_t width, uint32_t height,
     picture.pData[0] = mI420.data();
     picture.pData[1] = mI420.data() + mWidth * mHeight;
     picture.pData[2] = mI420.data() + mWidth * mHeight + mWidth * mHeight / 4;
-    picture.uiTimeStamp = timestampUs / 1000;
+    picture.uiTimeStamp = mLastTimestampUs / 1000;
 
     SFrameBSInfo info{};
     if (mImpl->encoder->EncodeFrame(&picture, &info) != cmResultSuccess) {

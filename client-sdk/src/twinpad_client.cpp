@@ -149,6 +149,48 @@ unsigned twinpad_client_read_mic(twinpad_client* client, int16_t* samples, unsig
     return static_cast<unsigned>(client->impl.readMic(samples, count, rate));
 }
 
+int twinpad_client_publish_audio(twinpad_client* client, const int16_t* samples,
+    unsigned long samples_per_channel, unsigned channels) {
+    if (client == nullptr)
+        return 0;
+    return client->impl.publishAudio(samples, samples_per_channel, channels) ? 1 : 0;
+}
+
+int twinpad_client_send_line(twinpad_client* client, const char* line) {
+    if (client == nullptr || line == nullptr)
+        return 0;
+    const size_t length = std::strlen(line);
+    if (length == 0 || length > 64 * 1024)
+        return 0;
+    return client->impl.sendLine(std::string(line, length)) ? 1 : 0;
+}
+
+unsigned long twinpad_client_take_line(twinpad_client* client, char* buffer,
+    unsigned long capacity) {
+    if (client == nullptr)
+        return 0;
+    std::string line;
+    if (!client->impl.takeLine(line))
+        return 0;
+    if (buffer == nullptr || capacity <= line.size())
+        return 0;
+    std::memcpy(buffer, line.data(), line.size());
+    buffer[line.size()] = '\0';
+    return static_cast<unsigned long>(line.size());
+}
+
+void twinpad_client_set_hardware_encoder(twinpad_client* client, int enabled) {
+    if (client == nullptr)
+        return;
+    client->impl.setHardwareEncoder(enabled != 0);
+}
+
+int twinpad_client_hardware_encoder_active(const twinpad_client* client) {
+    if (client == nullptr)
+        return 0;
+    return client->impl.hardwareEncoderActive() ? 1 : 0;
+}
+
 uint64_t twinpad_client_frames_sent(const twinpad_client* client) {
     if (client == nullptr)
         return 0;

@@ -765,4 +765,61 @@ bool ParseMicChunk(std::string_view line, std::vector<int16_t>& out) {
     return true;
 }
 
+std::string BuildMediaStartLine(std::string_view gameId) {
+    return "{\"type\":\"game_media_start\",\"game_id\":\"" + std::string(gameId) + "\"}";
+}
+
+std::string BuildAudioStartLine(std::string_view gameId, uint32_t rate, unsigned channels) {
+    return "{\"type\":\"game_audio_start\",\"game_id\":\"" + std::string(gameId) +
+        "\",\"rate\":" + std::to_string(rate) + ",\"channels\":" +
+        std::to_string(channels) + ",\"sample_fmt\":\"s16le\"}";
+}
+
+std::string BuildAudioStopLine(std::string_view gameId) {
+    return "{\"type\":\"game_audio_stop\",\"game_id\":\"" + std::string(gameId) + "\"}";
+}
+
+std::string BuildAudioChunkLine(std::string_view gameId, uint64_t seq, uint64_t timestampMs,
+    std::string_view pcmBase64Url) {
+    return "{\"type\":\"game_audio_chunk\",\"game_id\":\"" + std::string(gameId) +
+        "\",\"seq\":" + std::to_string(seq) + ",\"ts\":" + std::to_string(timestampMs) +
+        ",\"data\":\"" + std::string(pcmBase64Url) + "\"}";
+}
+
+void BuildMediaFrameHeader(uint8_t* header, uint64_t gfn, uint64_t timestampUs, bool idr,
+    uint16_t width, uint16_t height, uint32_t length) {
+    if (header == nullptr) {
+        return;
+    }
+    for (size_t byte = 0; byte < kMediaFrameHeaderBytes; ++byte) {
+        header[byte] = 0;
+    }
+    auto store16 = [&](size_t offset, uint16_t value) {
+        header[offset] = static_cast<uint8_t>(value);
+        header[offset + 1] = static_cast<uint8_t>(value >> 8);
+    };
+    auto store32 = [&](size_t offset, uint32_t value) {
+        for (size_t byte = 0; byte < 4; ++byte) {
+            header[offset + byte] = static_cast<uint8_t>(value >> (8 * byte));
+        }
+    };
+    auto store64 = [&](size_t offset, uint64_t value) {
+        for (size_t byte = 0; byte < 8; ++byte) {
+            header[offset + byte] = static_cast<uint8_t>(value >> (8 * byte));
+        }
+    };
+    store16(0, kMediaFrameMagic);
+    store64(2, gfn);
+    store64(10, timestampUs);
+    header[18] = idr ? 1 : 0;
+    store16(19, width);
+    store16(21, height);
+    store32(23, length);
+    header[27] = kMediaFrameFormatH264;
+}
+
+bool IsInputResetLine(std::string_view line) {
+    return line.find("\"input_reset\"") != std::string_view::npos && line.find("\"type\"") != std::string_view::npos;
+}
+
 }  // namespace twinpad::sdk

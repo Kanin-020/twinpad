@@ -9,8 +9,10 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -66,8 +68,28 @@ public:
     // Consume PCM s16 de la cola del micrófono; 0 si no hay demanda vigente.
     size_t readMic(int16_t* samples, size_t count, unsigned rate);
 
+    // CR-027/CR-030: audio del juego hacia el canal 8422. `samplesPerChannel` en
+    // la tasa de la sesión (48 kHz); el bloque se intercala a estéreo s16 LE y se
+    // trocea en el hilo de red. Drop-old de 8 bloques si el socket no drena.
+    bool publishAudio(const int16_t* samples, size_t samplesPerChannel, unsigned channels);
+
+    // Línea NDJSON suelta por el canal primario (por ejemplo una demanda que solo
+    // conoce el host: `camera_request`, `keyboard_request`, `mic_request`).
+    // Devuelve false si no hay conexión.
+    bool sendLine(std::string line);
+
+    // Línea que el SDK no consume (`camera_frame`, `keyboard_input`,
+    // `amiibo_tag`, `video_stage_stats`, `mic_chunk`, `games_available`…). Cola
+    // acotada con drop-old: el host la vacía en su bucle de frame.
+    bool takeLine(std::string& out) const;
+
+    // Preferencia del backend por hardware (GUI del host). Cambiarla recrea el
+    // encoder en el siguiente frame.
+    void setHardwareEncoder(bool enabled);
+
     bool connected() const { return mConnected.load(); }
     uint64_t framesSent() const { return mFramesSent.load(); }
+    bool hardwareEncoderActive() const;
 
     // Telemetría del pipeline (diagnóstico del adaptador): cuadros ofrecidos por
     // la captura, cuadros codificados, bytes de access units y duración del
@@ -91,6 +113,7 @@ private:
 
     void workerMain();
     void resetConnectionState();
+    void pushHostLine(std::string line);
 
     mutable std::mutex mMutex;
     std::condition_variable mWake;
@@ -100,6 +123,16 @@ private:
     std::array<bool, kMaxTwinpadPlayers> mHasInput{};
     std::array<uint32_t, kMaxTwinpadPlayers> mLastSeq{};
     std::array<bool, kMaxTwinpadPlayers> mHasSeq{};
+
+    // Líneas que el host consume (acotada, drop-old).
+    mutable std::mutex mLinesMutex;
+    mutable std::deque<std::string> mHostLines;
+    // Líneas que el host encola hacia el Servidor.
+    mutable std::mutex mOutLinesMutex;
+    std::deque<std::string> mSendLines;
+    // Audio pendiente: bloques estéreo s16 ya intercalados.
+    mutable std::mutex mAudioMutex;
+    std::deque<std::vector<int16_t>> mAudioQueue;
 
     // CR-175: demanda de micrófono y cola alimentada por `mic_chunk`.
     MicBuffer mMic;
