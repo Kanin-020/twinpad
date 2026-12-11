@@ -7,13 +7,13 @@
 |---|---|
 | ID | SPEC-002 |
 | Title | App Android: escaneo del QR y pantalla de Pairing |
-| Version | 1.29.0 |
+| Version | 1.30.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002; selección de Plugin de REQ-004/005/006 (CR-010) |
 | Realized by | DES-002 (implementado en `android/app`; decodificador de cámara diferido — §14) |
 | Verified by | TEST-010 … TEST-014, TEST-053, TEST-055, TEST-059, TEST-069, TEST-078, TEST-089, TEST-0124, TEST-0130, TEST-0131, TEST-0134, TEST-0177, TEST-0180, TEST-0181, TEST-0182, TEST-0214, TEST-0237, TEST-0238, TEST-0263, TEST-0265, TEST-061 (registrados en `testing/traceability.md`) |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-12-10 |
 
 ## 1. Purpose
 
@@ -196,7 +196,7 @@ La app muestra exactamente estas cadenas, no el campo `message` del `pair_error`
 - **R25 (CR-142, revisado por CR-146):** el drawer de ajustes incluye la sección «Transporte» con las opciones Auto, Bluetooth y LAN; el resto de los ajustes del drawer conserva su sitio y su comportamiento (resolución R17, escalado R12, volumen de audio, HUD y controles R18, distribución Nintendo R19). La opción decide la ruta de control e inputs (SPEC-004 §8.3) y la sesión (SPEC-012): Bluetooth es solo control e inputs; el vídeo y el audio de la Segunda pantalla viajan siempre por LAN (SPEC-003/SPEC-005) y la app declara la ruta con `media_route` (SPEC-003 §4.1).
 - **R26 (CR-146, ampliado por CR-147):** la línea de detalles de «Métricas avanzadas» atribuye cada flujo a su transporte con solo lo conocido — `Vídeo: LAN·UDP`, `Vídeo: LAN·TCP` o `Vídeo: —`; `Audio: LAN` o `Audio: —`; `Inputs: BT`, `Inputs: LAN` o `Inputs: —` — junto a `HW: sí|no` (backend del encoder activo del Plugin), `E: ancho×alto` (entrada al encoder, pre-escala) y `S: ancho×alto` (salida del stream). Un dato ausente no se inventa y la línea no se muestra sin datos.
   - **`Inputs` (CR-148)** rotula el medio real de los `input_report`: `BT` cuando la sesión enlazada viaja por el canal SPP de Bluetooth (SPEC-012) o cuando la ruta del gamepad es el HID de Bluetooth (SPEC-004 §8.3), `LAN` cuando la ruta es la sesión, `—` sin ruta. La preferencia de R25 no se rotula: si el canal elegido no está operativo, se muestra la ruta vigente.
-- **R26a (CR-147):** los detalles de esa línea reflejan la configuración vigente en ≤1 s: el Plugin reenvía `hw`/`E`/`S` como máximo cada 1 000 ms (además de al cerrar cada ventana de métricas), no solo una vez cada 5 s. `HW` es el backend del encoder vigente en el momento del envío, y todo cambio que lo altere (resolución, bitrate, preferencia de aceleración o fallback de hardware a CPU) reinicia la ventana de métricas, de modo que `HW` nunca contradice la etapa `hardware_encoder` que acompaña a la misma línea. Las etapas mostradas son las de la última ventana cerrada y `window_ms` declara esa ventana.
+- **R26a (CR-147, revisado por CR-185):** los detalles de esa línea reflejan la configuración vigente en ≤1 s: el Plugin reenvía `hw`/`E`/`S` como máximo cada 1 000 ms (además de al cerrar cada ventana de métricas), no solo una vez cada 5 s. `HW` es el backend del encoder vigente que reporta el SDK en el momento del envío. El encoder, el escalado y la conversión viven en el SDK (CR-182): el Plugin solo aporta sus etapas de host (`readback_copy`, `readback_ready`, `pixel_convert`) y la línea no incluye una etapa `hardware_encoder` del Plugin. Las etapas mostradas son las de la última ventana cerrada y `window_ms` declara esa ventana.
   - «Transporte» es preferencia local persistente `transport_mode` con default **Auto**; una clave ausente o desconocida equivale a Auto (sin migración).
   - **Auto** conserva la política de ruta vigente (SPEC-004 §8.3): BT HID operativo primero, LAN como respaldo.
   - **Bluetooth** prefiere la ruta BT mientras el canal HID esté operativo y cae a LAN con sesión viva cuando no lo esté.
@@ -303,6 +303,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.30.0 | 2026-12-10 | Owner + Buffy (agente) (CR-185) | R26a: `HW` lo reporta el SDK y la línea no incluye etapa `hardware_encoder` del Plugin; se retira el reinicio de ventana por recreación del encoder (vive en el SDK) |
 | 1.28.0 | 2026-11-29 | Owner + Buffy (agente) (CR-166) | R32: las tarjetas de conexiones guardadas muestran nombre + IP |
 | 1.29.0 | 2026-11-29 | Owner + Buffy (agente) (CR-168) | R32: el nombre visible sale del `device_name` del `pair_ack` (nombre del PC); la etiqueta local queda como respaldo; TEST-0271/0272 |
 | 1.27.0 | 2026-11-29 | Owner + Buffy (agente) (CR-165) | R27: la acción Done del IME solo oculta el teclado (sin `confirm`) y R31: interruptor sin hardware → toast y apagado |

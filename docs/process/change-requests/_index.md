@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-185 |
+| CR | CR-186 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-185 | DES-004: retirar los símbolos y etapas del encoder que ya no existen en el adaptador Cemu | DES-004 (§1, §4, §7.5, §7.6, §12), SPEC-002 (§11 R26a), traceability | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-185-des-004-simbolos-y-etapas-retirados.md](CR-185-des-004-simbolos-y-etapas-retirados.md) |
 | CR-184 | El SDK valida y serializa el teclado, el NFC, el rumble y `video_stage_stats`, y Cemu borra su canal de teclado | SPEC-006 (§11 R18.3, §12, §16), `client-sdk`, `integrations/cemu`, TEST-0291/TEST-0110/TEST-0223 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-184-sdk-canales-genericos-teclado-nfc-rumble-stats.md](CR-184-sdk-canales-genericos-teclado-nfc-rumble-stats.md) |
 | CR-183 | El SDK expone la cola del micrófono y Cemu borra su canal duplicado | SPEC-006 (§11 R18.1, §12, §16), `client-sdk`, `integrations/cemu`, TEST-0291/TEST-0103 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-183-sdk-mic-pendiente.md](CR-183-sdk-mic-pendiente.md) |
 | CR-182 | El SDK cubre los canales media 8426/audio 8422, las líneas del host, `input_reset` y el encoder por hardware, y Cemu se migra a él | SPEC-006 (§11 R18.2, §12, §16), `client-sdk`, `integrations/cemu`, TEST-0291 | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-182-sdk-canales-cemu.md](CR-182-sdk-canales-cemu.md) |

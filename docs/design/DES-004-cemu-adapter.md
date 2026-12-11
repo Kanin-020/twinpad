@@ -4,18 +4,18 @@
 |---|---|
 | ID | DES-004 |
 | Title | Realización del adaptador experimental Cemu bidireccional |
-| Version | 1.22.0 |
+| Version | 1.23.0 |
 | Status | `Draft` |
 | Owner | Eng |
 | Realizes | SPEC-003 §4–§16; SPEC-004 §4/§7/§12; SPEC-005 §8.4; SPEC-006 §3/§4/§7/§9/§12/§16 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-014/CR-015/CR-016/CR-017/CR-018/CR-019/CR-020/CR-021/CR-119/CR-126) |
 | Depends on | DES-003, ADR-007, ADR-008 |
-| Last updated | 2026-11-26 |
+| Last updated | 2026-12-10 |
 
 ## 1. Overview
 
 Cemu es la primera integración host del Plugin SDK. Al cargar un título inicia `TwinpadClient` y solicita la conexión automáticamente contra el Servidor PC ya disponible; no inicia ni reutiliza el proceso del Servidor, no consulta el QR y no ofrece un inicio de conexión manual (CR-119). El menú Twinpad solo ofrece Configuraciones. El SDK/Plugin es headless.
 
-Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el readback DRC alimenta H.264 hardware por defecto cuando la preferencia persistente `twinpad_hardware_acceleration` está activa y existe un backend utilizable, con fallback a OpenH264 CPU; la preferencia puede desactivarse. CR-036: el readback Vulkan del DRC acepta los formatos RGB8/RGBA8/BGRA8 (unorm/srgb) hasta 4K (buffer de 3840×2160×4 por slot, 3 slots), convierte BGRA a RGB copiando/intercambiando los canales B↔R en el FrameLoop, registra todo descarte en el log (una vez por sesión, con motivo) y repite el último frame ya escalado cada ≤100 ms sin frame nuevo del DRC; el encoder no se recrea por cadencia medida. La dependencia ffmpeg del build requiere backend VAAPI completo en Linux/AMD (CR-039). La ruta hardware verifica el contrato AVC Baseline (66) o Main (77), nivel ≤4.2, 4:2:0, sin B-frames, Annex B e IDR con SPS/PPS (CR-041); si la inicialización, configuración o codificación no lo cumple, reinicia con OpenH264 CPU conservando dimensiones y FPS; Cemu publica AU Annex B al IPC SDK y el Servidor las relaya cifradas sin transcodificar al Android que se autenticó por TCP 8425. Inputs y `stream_start/stop` siguen por el canal Pairing NDJSON. No se envía `session_key` a Cemu. Los callbacks de audio TV y DRC conservan las rutas locales/Android independientes de CR-012. Screenshots independientes de Cemu no cambian.
+Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el readback DRC alimenta H.264 hardware por defecto cuando la preferencia persistente `twinpad_hardware_acceleration` está activa y existe un backend utilizable, con fallback a OpenH264 CPU; la preferencia puede desactivarse. CR-036: el readback Vulkan del DRC acepta los formatos RGB8/RGBA8/BGRA8 (unorm/srgb) hasta 4K (buffer de 3840×2160×4 por slot, 3 slots), convierte BGRA a RGB copiando/intercambiando los canales B↔R en el FrameLoop, registra todo descarte en el log (una vez por sesión, con motivo) y repite el último frame del DRC cada ≤100 ms sin frame nuevo; el encoder no se recrea por cadencia medida. El encoder, la conversión y el escalado viven en el SDK (CR-182), que conserva la dependencia ffmpeg y su requisito de backend VAAPI completo en Linux/AMD (CR-039). La ruta hardware verifica el contrato AVC Baseline (66) o Main (77), nivel ≤4.2, 4:2:0, sin B-frames, Annex B e IDR con SPS/PPS (CR-041); si la inicialización, configuración o codificación no lo cumple, reinicia con OpenH264 CPU conservando dimensiones y FPS (todo dentro del SDK); el SDK publica las AU Annex B al Servidor, que las relaya cifradas sin transcodificar al Android que se autenticó por TCP 8425. Inputs y `stream_start/stop` siguen por el canal Pairing NDJSON. No se envía `session_key` a Cemu. Los callbacks de audio TV y DRC conservan las rutas locales/Android independientes de CR-012. Screenshots independientes de Cemu no cambian.
 
 ## 2. Fit with the architecture
 
@@ -41,9 +41,9 @@ Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el re
 | Host Cemu → Servidor PC | Conexión automática al cargar el título, CR-119 / SPEC-006 | cliente 8421; sin gestión del proceso ni QR |
 | Android session → Servidor PC | SPEC-004 `input_report`; SPEC-006 `game_select` | sesión autenticada, selección por `game_id` |
 | Servidor PC → Cemu Plugin | SPEC-006 `input_report` snapshot por NDJSON/LF | conexión primaria IPC; snapshot inicial + cada actualización aceptada |
-| Cemu → Servidor PC | SPEC-006 anuncio + `game_frame(fmt=h264,ts_capture_us,idr)` | IPC TCP localhost NDJSON; AU Annex B Base64URL, timestamp monotónico de encoder e indicador IDR (CR-015) |
+| Cemu → Servidor PC | SPEC-006 anuncio + canal media del SDK (8426) | IPC localhost; el AU viaja como [header 32 B LE][Annex B] por el canal media del SDK (CR-182); `game_frame` NDJSON Base64URL queda de fallback |
 | Servidor PC → Android media | SPEC-003 v1.5.0 §§4.2–4.3 | listener TCP 8425, mutual HMAC, HKDF-SHA256, AES-256-GCM, counter por conexión |
-| Cemu → codec | CR-020 / SPEC-003 §4.3 | Hardware FFmpeg opt-in con fallback OpenH264 CPU; contrato AVC Baseline/Main nivel ≤4.2 (CR-041), 4:2:0, sin B-frames, Annex B con SPS/PPS cada IDR; conversión RGB8→YUV SSSE3 con fallback escalar bit-exacto y NV12 directo para hardware (CR-043) |
+| Cemu → SDK (codec interno) | CR-182 / SPEC-003 §4.3 | El adaptador entrega píxeles RGB/RGBA/BGRA y el SDK hace conversión, encuadre, escalado y encoder (hardware con fallback OpenH264 CPU; contrato AVC Baseline/Main nivel ≤4.2, CR-041) con el framing del canal media |
 | Cemu salida TV → dispositivo de audio PC | callback TV de Cemu y `g_tvAudio` | Solo salida local PC; no se captura ni publica en Twinpad; independiente del estado Android (CR-012) |
 | Cemu audio DRC → Servidor PC | SPEC-005 / SPEC-006 `game_audio_*` | PCM estéreo GamePad/DRC por canal IPC de audio existente; única fuente de Cemu que se retransmite a Android |
 | Cemu salida GamePad DRC → dispositivo PC | callback DRC de Cemu y `g_padAudio` | Conserva salida local y control de volumen DRC; además del PCM IPC, no combinado con TV (CR-012) |
@@ -172,11 +172,14 @@ teléfono y no se duplica con lo tecleado en el PC.
 
 ### 7.5 HUD del teléfono con métricas por etapa (CR-053)
 
-El Plugin promedia por ventana de 5 s la duración de cada etapa del pipeline
-(`readback_copy`, `readback_ready`, `pixel_convert`, `scale`, `i420_convert`,
-`hardware_encoder`, `openh264`, `encode_pipeline`, `base64_json`, `ipc_send`)
-y cuenta los eventos de flujo (`drc_callback`…`frame_sent`; ver §7.4 y
-log `[TwinpadPerf]`). En cada flush (hilo FrameLoop, misma pasada
+El Plugin promedia por ventana de 5 s solo las etapas que ejecuta el
+adaptador (`readback_copy`, `readback_ready`, `pixel_convert`) y cuenta los
+eventos de flujo (`drc_callback`, `capture_accepted`, `readback_queued`,
+`readback_completed`, `readback_slot_busy`, `frame_queued`; ver §7.4 y
+log `[TwinpadPerf]`). La conversión RGB→YUV, el escalado, el encoder
+(`hardware_encoder`/`openh264`), el pipeline de encode, Base64/JSON y el IPC
+ya no existen en Cemu: los ejecuta el SDK (CR-182) y su telemetría cuenta
+publicados, codificados y bytes. En cada flush (hilo FrameLoop, misma pasada
 `exchange(…,0)` que el log — snapshot único) compone una línea NDJSON
 `{"type":"video_stage_stats","window_ms":5000,"stages":[…],"events":[…]}`
 y la encola en la cola de envío del canal primario con la política drop-old
@@ -186,18 +189,17 @@ siguiente de 5 s repone datos.
 CR-147 separa la cadencia del log de la del HUD. La ventana de 5 s sigue
 siendo la del log (`[TwinpadPerf]`, resumen mic incluido), pero los detalles
 de la línea se refrescan cada ≤1 000 ms (`kHudRefreshIntervalMs`) y además al
-cerrar cada ventana: `TwinpadVideoMetrics::BuildStatsLine` es el único lugar
-que compone la línea, con `hw` = `IsHardwareEncoderActive()` en el instante
-del envío, `E`/`S` de la última fuente/escala conocida y las etapas y eventos
+cerrar cada ventana: `twinpad_video_metrics::BuildStatsLine` (envoltorio de
+`twinpad_client_build_stats_line`, que serializa la línea) es el único lugar
+que la compone, con `hw` = `IsHardwareEncoderActive()` en el instante del
+envío, `E`/`S` = geometría de entrada/salida del SDK y las etapas y eventos
 de la última ventana cerrada (una línea de solo detalles ocultaría el chip de
-etapas, que la app sustituye entero). Cada recreación del encoder
-(dimensiones, bitrate, preferencia de aceleración o fallback de hardware a
-CPU) llama a `RestartWindow()`: la ventana arranca vacía, de modo que `hw` y
-la etapa `hardware_encoder` de una misma línea describen siempre el mismo
-backend y la configuración nueva se ve en ≤1 s. Como la cola de envío del
-canal primario es de 4 posiciones con drop-old, una línea de estadísticas
-con la cola llena se descarta a sí misma (CR-147): el refresco siguiente
-repone los datos sin desplazar un AU de vídeo. TEST-0258.
+etapas, que la app sustituye entero). Como el encoder y sus recreaciones
+viven dentro del SDK, la ventana del adaptador no contiene etapas de encoder
+y no necesita reiniciarse: `HW` es siempre el backend vigente al enviar.
+Como la cola de envío del canal primario es de 4 posiciones con drop-old, una
+línea de estadísticas con la cola llena se descarta a sí misma (CR-147): el
+refresco siguiente repone los datos sin desplazar un AU de vídeo. TEST-0258.
 
 El Servidor valida la línea con la variante `GameMsg::VideoStageStats` (dir:
 ventana 10–10000 ms, catálogos canónicos, `count` 1–100000, `avg_us ≤ max_us`,
@@ -215,7 +217,7 @@ línea se oculta. Atribución de tirones en vivo sin leer el log de Cemu.
 El tramo Plugin→Servidor del video deja el NDJSON primario por un canal
 binario dedicado en loopback, puerto **8426** (mapa: 8421 IPC primario,
 8422 audio SDK, 8423 QR, 8424 hook E2E, 8425 media del teléfono, **8426
-media del SDK**). El Plugin abre la conexión, ejecuta el handshake NDJSON
+media del SDK**). El SDK abre la conexión, ejecuta el handshake NDJSON
 de una línea `{"type":"game_media_start","game_id":"cemu"}` y a partir de
 ahí envía cada AU H.264 como `[header de 32 bytes little-endian][anexo tal
 cual]`:
@@ -237,14 +239,13 @@ CR-054) y exige juego vivo (`has_live_game`, §14); un header inválido cierra
 el canal; la ingest es idéntica a la rama H.264 NDJSON (`store_access_unit` +
 `MediaHub::publish`, con la IDR-on-join de CR-051); **sin liveness propio** —
 la vida del juego sigue siendo la conexión primaria y el EOF binario no
-des-registra nada. En Cemu, el AU deja la cola de CR-048 sin serializar: la
-línea `game_frame` NDJSON (base64+JSON) se construye únicamente en el hilo de
-envío si el binario no está vivo (fallback) o para líneas puras
-(`video_stage_stats` de §7.5, que nunca viajan por el binario; con esto
-`base64_json` pasa a medir solo el fallback real). El intento de conexión se
-repite en cada ciclo de reconexión del IPC; server sin listener (o vuelo el
-canal) es silencioso y deja el NDJSON: peers mixtos compatibles en ambos
-sentidos.
+des-registra nada. El canal, el framing y el fallback viven en el SDK (CR-182): el adaptador
+solo publica píxeles. El SDK abre el canal, envía cada `[header 32 B LE]
+[anexo]` y deja la línea `game_frame` NDJSON para el fallback o para líneas
+puras (`video_stage_stats` de §7.5, que nunca viajan por el binario). El
+intento de conexión se repite en cada ciclo de reconexión del IPC; server sin
+listener (o vuelo el canal) es silencioso y deja el NDJSON: peers mixtos
+compatibles en ambos sentidos.
 
 ### 7.4 IDR inmediata al (re)conectar el canal media (CR-051)
 
@@ -323,18 +324,18 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 | SPEC-004/006 snapshot inicial, retención y polling SDK | sesión PC, IPC primary, `TwinpadGame::poll_input` | TEST-052 |
 | SPEC-002 selección Android única/múltiple y liveness | `PairingViewModel`, `PairingActivity` | TEST-053 |
 | Cemu host se conecta automáticamente, publica PCM y no gestiona Server/QR | `TwinpadClient`, renderer Cemu y server relay | TEST-054; build/E2E físico pendiente |
-| H.264 hardware opcional/OpenH264 → relay binario autenticado → MediaCodec Surface | `TwinpadClient`, `server::media`, Android MediaCodec | TEST-071..074, TEST-082; CR-020 |
-| IPC del frame Cemu y encoding Base64URL sin padding | `TwinpadClient::Base64Url` y `FrameLoop` | TEST-065; microbenchmark CPU aislado documentado, debug assertion en build pendiente |
+| H.264 hardware opcional/OpenH264 → relay binario autenticado → MediaCodec Surface | `TwinpadClient` + encoder del SDK, `server::media`, Android MediaCodec | TEST-071..074, TEST-082; CR-020 |
+| Frame del DRC al SDK y canal media (CR-182/CR-054) | `TwinpadClient::PublishGamePadFrame` y `twinpad_yuv::SrgbToRgb`; conversión, escalado, encoder y framing en el SDK | TEST-0118, TEST-0119, TEST-0291; TEST-065 Deprecated |
 | TV local independiente y PCM DRC/GamePad únicamente hacia Android, sin mezcla/dependencia de transporte | `AIInitDMA` / `AIInitDRCDMA`, `g_tvAudio` / `g_padAudio`, `TwinpadClient::PublishAudioBlock` | TEST-062; audición en banco físico pendiente |
 | camera_frame de la lente seleccionada del teléfono → superficie CAM en NV12 (CR-034, §7.2) | `TwinpadCameraDecoder` (`DecodeLine`/`ConvertToNv12`/`CopyLatestNv12`), HLE `camera`, relay del Servidor y `CameraStreamEncoder` Android | TEST-093, TEST-094, TEST-095, TEST-096 |
 | Ciclo Cemu, configuración, menú de solo Configuraciones y conexión automática | `MainWindow`, `TwinpadClient` | TEST-046, TEST-050 |
 | VPAD Player 1 temporal cuando falta, restauración de asignación y no persistencia | `InputManager::update_twinpad_vpad`, `InputManager::save` | TEST-064; compilado en Cemu debug, assertions y smoke de título pendientes |
-| Micrófono del teléfono bajo demanda: transiciones MICOpen/MICClose → `mic_request`, cola s16 drop-old de 1 s, consumo de 96 muestras por frame AX con precedencia sobre el micrófono local | `mic.cpp`, `TwinpadClient::PublishMicRequest/FeedMicChunk/ConsumeMicSamples`, `PairingMicController` | TEST-0101, TEST-0102, TEST-0103, TEST-0104 |
-| Teclado del juego como Android IME (CR-044, §7.3): transiciones del HLE `swkbd` → `keyboard_request` (texto+techo, `on=false` al cerrar suprimen el teclado emulado), overlay Twinpad con demanda vigente y `keyboard_input` (update/confirm/cancel) aplicado al formString en el hilo de render | `swkbd.cpp` (`swkbd_publishKeyboardRequest`, `swkbd_applyTwinpadKeyboardInput`, `swkbd_cancelInput`), `TwinpadClient::PublishKeyboardRequest/FeedKeyboardInput/ConsumeKeyboardInput`, `KeyboardCodec`, `KeyboardOverlayController` | TEST-0106, TEST-0107, TEST-0108, TEST-0109, TEST-0110 |
-| IDR inmediata al (re)conectar el canal media (CR-051, §7.4): `video_force_idr` server→Cemu marca la IDR del siguiente frame publicado | `TwinpadClient::RequestKeyframe` + bucle de lectura, `GameRegistry::send_cemu_video_force_idr` y hook del listener media (Servidor) | TEST-0113 |
-| HUD por etapas del pipeline de video (CR-053, §7.5): flush de 5 s → `video_stage_stats` juego→server→app, drenaje de última línea vigente y línea HUD «rótulo avg (max)» | `TwinpadClient::FlushVideoMetricsIfDue` (línea por el canal primario), `GameRegistry::push/pop_video_stage_stats`, drain de sesión (Servidor), `VideoStageStatsCodec`, `PairingViewModel/_videoStageStats`, `hud_stage` (PairingActivity) | TEST-0115, TEST-0116, TEST-0117 |
+| Micrófono del teléfono bajo demanda: transiciones MICOpen/MICClose → `mic_request`, cola de PCM del SDK con colchón de jitter de 30 ms en el adaptador, consumo de 96 muestras por frame AX con precedencia sobre el micrófono local | `mic.cpp`, `TwinpadClient::PublishMicRequest/ConsumeMicSamples`, `twinpad_client_mic_pending`, `PairingMicController` | TEST-0101, TEST-0102, TEST-0103, TEST-0104, TEST-0291 |
+| Teclado del juego como Android IME (CR-044, §7.3): transiciones del HLE `swkbd` → `keyboard_request` (texto+techo, `on=false` al cerrar suprimen el teclado emulado), overlay Twinpad con demanda vigente y `keyboard_input` (update/confirm/cancel) validado por el SDK y aplicado al formString en el hilo de render | `swkbd.cpp` (`swkbd_publishKeyboardRequest`, `swkbd_applyTwinpadKeyboardInput`, `swkbd_cancelInput`), `TwinpadClient::PublishKeyboardRequest/ConsumeKeyboardInput`, SDK (validación y FIFO de 8), `KeyboardCodec`, `KeyboardOverlayController` | TEST-0106, TEST-0107, TEST-0108, TEST-0109, TEST-0110, TEST-0291 |
+| IDR inmediata al (re)conectar el canal media (CR-051, §7.4): `video_force_idr` server→Plugin marca la IDR del siguiente frame publicado | bucle del SDK (`twinpad_client_request_keyframe`), `GameRegistry::send_cemu_video_force_idr` y hook del listener media (Servidor) | TEST-0113, TEST-0291 |
+| HUD por etapas del host (CR-053/CR-185, §7.5): flush de 5 s → `video_stage_stats` juego→server→app, drenaje de última línea vigente y línea HUD «rótulo avg (max)» | `twinpad_video_metrics::FlushIfDue`/`BuildStatsLine` (serializa el SDK) y `TwinpadClient::RecordVideoMetric/RecordVideoEvent`, `GameRegistry::push/pop_video_stage_stats`, drain de sesión (Servidor), `VideoStageStatsCodec`, `PairingViewModel/_videoStageStats`, `hud_stage` (PairingActivity) | TEST-0115, TEST-0116, TEST-0117, TEST-0258 |
 | Amiibo por NFC del teléfono (CR-126, §5/§6): `amiibo_tag` validado, copia virtual por UID, montaje/refresco/desmontaje en el HLE `nn::nfp` y lectura NFC de solo lectura en Android | `TwinpadAmiiboChannel`, `nn_nfp.cpp` (`nnNfp_touchNfcTagFromFile`/`nnNfp_unloadAmiibo`/`nnNfp_refreshAmiiboTouch`), relay del Servidor, `AmiiboTagCodec` y `AmiiboNfcController` | TEST-0220, TEST-0221, TEST-0222, TEST-0223 |
-| Canal media binario Plugin→Servidor (CR-054, §7.6): `game_media_start` + AU H.264 como [header 32 B LE][anexo] en 127.0.0.1:8426, ingest = `store_access_unit`+`MediaHub::publish`, sin liveness propio; fallback NDJSON en el hilo de envío | `core::game_media` (framing), `server::game_media` (listener), `TwinpadClient::ConnectMedia/CloseMedia/SendMediaFrame/SendBytes`, `VideoSendLoop` binario con fallback | TEST-0118, TEST-0119 |
+| Canal media binario Plugin→Servidor (CR-054/CR-182, §7.6): `game_media_start` + AU H.264 como [header 32 B LE][anexo] en 127.0.0.1:8426, ingest = `store_access_unit`+`MediaHub::publish`, sin liveness propio; fallback NDJSON en el hilo de envío | canal y framing del SDK (CR-182), `server::game_media` (listener), `TwinpadClient::PublishGamePadFrame` como única entrada del adaptador | TEST-0118, TEST-0119, TEST-0291 |
 
 ## 13. Related decisions
 
@@ -374,6 +375,7 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.23.0 | 2026-12-10 | Owner + Buffy (agente) (CR-185) | §1/§4/§7.5/§7.6/§12: el adaptador ya no ejecuta ni documenta el encoder, la conversión, el escalado, el framing, Base64/JSON ni el canal media (del SDK, CR-182); la línea `video_stage_stats` solo lleva las etapas del host (`readback_copy`, `readback_ready`, `pixel_convert`) |
 | 1.22.0 | 2026-11-29 | Buffy (agente) (CR-165) | §7.3: con Twinpad conectado el teclado físico del PC no alimenta el swkbd (`swkbd_localKeyboardInputAllowed`); el único texto es el `update` del teléfono |
 | 0.1.0 | 2026-10-18 | Product owner + Twinpad team | Diseño inicial para CR-005 aprobado |
 | 0.2.0 | 2026-10-18 | Product owner + Twinpad team (CR-006) | Preferencia auto-connect opt-in, inicio manual, actualización en vivo y menú Twinpad |
