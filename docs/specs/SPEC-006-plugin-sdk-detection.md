@@ -3,12 +3,12 @@
 |---|---|
 | ID | SPEC-006 |
 | Title | Detección de juego con SDK Twinpad (REQ-006) |
-| Version | 1.43.0 |
+| Version | 1.44.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-006 (AC-1..AC-7) |
 | Realized by | DES-004 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-015/CR-016/CR-017/CR-119, Draft; adaptador Cemu) |
-| Verified by | TEST-021, TEST-044, TEST-046, TEST-047, TEST-048, TEST-049, TEST-050, TEST-051, TEST-052, TEST-053, TEST-054, TEST-055, TEST-062, TEST-064, TEST-079, TEST-092, TEST-093, TEST-094, TEST-095, TEST-096, TEST-097, TEST-098, TEST-099, TEST-0100, TEST-0101, TEST-0102, TEST-0103, TEST-0104, TEST-0106, TEST-0107, TEST-0108, TEST-0109, TEST-0110, TEST-0220, TEST-0221, TEST-0222, TEST-0223, TEST-0226, TEST-0227, TEST-0228, TEST-0229, TEST-0230, TEST-0275, TEST-0276, TEST-0277, TEST-0278, TEST-0279, TEST-0282, TEST-0283, TEST-0284, TEST-0285, TEST-0286, TEST-0289 |
+| Verified by | TEST-021, TEST-044, TEST-046, TEST-047, TEST-048, TEST-049, TEST-050, TEST-051, TEST-052, TEST-053, TEST-054, TEST-055, TEST-062, TEST-064, TEST-079, TEST-092, TEST-093, TEST-094, TEST-095, TEST-096, TEST-097, TEST-098, TEST-099, TEST-0100, TEST-0101, TEST-0102, TEST-0103, TEST-0104, TEST-0106, TEST-0107, TEST-0108, TEST-0109, TEST-0110, TEST-0220, TEST-0221, TEST-0222, TEST-0223, TEST-0226, TEST-0227, TEST-0228, TEST-0229, TEST-0230, TEST-0275, TEST-0276, TEST-0277, TEST-0278, TEST-0279, TEST-0282, TEST-0283, TEST-0284, TEST-0285, TEST-0286, TEST-0289, TEST-0291 |
 | Last updated | 2026-12-10 |
 
 ## 1. Purpose
@@ -154,6 +154,7 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
 - **R14 (CR-091/CR-092/CR-174):** el host de Dusklight mantiene el inicio manual (sin gestionar el Servidor ni presentar QR), se anuncia con `game_id="dusklight"` y reintenta la conexión cada 2 s. Al conectar selecciona Twinpad como dispositivo del puerto 1 **solo si ese puerto está libre** (ni mando SDL asignado ni teclado con bindings); si lo ocupa otro control no lo desaloja y Twinpad queda sin asignar hasta que el usuario lo elija a mano en «Device», elección que sí libera el puerto. Los `input_report` de `player` 1..4 se aplican al puerto configurado + (`player`−1), sin desalojar puertos ocupados por otro control; los jugadores cuyo puerto no está libre no se aplican; al desconectar libera los pads virtuales y el dispositivo auto-seleccionado. Publica el panel como H.264 Annex B (Baseline, nivel ≤4.2, SPS/PPS por IDR) con `ts_capture_us`/`idr` y nunca JPEG; un `video_force_idr` recibido produce un IDR en el siguiente frame, y sin él hay un keyframe de respaldo cada ~2 s. **Consume el táctil del `input_report` del Jugador 1** (`touch_x`/`touch_y`/`touch_pressed`, SPEC-004 §4) traduciéndolo a los gestos de su capa táctil local (down/move/up, coordenadas normalizadas); el táctil nativo del companion sigue operativo y gana el último que escriba; los `touch_*` de jugadores >1 se ignoran. **Aplica `video_config`** (SPEC-003 §4): `w`/`h` con `0/0` = nativo, escalado nearest-neighbor antes de codificar, y `bitrate_kbps` clampeado a 1.000–30.000, reiniciando el encoder con IDR al cambiar. No cambia el wire ni añade capabilities.
 - **R16 (CR-174):** con `multigamepad:false`, todas las sesiones del mismo `game_id` comparten vídeo, audio, rumble, demandas del juego (`camera_request`, `mic_request`, `keyboard_request`) y telemetría (`video_stage_stats`); cada sesión recibe un `player` estable de 1..10 (primer hueco libre, reutilizado al desconectar) y el Servidor lo añade a los `input_report` que entrega al Plugin. El wire Android→Servidor no cambia: un `player` recibido de Android es E4. El Plugin filtra `seq` por jugador y aplica el estado al mando de ese jugador; el táctil compartido es solo el del Jugador 1. Los datos del dispositivo (`camera_frame`, `mic_chunk`, `amiibo_tag`, `keyboard_input`) se aceptan solo de la sesión con `player:1`; el volumen local no viaja en el wire. Con `multigamepad:true` se conserva el comportamiento histórico de un único dueño de inputs y no hay reparto de jugadores.
 - **R17 (CR-175):** el host RetroArch expone a los cores la interfaz de micrófono de libretro usando el wire existente de CR-035, sin mensajes ni capabilities nuevas. `open_mic` acepta la tasa pedida (0 = 32000 Hz) y abre una sesión de micrófono; `set_mic_state(true)` publica `mic_request on=true` y `set_mic_state(false)`/`close_mic` publican `off`. `read_mic` solo entrega muestras con la demanda vigente, desde una cola FIFO s16 drop-old de 1 s (32000 muestras a 32 kHz) que se alimenta con `mic_chunk` validado estrictamente y se resamplea linealmente a la tasa pedida; sin muestras devuelve silencio del tamaño solicitado, y con el micrófono desactivado devuelve -1. La conexión y el anuncio del host siguen el contrato común de RetroArch (inicio manual, reintento cada 2 s); al reconectar se reenvía el estado de demanda vigente y se limpia la cola. Ver TEST-0285.
+- **R18 (CR-180):** el producto mantiene un **SDK de integración** en C ABI (`client-sdk/`, librería `twinpad-client`, cabecera `include/twinpad_client.h`, `TWINPAD_CLIENT_ABI = 1`) como **única** implementación del canal Servidor↔Plugin: anuncio, `game_frame`, `input_report`, `video_config` y el encuadre del cuadro con su relación de aspecto (SPEC-003 §4.1). Cada adaptador host enlaza esa librería y aporta solo sus enganches: de dónde sale el frame, a dónde va el táctil y qué hace con el input. Ningún adaptador mantiene copia propia del protocolo, del socket ni del encoder, y el puerto IPC es configurable por el host (`ipc_port`, 0 = 8421). El wire no cambia ni para Android ni para el Servidor. Ver TEST-0291.
 
 ## 12. Contracts
 
@@ -161,6 +162,7 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
 |---|---|---|
 | Campos del anuncio y selección (`game_select`/`game_selected`/`games_available`) | este documento §4/§12 | NDJSON estricto; selección obsoleta conserva fuente viva y retorna lista |
 | Canal IPC SDK ↔ Servidor | este documento §4/§12; ADR-008; CR-015 para metadata H.264 | local al PC; medios Plugin→Servidor y snapshot input Servidor→Plugin |
+| SDK de integración (CR-180) | `client-sdk/include/twinpad_client.h`; ADR-012 | C ABI 1; el host solo aporta enganches; wire sin cambios |
 | Reparto de jugadores (CR-174) | este documento §4/§11 R16 | `player` 1..10 solo Servidor→Plugin; `seq` por jugador; Android→Servidor sin el campo |
 | Consulta de QR de integraciones host ↔ Servidor | Servidor PC / Decky (CR-007/CR-009/CR-119) | TCP 127.0.0.1:8423; petición `GET_QR\n`, respuesta NDJSON `{uri, modules, cemu_live}`; Cemu no la consume |
 | Streams que el juego alimenta | SPEC-003 (video), SPEC-005 (audio) | referenciados |
@@ -258,6 +260,7 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9 con sus triggers,
 | Reparto de jugadores y wire `player` (CR-174): campo opcional 1..10 en Servidor→Plugin, rechazo desde Android y filtro de `seq` por jugador | TEST-0282 (core/servidor) |
 | Medios y demandas compartidos entre dos sesiones del mismo juego (CR-174): mismo audio, rumble/demandas y telemetría, sin reparto destructivo | TEST-0283 (servidor) |
 | Adaptadores host (CR-174): aceptan `player` y enrutan al mando/puerto del jugador correspondiente | TEST-0284 (host) |
+| SDK de integración (CR-180): anuncio con la identidad y capabilities del host, parseo estricto de `input_report`, encuadre de relación de aspecto dentro de la librería y frontera C (creación validada, start/stop, frame sin conexión, jugador fuera de rango) | TEST-0291 |
 
 ## 17. Open questions
 
@@ -268,6 +271,7 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9 con sus triggers,
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.44.0 | 2026-12-10 | Owner + Buffy (agente) (CR-180) | §11 R18/§12/§16: SDK de integración en C ABI (`client-sdk`, ADR-012) como única implementación del wire, del transporte y del encoder; cada adaptador solo aporta enganches; wire sin cambios; TEST-0291 |
 | 1.43.0 | 2026-12-10 | Owner + Buffy (agente) (CR-178) | §7/R12: Cemu anuncia `capabilities` [second_screen, audio, input_consumption]; el Servidor deja de espejar sus inputs en el DualSense virtual (SPEC-004 §8.4, CR-177); TEST-0289 |
 | 1.42.0 | 2026-12-09 | Owner + Buffy (agente) (CR-175) | §4/§7/R17: el micrófono del teléfono llega a RetroArch por `retro_microphone_interface_t` con el wire `mic_request`/`mic_chunk` de CR-035, cola drop-old y resampling a la tasa del core; Android captura con cualquier Plugin seleccionado; `retroarch` queda `microphone: experimental`; TEST-0285/0286 |
 | 1.41.0 | 2026-12-09 | Owner + Buffy (agente) (CR-174) | §4/§7/R8/R12/R14/R15/R16: modo `multigamepad:false` con medios compartidos e inputs por jugador; `player` 1..10 en Servidor→Plugin, `seq` por jugador y reparto estable por sesión; TEST-0282/0283/0284 |

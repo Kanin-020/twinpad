@@ -6,7 +6,7 @@
 
 | Type | Next |
 |---|---|
-| ADR | ADR-012 |
+| ADR | ADR-013 |
 
 ## Accepted
 
@@ -23,6 +23,7 @@
 | ADR-009 | Canal Bluetooth HID nativo: alternativa completa + failover automático de inputs | 2026-11-01 | SPEC-004 §4/§6/§12, módulo hid (ARCH §2) | [ADR-009-bt-hid-native-complete-alt.md](ADR-009-bt-hid-native-complete-alt.md) |
 | ADR-010 | UI local del Servidor PC: tray StatusNotifier + página HTTP loopback, sin framework web | 2026-11-01 | DES-005, adaptador ejecutable del server (CR-061) | [ADR-010-tray-webui-loopback.md](ADR-010-tray-webui-loopback.md) |
 | ADR-011 | Canal de datos RFCOMM por Bluetooth: control y medios como ruta alternativa | 2026-11-27 | ADR-002 §4, ADR-009 §4, ARCH §1/§6, app Android y Servidor Linux (CR-143) | [ADR-011-rfcomm-data-channel.md](ADR-011-rfcomm-data-channel.md) |
+| ADR-012 | El wire Servidor↔Plugin vive en una única librería con frontera C ABI | 2026-12-10 | SPEC-006 §11 R18/§12, ARCH §2, `client-sdk` (CR-180) | [ADR-012-sdk-integracion-c-abi.md](ADR-012-sdk-integracion-c-abi.md) |
 
 ## Amended
 
@@ -47,6 +48,6 @@
 
 | Metric | Value |
 |---|---|
-| Accepted | 9 |
+| Accepted | 12 |
 | Proposed | 0 |
-| Last reviewed | 2026-11-01 |
+| Last reviewed | 2026-12-10 |

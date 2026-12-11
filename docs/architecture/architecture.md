@@ -8,10 +8,10 @@
 | | |
 |---|---|
 | ID | ARCH |
-| Version | 1.2.1 |
+| Version | 1.3.0 |
 | Status | Draft |
 | Owner | Twinpad team |
-| Last updated | 2026-11-06 |
+| Last updated | 2026-12-10 |
 
 ## 1. System context
 
@@ -44,6 +44,7 @@ C4Context
 | `Twinpad Core (PC)` | Ejecutar transporte LAN/Bluetooth y coordinar el relay autenticado de medios publicados por Plugins e inputs del Android | module (Rust) | REQ-003, REQ-004, REQ-005 |
 | `SDK Twinpad` | Permitir al Plugin anunciarse, publicar medios y consultar por polling el último snapshot de input | lib | REQ-006 |
 | `Integración host del Plugin` | Iniciar/reutilizar el Servidor PC y presentar el QR para Pairing | responsabilidad del host/integración | CR-010, REQ-006 |
+| `SDK de integración (PC)` | Implementar una sola vez el canal Servidor↔Plugin (anuncio, `game_frame` H.264 con encuadre, `input_report`) y exponerlo por C ABI para que cada adaptador aporte solo sus enganches | lib (C++/C ABI) | CR-180, SPEC-003/006 |
 | `Adaptador experimental Cemu` | Codificar readback DRC a H.264 con encoder hardware opt-in y fallback OpenH264 CPU, publicar A/V e inputs del GamePad emulado | module (C++) | CR-004..CR-010/CR-012/CR-014/CR-020, SPEC-003/004/006 |
 | `Adaptador experimental Dusklight` | Codificar el panel de su dual-screen a H.264 (OpenH264), publicar `game_frame` y aplicar el pad del teléfono al puerto cuyo «Device» es Twinpad | module (C++ en el fork) | CR-091, SPEC-003/004/006 |
 | `Cargador de Config externa` | Cargar y validar configuraciones de juegos no integrados | module (Rust) | REQ-007 |
@@ -189,3 +190,4 @@ Regla transversal: ningún componente del lado PC importa código de Android y v
 | 1.1.0 | 2026-10-23 | Product owner (CR-020) | Encoder H.264 hardware opt-in para Cemu, fallback OpenH264 CPU y contrato/wire H.264 invariantes |
 | 1.2.1 | 2026-11-27 | Owner + Buffy (agente) (CR-144) | Canal de sesión por Bluetooth clásico (SPP/BlueZ) con el mismo wire de SPEC-001; el Plugin y Cemu no cambian |
 | 1.2.0 | 2026-11-06 | Owner (CR-091) | Segundo adaptador experimental (Dusklight): video H.264 desde su dual-screen y Twinpad como dispositivo de entrada seleccionable por puerto |
+| 1.3.0 | 2026-12-10 | Owner + Buffy (agente) (CR-180) | Componente «SDK de integración (PC)»: una sola implementación del canal Servidor↔Plugin con frontera C ABI (ADR-012); los adaptadores solo aportan enganches |
