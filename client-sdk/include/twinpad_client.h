@@ -215,8 +215,9 @@ TWINPAD_CLIENT_API unsigned long twinpad_client_take_line(twinpad_client* client
 /* Pide un IDR en el siguiente frame codificado (CR-051). */
 TWINPAD_CLIENT_API void twinpad_client_request_keyframe(twinpad_client* client);
 
-/* Backend por hardware del encoder (GUI del host). Cambiarlo recrea el encoder
- * en el siguiente frame; es solo una preferencia: sin soporte se usa OpenH264. */
+/* Preferencia interna del backend por hardware (hosts/pruebas). Cemu no la
+ * expone: allí el intento hardware es fijo (CR-186). Cambiarla recrea el encoder
+ * en el siguiente frame; sin soporte se usa OpenH264. */
 TWINPAD_CLIENT_API void twinpad_client_set_hardware_encoder(twinpad_client* client, int enabled);
 
 /* 1 mientras el frame se codifica con el backend por hardware. */

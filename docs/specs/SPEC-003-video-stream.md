@@ -4,17 +4,17 @@
 |---|---|
 | ID | SPEC-003 |
 | Title | Stream de video de la Segunda pantalla (H.264/AVC) |
-| Version | 1.21.0 |
+| Version | 1.22.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-004 (primario), REQ-005 (parcial: solo video) |
 | Realized by | DES-003 (CR-014; Draft), DES-004 (CR-020; Draft) |
 | Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290 |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-11 |
 
 ## 1. Purpose
 
-Define transporte y presentación del Stream de video de la Segunda pantalla, publicado como access units H.264/AVC por el Plugin seleccionado y descodificado por Android. El canal multimedia TCP separado se autentica con la sesión SPEC-001, usa AES-256-GCM y framing binario. El servidor retransmite opacamente; no captura, decodifica ni genera la fuente. La versión 1.5.0 permite al adaptador Cemu optar por encoder H.264 hardware con fallback CPU sin cambiar el wire contract ni el perfil exigido. La versión 1.4.0 reemplazó el transporte JPEG/tiles de 1.3.0 (CR-014); no existe negociación ni fallback entre versiones.
+Define transporte y presentación del Stream de video de la Segunda pantalla, publicado como access units H.264/AVC por el Plugin seleccionado y descodificado por Android. El canal multimedia TCP separado se autentica con la sesión SPEC-001, usa AES-256-GCM y framing binario. El servidor retransmite opacamente; no captura, decodifica ni genera la fuente. Desde CR-186 el adaptador Cemu intenta siempre el encoder H.264 hardware y conserva el fallback CPU obligatorio, sin preferencia de usuario ni cambio del wire contract o del perfil exigido. La versión 1.4.0 reemplazó el transporte JPEG/tiles de 1.3.0 (CR-014); no existe negociación ni fallback entre versiones.
 
 ## 2. Definitions
 
@@ -53,7 +53,7 @@ Ambos derivan `media_key = HKDF-SHA256(ikm=session_key, salt=nonce_c||nonce_s, i
 
 Cada registro servidor→Android tiene `length:u32 BE` (bytes que siguen, incluidos counter y tag), `counter:u64 BE`, `ciphertext[length-24]` (incluye tag GCM de 16 B). Máximo `length=4 MiB`; mínimo 24 B. AES-256-GCM nonce = `00000000:u32 BE || counter:u64 BE`; AAD = bytes wire `length || counter`. `counter` inicia en 0 y aumenta exactamente en uno; longitud inválida, truncamiento, salto/repetición o tag erróneo cierra el canal.
 
-Plaintext: `fn:u64 BE || ts_capture_us:u64 BE || flags:u8 || AnnexB access_unit`. `fn` comienza en cero y aumenta estrictamente; `ts_capture_us` es monótono desde inicio del encoder; bit 0 de flags indica IDR y bits 1–7 deben ser cero. H.264/AVC Baseline (66, con o sin `constraint_set0`) o Main (77), nivel ≤4.2, YUV 4:2:0; sin B-frames (CR-041: el driver VAAPI freeworld no expone Constrained Baseline y el contrato estricto rebota; la ruta hardware descarta cualquier candidato negociado fuera de este contrato y reinicia con OpenH264 CPU). Cemu usa OpenH264 CPU por defecto. CR-036: Cemu no recrea el encoder por cambios de cadencia medida; la cadencia solo alimenta la metadata del rate-control y el encoder se recrea únicamente cuando cambian las dimensiones o el bitrate configurados. Con plugin conectado y sin frame nuevo del DRC en 100 ms, Cemu publica una repetición del último frame (mismo contrato de AU, sin `stream_gap`). La preferencia persistente local `twinpad_hardware_acceleration` (false por defecto) habilita el intento de un encoder hardware disponible; si el encoder no puede inicializarse/configurarse o falla el contrato AVC, Cemu reinicia la codificación con OpenH264 CPU, sin alterar las dimensiones ni el FPS configurados. El cambio de preferencia se aplica en el siguiente frame/configuración vigente. Ambas rutas emiten Annex B con SPS/PPS en cada IDR. Longitudes fuera de rango, AU vacía o flags inválidos cierran canal; el servidor no modifica el payload.
+Plaintext: `fn:u64 BE || ts_capture_us:u64 BE || flags:u8 || AnnexB access_unit`. `fn` comienza en cero y aumenta estrictamente; `ts_capture_us` es monótono desde inicio del encoder; bit 0 de flags indica IDR y bits 1–7 deben ser cero. H.264/AVC Baseline (66, con o sin `constraint_set0`) o Main (77), nivel ≤4.2, YUV 4:2:0; sin B-frames (CR-041: el driver VAAPI freeworld no expone Constrained Baseline y el contrato estricto rebota; la ruta hardware descarta cualquier candidato negociado fuera de este contrato y reinicia con OpenH264 CPU). Cemu intenta siempre un encoder hardware disponible; no existe preferencia local ni opción de GUI para desactivarlo. CR-036: Cemu no recrea el encoder por cambios de cadencia medida; la cadencia solo alimenta la metadata del rate-control y el encoder se recrea únicamente cuando cambian las dimensiones o el bitrate configurados. Con plugin conectado y sin frame nuevo del DRC en 100 ms, Cemu publica una repetición del último frame (mismo contrato de AU, sin `stream_gap`). Si no hay backend hardware utilizable, el candidato no puede inicializarse/configurarse o falla el contrato AVC, Cemu reinicia la codificación con OpenH264 CPU, sin alterar las dimensiones ni el FPS configurados. Ambas rutas emiten Annex B con SPS/PPS en cada IDR. Longitudes fuera de rango, AU vacía o flags inválidos cierran canal; el servidor no modifica el payload.
 
 Los nonces frescos derivan subclave nueva en cada conexión; no hay reanudación de clave/counter. Cerrar el socket Pairing revoca y cierra inmediatamente su canal media asociado. El canal solo recibe la fuente seleccionada; el servidor conserva como máximo una AU pendiente por cliente (latest-frame-wins), no decodifica ni recodifica y nunca sirve a clientes no autenticados.
 
@@ -256,7 +256,7 @@ Una implementación cumple este SPEC si y solo si honra §3–§14 y pasa las ve
 | HKDF/HMAC/AEAD, framing, replay y validación de registros | TEST-071 |
 | Relay por sesión/fuente, revocación y latest-frame-wins | TEST-072 |
 | OpenH264 Annex B, perfil/IDR/SPS/PPS y timestamps | TEST-073 |
-| Preferencia hardware opt-in, fallback CPU y contrato AVC preservado | TEST-082 |
+| Intento hardware fijo, fallback CPU y contrato AVC preservado (CR-186) | TEST-082 |
 | MediaCodec/Surface y recuperación por IDR | TEST-074 |
 | Latencia NFR-001 y CPU NFR-005 | pruebas de performance en banco físico (fuera de CI) |
 | R10: política pura de congestión y escalera (ventanas, histéresis, límites) | TEST-0131 |
@@ -310,5 +310,6 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 | 1.20.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §4.1: rango de `bitrate_kbps` de vuelta a 1.000–30.000 y mensaje `media_route` (`lan`\|`bt`) para que el Servidor sepa si la sesión consume medios; wire de vídeo sin cambios |
 | 1.20.1 | 2026-11-28 | Owner (CR-152) | §4.3/§8.4: suelo de la escalera R10 alineado a 1 000 kbps con el rango normativo 1.000–30.000 de §4.1; sin cambio de wire |
 | 1.21.0 | 2026-12-10 | Owner + Buffy (agente) (CR-179) | §4.1/§8.1: `video_config` fija el marco de emisión (presupuesto de calidad); el contenido se encuadra con su relación de aspecto y se centra con barras negras, sin deformarse; wire sin cambios; TEST-0290 |
+| 1.22.0 | 2026-12-11 | Owner + Buffy (agente) (CR-186) | §1/§4.3: Cemu intenta siempre el encoder H.264 hardware; se retira la preferencia `twinpad_hardware_acceleration` y su checkbox, y el fallback OpenH264 CPU queda como garantía del contrato; wire y perfil sin cambios |
 
 

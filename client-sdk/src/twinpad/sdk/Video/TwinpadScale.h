@@ -57,19 +57,30 @@ inline void letterboxRgba(const uint8_t* src, uint32_t srcWidth, uint32_t srcHei
         dstHeight == 0 || fit.width == 0 || fit.height == 0) {
         return;
     }
-    // Negro opaco en todo el marco; con el alfa en 0 la conversión a I420
-    // tomaría el negro transparente del buffer.
-    for (size_t alpha = 3; alpha < out.size(); alpha += 4) {
-        out[alpha] = 0xFF;
+    // Mapa de columnas precalculado: el índice no depende de la fila y evita
+    // una división por píxel al escalar a 720p/1080p.
+    std::vector<uint32_t> columns(fit.width);
+    for (uint32_t x = 0; x < fit.width; ++x) {
+        columns[x] = std::min(srcWidth - 1, x * srcWidth / fit.width);
     }
+    const size_t contentRowBytes = static_cast<size_t>(fit.width) * 4;
+    uint32_t previousSrcRow = UINT32_MAX;
+    uint8_t* previousDstRow = nullptr;
     for (uint32_t y = 0; y < fit.height; ++y) {
         const uint32_t srcRow = std::min(srcHeight - 1, y * srcHeight / fit.height);
-        const uint8_t* row = src + static_cast<size_t>(srcRow) * srcWidth * 4;
         uint8_t* dstRow = out.data() + (static_cast<size_t>(fit.y + y) * dstWidth + fit.x) * 4;
+        // Al ampliar, varias filas de destino comparten fila de origen: copiar
+        // la fila ya escalada es más barato que repetir el mapeo por píxel.
+        if (srcRow == previousSrcRow) {
+            std::memcpy(dstRow, previousDstRow, contentRowBytes);
+            continue;
+        }
+        previousSrcRow = srcRow;
+        previousDstRow = dstRow;
+        const uint8_t* row = src + static_cast<size_t>(srcRow) * srcWidth * 4;
         for (uint32_t x = 0; x < fit.width; ++x) {
-            const uint32_t srcCol = std::min(srcWidth - 1, x * srcWidth / fit.width);
-            const uint8_t* pixel = row + static_cast<size_t>(srcCol) * 4;
-            std::memcpy(dstRow + static_cast<size_t>(x) * 4, pixel, 4);
+            std::memcpy(dstRow + static_cast<size_t>(x) * 4,
+                row + static_cast<size_t>(columns[x]) * 4, 4);
         }
     }
 }

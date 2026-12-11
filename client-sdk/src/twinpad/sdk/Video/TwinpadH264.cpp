@@ -246,7 +246,10 @@ bool H264Encoder::ensureEncoder(uint32_t width, uint32_t height, int bitrateKbps
     layer.iVideoHeight = static_cast<int>(height);
     layer.fFrameRate = kFrameRate;
     layer.iSpatialBitrate = bitrateKbps * 1000;
-    layer.iMaxSpatialBitrate = bitrateKbps * 2000;
+    // El relay UDP concede crédito por el bitrate configurado. Dejar que el
+    // encoder emita hasta 2x provocaba ráfagas que el relay descartaba y que
+    // activaban la escalera de congestión (frames perdidos a 720p/1080p).
+    layer.iMaxSpatialBitrate = bitrateKbps * 1000;
     // Slices paralelos: OpenH264 solo usa más de un hilo si la imagen va
     // partida (un slice único ignora `iMultipleThreadIdc`).
     layer.sSliceArgument.uiSliceMode = SM_FIXEDSLCNUM_SLICE;

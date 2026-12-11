@@ -98,8 +98,9 @@ public:
     // Fuerza un IDR en el siguiente frame codificado (CR-051).
     void requestKeyframe() { mForceIdr = true; }
 
-    // Preferencia del backend por hardware (GUI del host). Cambiarla recrea el
-    // encoder en el siguiente frame.
+    // Preferencia interna del backend (hosts/pruebas). Cemu no la expone: allí
+    // el intento hardware es fijo (CR-186). Cambiarla recrea el encoder en el
+    // siguiente frame.
     void setHardwareEncoder(bool enabled);
 
     bool connected() const { return mConnected.load(); }

@@ -4,18 +4,18 @@
 |---|---|
 | ID | DES-004 |
 | Title | Realización del adaptador experimental Cemu bidireccional |
-| Version | 1.23.0 |
+| Version | 1.24.0 |
 | Status | `Draft` |
 | Owner | Eng |
 | Realizes | SPEC-003 §4–§16; SPEC-004 §4/§7/§12; SPEC-005 §8.4; SPEC-006 §3/§4/§7/§9/§12/§16 (CR-005/CR-006/CR-007/CR-008/CR-009/CR-010/CR-012/CR-013/CR-014/CR-015/CR-016/CR-017/CR-018/CR-019/CR-020/CR-021/CR-119/CR-126) |
 | Depends on | DES-003, ADR-007, ADR-008 |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-11 |
 
 ## 1. Overview
 
 Cemu es la primera integración host del Plugin SDK. Al cargar un título inicia `TwinpadClient` y solicita la conexión automáticamente contra el Servidor PC ya disponible; no inicia ni reutiliza el proceso del Servidor, no consulta el QR y no ofrece un inicio de conexión manual (CR-119). El menú Twinpad solo ofrece Configuraciones. El SDK/Plugin es headless.
 
-Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el readback DRC alimenta H.264 hardware por defecto cuando la preferencia persistente `twinpad_hardware_acceleration` está activa y existe un backend utilizable, con fallback a OpenH264 CPU; la preferencia puede desactivarse. CR-036: el readback Vulkan del DRC acepta los formatos RGB8/RGBA8/BGRA8 (unorm/srgb) hasta 4K (buffer de 3840×2160×4 por slot, 3 slots), convierte BGRA a RGB copiando/intercambiando los canales B↔R en el FrameLoop, registra todo descarte en el log (una vez por sesión, con motivo) y repite el último frame del DRC cada ≤100 ms sin frame nuevo; el encoder no se recrea por cadencia medida. El encoder, la conversión y el escalado viven en el SDK (CR-182), que conserva la dependencia ffmpeg y su requisito de backend VAAPI completo en Linux/AMD (CR-039). La ruta hardware verifica el contrato AVC Baseline (66) o Main (77), nivel ≤4.2, 4:2:0, sin B-frames, Annex B e IDR con SPS/PPS (CR-041); si la inicialización, configuración o codificación no lo cumple, reinicia con OpenH264 CPU conservando dimensiones y FPS (todo dentro del SDK); el SDK publica las AU Annex B al Servidor, que las relaya cifradas sin transcodificar al Android que se autenticó por TCP 8425. Inputs y `stream_start/stop` siguen por el canal Pairing NDJSON. No se envía `session_key` a Cemu. Los callbacks de audio TV y DRC conservan las rutas locales/Android independientes de CR-012. Screenshots independientes de Cemu no cambian.
+Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el readback DRC alimenta siempre el intento de H.264 hardware cuando existe un backend utilizable, con fallback a OpenH264 CPU; no hay preferencia local ni opción de GUI para desactivarlo (CR-186). CR-036: el readback Vulkan del DRC acepta los formatos RGB8/RGBA8/BGRA8 (unorm/srgb) hasta 4K (buffer de 3840×2160×4 por slot, 3 slots), convierte en una sola pasada a RGBA con los canales en el orden del wire, registra todo descarte en el log (una vez por sesión, con motivo) y repite el último frame del DRC cada ≤100 ms sin frame nuevo; el encoder no se recrea por cadencia medida. El encoder, la conversión y el escalado viven en el SDK (CR-182), que conserva la dependencia ffmpeg y su requisito de backend VAAPI completo en Linux/AMD (CR-039). La ruta hardware verifica el contrato AVC Baseline (66) o Main (77), nivel ≤4.2, 4:2:0, sin B-frames, Annex B e IDR con SPS/PPS (CR-041); si la inicialización, configuración o codificación no lo cumple, reinicia con OpenH264 CPU conservando dimensiones y FPS (todo dentro del SDK); el rate-control CPU limita su tasa máxima al bitrate configurado para no superar el crédito del relay UDP; el SDK publica las AU Annex B al Servidor, que las relaya cifradas sin transcodificar al Android que se autenticó por TCP 8425. Inputs y `stream_start/stop` siguen por el canal Pairing NDJSON. No se envía `session_key` a Cemu. Los callbacks de audio TV y DRC conservan las rutas locales/Android independientes de CR-012. Screenshots independientes de Cemu no cambian.
 
 ## 2. Fit with the architecture
 
@@ -27,7 +27,6 @@ Con sesión activa, Android selecciona el Plugin por `game_id`. Para Cemu, el re
 
 - `TwinpadInputState`: último snapshot válido y secuencia recibido del Servidor; se reinicia al terminar la conexión del título.
 - `Cemu host lifecycle`: se conecta automáticamente al cargar el título, anuncia `cemu` y reintenta mientras el título siga activo; no inicia/reutiliza el Servidor ni presenta QR.
-- `twinpad_hardware_acceleration`: preferencia persistente Cemu, true por defecto.
 - `VPADStatus_t`: recibe el estado Twinpad más reciente mientras el Plugin Cemu es el destino seleccionado; controles locales no se combinan.
 - `Temporary Player 1 VPAD`: InputManager crea un VPAD en memoria al conectarse Twinpad solo si no hay uno para Jugador 1; el objeto es propiedad temporal del adaptador, no se persiste y se retira al desconectar. Un VPAD existente nunca se reemplaza.
 - `DRC source`: textura GamePad publicada por el adaptador a la tasa configurada del stream, máximo 60 fps; Separate GamePad View permanece independiente.
@@ -271,7 +270,7 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 | Escrituras al Plugin (CR-052) | El Servidor escribe con writer por entrada (`Arc<Mutex<TcpStream>>`) SUELTO del lock del registro: una escritura lenta (cámara/mic hasta ~4 MiB) bloquea solo su entrada; inputs, listas y bajas de cualquier juego nunca esperan detrás de un socket que no drena |
 | Captura DRC, inputs y polling | La publicación DRC y el polling SDK no esperan por el socket Android; el snapshot input se protege con lock corto |
 | Audio/input sobre Pairing | El Servidor serializa control/input como hoy; video H.264 usa TCP 8425 cifrado independiente, priorizado y ligado al Pairing |
-| Encoder DRC | Hilo del adaptador procesa readback; preferencia hardware opt-in con fallback OpenH264 CPU, reinicializado si cambia la preferencia/configuración; sin B-frames y respetando dimensiones/FPS configurados |
+| Encoder DRC | Hilo del adaptador procesa readback; intento hardware fijo con fallback OpenH264 CPU, reinicializado si cambia la configuración (CR-186); sin B-frames y respetando dimensiones/FPS configurados |
 | Audio local Cemu vs stream Android (CR-012) | El callback TV alimenta solo `g_tvAudio`; el callback DRC alimenta `g_padAudio` y, en paralelo, el IPC PCM estéreo. No hay dependencia del socket de audio para alimentar el callback TV ni conversión de la salida TV a la fuente Android |
 | Cambio de fuente | el estado de selección por sesión controla video/audio y el Plugin destino de input |
 | Amiibo virtual (CR-126) | La lectura y la copia se aplican en el hilo del input loop del adaptador; `nnNfp_touchNfcTagFromFile`/`nnNfp_unloadAmiibo` toman el lock de `nn::nfp`, y el refresco de presencia lo toma `nnNfp_update` en el hilo del juego. El adaptador mantiene un único tag “presente” y no toca el archivo mientras `present` siga true. La copia se escribe solo desde `nnNfp_writeCurrentAmiibo` (hilo del juego, bajo el lock de nfp) |
@@ -351,7 +350,7 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 - CR-016 — monitores de orientación opt-in en Android y Cemu, sin cambio de wire.
 - CR-017 — ventana externa, redimensionable y ampliada para el monitor gyro Cemu.
 - CR-019 — sensibilidad de orientación absoluta 0.5×; comportamiento VPAD supersedido por la muestra inercial fusionada de CR-021.
-- CR-020 — encoder H.264 hardware opt-in con fallback OpenH264 CPU, sin cambios al perfil/wire ni degradación de dimensiones/FPS.
+- CR-020 — encoder H.264 hardware con fallback OpenH264 CPU, sin cambios al perfil/wire ni degradación de dimensiones/FPS; la preferencia opt-in fue retirada por CR-186.
 - CR-021 — muestras inerciales AndroidDSU a `WiiUMotionHandler`/Mahony y `MotionSample` fusionado para VPAD; monitor separa muestras recibidas y resultado fusionado.
 
 ## 14. Open questions
@@ -375,6 +374,7 @@ mensajes del IPC primario junto a `video_config`/`camera_frame`.
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.24.0 | 2026-12-11 | Owner + Buffy (agente) (CR-186) | §1/§3: Cemu intenta siempre H.264 hardware; se retira la preferencia `twinpad_hardware_acceleration`, su persistencia y el checkbox; el fallback OpenH264 CPU queda como garantía; el readback se convierte directamente a RGBA en una pasada |
 | 1.23.0 | 2026-12-10 | Owner + Buffy (agente) (CR-185) | §1/§4/§7.5/§7.6/§12: el adaptador ya no ejecuta ni documenta el encoder, la conversión, el escalado, el framing, Base64/JSON ni el canal media (del SDK, CR-182); la línea `video_stage_stats` solo lleva las etapas del host (`readback_copy`, `readback_ready`, `pixel_convert`) |
 | 1.22.0 | 2026-11-29 | Buffy (agente) (CR-165) | §7.3: con Twinpad conectado el teclado físico del PC no alimenta el swkbd (`swkbd_localKeyboardInputAllowed`); el único texto es el `update` del teléfono |
 | 0.1.0 | 2026-10-18 | Product owner + Twinpad team | Diseño inicial para CR-005 aprobado |

@@ -46,9 +46,9 @@ public:
     uint32_t width() const { return mWidth; }
     uint32_t height() const { return mHeight; }
 
-    // Preferencia del host (ajuste de la GUI): el backend por hardware se
-    // intenta primero y OpenH264 queda como fallback. Cambiarla recrea el
-    // encoder en el siguiente frame.
+    // Preferencia interna de hosts/pruebas: el backend por hardware se intenta
+    // primero y OpenH264 queda como fallback. Cemu no la expone (CR-186);
+    // cambiarla recrea el encoder en el siguiente frame.
     void setHardwareEnabled(bool enabled) { mHardwareEnabled = enabled; }
     // true mientras el frame se codifica con el backend por hardware.
     bool hardwareActive() const { return mHardwareUsed; }
