@@ -8,7 +8,6 @@
 //! `ServerHandshake`). El binario ejecutable (`main.rs`) es el adaptador
 //! con listener real, entropía del SO y QR en stdout (REQ-001 AC-1/2).
 
-pub mod audio;
 pub mod autostart;
 pub mod bt_channel;
 pub mod data_dir;

@@ -391,16 +391,6 @@ impl GameRegistry {
         Some(pattern)
     }
 
-    /// Siguiente patrón de vibración pendiente del juego (CR-033); consumo
-    /// destructivo conservado para compatibilidad interna.
-    pub fn pop_rumble(&self, game_id: &str) -> Option<Vec<u8>> {
-        lock_or_reset(&self.games)
-            .get_mut(game_id)?
-            .rumble_queue
-            .pop_front()
-            .map(|(_, pattern)| pattern)
-    }
-
     /// CR-053: guarda la última línea `video_stage_stats` del juego vivo
     /// (ya validada por `GameMsg::decode` en la recepción). La de la sesión
     /// drena con `pop_video_stage_stats`: una por juego y ventana.

@@ -99,13 +99,6 @@ impl Integration {
     pub fn supports_feature(&self, name: &str) -> bool {
         self.feature(name).is_available()
     }
-
-    /// `true` si el host declara la capability de SPEC-006.
-    pub fn has_capability(&self, capability: &str) -> bool {
-        self.capabilities
-            .iter()
-            .any(|declared| declared == capability)
-    }
 }
 
 #[derive(Debug, Deserialize)]
