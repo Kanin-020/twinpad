@@ -1,7 +1,9 @@
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <limits>
 
 namespace twinpad::sdk {
 namespace {
@@ -142,6 +144,50 @@ public:
         const std::string token(mText.substr(start, mPos - start));
         out = std::strtoll(token.c_str(), nullptr, 10);
         return true;
+    }
+
+    // Número con fracción/exponente (solo dentro de `motion`). Se acepta la
+    // forma completa de JSON y se exige un dígito donde toca, para que
+    // "0." o "1e" no pasen como cero.
+    bool parseFloat(double& out) {
+        skipSpace();
+        const size_t start = mPos;
+        if (mPos < mText.size() && mText[mPos] == '-') {
+            ++mPos;
+        }
+        const size_t integerDigits = mPos;
+        while (mPos < mText.size() && mText[mPos] >= '0' && mText[mPos] <= '9') {
+            ++mPos;
+        }
+        if (mPos == integerDigits) {
+            return false;
+        }
+        if (mPos < mText.size() && mText[mPos] == '.') {
+            ++mPos;
+            const size_t fractionDigits = mPos;
+            while (mPos < mText.size() && mText[mPos] >= '0' && mText[mPos] <= '9') {
+                ++mPos;
+            }
+            if (mPos == fractionDigits) {
+                return false;
+            }
+        }
+        if (mPos < mText.size() && (mText[mPos] == 'e' || mText[mPos] == 'E')) {
+            ++mPos;
+            if (mPos < mText.size() && (mText[mPos] == '+' || mText[mPos] == '-')) {
+                ++mPos;
+            }
+            const size_t exponentDigits = mPos;
+            while (mPos < mText.size() && mText[mPos] >= '0' && mText[mPos] <= '9') {
+                ++mPos;
+            }
+            if (mPos == exponentDigits) {
+                return false;
+            }
+        }
+        const std::string token(mText.substr(start, mPos - start));
+        out = std::strtod(token.c_str(), nullptr);
+        return std::isfinite(out);
     }
 
     bool parseBool(bool& out) {
@@ -489,8 +535,58 @@ bool ParseInputReport(std::string_view line, InputReport& out) {
             report.touchPressed = pressed;
             haveTouchPressed = true;
         } else if (key == "motion") {
-            // Se acepta su forma pero no se retiene: el giro no tiene consumidor.
-            if (!scanner.skipValue(0)) {
+            // Snapshot inercial estricto (SPEC-004 §4): los tres campos, sin extras.
+            if (!scanner.accept('{')) {
+                return false;
+            }
+            bool haveTimestamp = false;
+            bool haveAccel = false;
+            bool haveGyro = false;
+            if (!scanner.accept('}')) {
+                for (;;) {
+                    std::string motionKey;
+                    if (!scanner.parseString(motionKey) || !scanner.accept(':')) {
+                        return false;
+                    }
+                    if (motionKey == "timestamp_us") {
+                        if (!readInteger(scanner, 0, std::numeric_limits<long long>::max(),
+                                integer)) {
+                            return false;
+                        }
+                        report.motionTimestampUs = static_cast<uint64_t>(integer);
+                        haveTimestamp = true;
+                    } else if (motionKey == "accel" || motionKey == "gyro") {
+                        float* axis = motionKey == "accel" ? report.accel : report.gyro;
+                        if (!scanner.accept('[')) {
+                            return false;
+                        }
+                        for (int index = 0; index < 3; ++index) {
+                            if (index != 0 && !scanner.accept(',')) {
+                                return false;
+                            }
+                            double number = 0.0;
+                            if (!scanner.parseFloat(number) ||
+                                !std::isfinite(static_cast<float>(number))) {
+                                return false;
+                            }
+                            axis[index] = static_cast<float>(number);
+                        }
+                        if (!scanner.accept(']')) {
+                            return false;
+                        }
+                        (motionKey == "accel" ? haveAccel : haveGyro) = true;
+                    } else {
+                        return false;
+                    }
+                    if (scanner.accept('}')) {
+                        break;
+                    }
+                    if (!scanner.accept(',')) {
+                        return false;
+                    }
+                }
+            }
+            if (!haveTimestamp || !haveAccel || !haveGyro) {
                 return false;
             }
             report.hasMotion = true;
@@ -592,6 +688,80 @@ bool ParseVideoConfig(std::string_view line, VideoConfig& out) {
     }
 
     out = config;
+    return true;
+}
+
+std::string BuildMicRequestLine(bool on) {
+    return on ? "{\"type\":\"mic_request\",\"on\":true}"
+              : "{\"type\":\"mic_request\",\"on\":false}";
+}
+
+bool ParseMicChunk(std::string_view line, std::vector<int16_t>& out) {
+    Scanner scanner(line);
+    if (!scanner.accept('{')) {
+        return false;
+    }
+
+    bool haveType = false;
+    bool haveSamples = false;
+    bool haveData = false;
+    long long samples = 0;
+    std::vector<uint8_t> bytes;
+
+    bool first = true;
+    for (;;) {
+        if (scanner.accept('}')) {
+            break;
+        }
+        if (!first && !scanner.accept(',')) {
+            return false;
+        }
+        first = false;
+
+        std::string key;
+        if (!scanner.parseString(key) || !scanner.accept(':')) {
+            return false;
+        }
+        if (key == "type") {
+            std::string type;
+            if (!scanner.parseString(type) || type != "mic_chunk" || haveType) {
+                return false;
+            }
+            haveType = true;
+        } else if (key == "samples") {
+            if (!readInteger(scanner, 32, 32000, samples) || haveSamples) {
+                return false;
+            }
+            haveSamples = true;
+        } else if (key == "data") {
+            std::string encoded;
+            // 32000 muestras s16 = 64000 bytes; su base64url no puede superar
+            // este tamaño. Se rechaza antes de decodificar para no reservar de más.
+            if (haveData || !scanner.parseString(encoded) || encoded.size() > 85336 ||
+                !DecodeBase64Url(encoded, bytes)) {
+                return false;
+            }
+            haveData = true;
+        } else {
+            // deny_unknown_fields: el Servidor cerraría el canal por esto.
+            return false;
+        }
+    }
+
+    if (!scanner.atEnd() || !haveType || !haveSamples || !haveData) {
+        return false;
+    }
+    if (bytes.size() != static_cast<size_t>(samples) * 2u) {
+        return false;
+    }
+
+    std::vector<int16_t> pcm(static_cast<size_t>(samples));
+    for (size_t index = 0; index < pcm.size(); ++index) {
+        const uint16_t raw = static_cast<uint16_t>(bytes[index * 2]) |
+            static_cast<uint16_t>(static_cast<uint16_t>(bytes[index * 2 + 1]) << 8);
+        pcm[index] = static_cast<int16_t>(raw);
+    }
+    out = std::move(pcm);
     return true;
 }
 

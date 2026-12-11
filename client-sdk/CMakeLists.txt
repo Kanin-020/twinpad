@@ -16,6 +16,7 @@ add_library(twinpad-client STATIC
     src/twinpad/sdk/Core/TwinpadProtocol.cpp
     src/twinpad/sdk/Core/TwinpadSocket.cpp
     src/twinpad/sdk/Client/TwinpadClient.cpp
+    src/twinpad/sdk/Client/TwinpadMic.cpp
     src/twinpad/sdk/Video/TwinpadH264.cpp
 )
 
@@ -23,6 +24,10 @@ target_include_directories(twinpad-client
     PUBLIC include
     PRIVATE src
 )
+
+# Los hosts la enlazan en ejecutables y en plugins cargados con dlopen()
+# (RetroArch): el código de la librería tiene que ser posición-independiente.
+set_target_properties(twinpad-client PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 find_package(Threads REQUIRED)
 target_link_libraries(twinpad-client PUBLIC Threads::Threads)

@@ -20,6 +20,11 @@ constexpr size_t kMaxOutboxBytes = 8u * 1024u * 1024u;
 // mirar si el hilo de juego dejó un frame nuevo.
 constexpr int kIdleWaitMs = 15;
 
+uint64_t steadyMicros() {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 }  // namespace
 
 Client::~Client() {
@@ -57,6 +62,7 @@ bool Client::publishFrame(std::vector<uint8_t> rgba, uint32_t width, uint32_t he
         std::lock_guard lock{mMutex};
         mPendingFrame = Frame{std::move(rgba), width, height};
     }
+    mPublished.fetch_add(1);
     mWake.notify_one();
     return true;
 }
@@ -78,8 +84,20 @@ bool Client::takeInput(uint8_t player, InputReport& out) const {
     return true;
 }
 
+void Client::setMicDemand(bool on) {
+    mMic.setDemand(on);
+    mMicKnown = true;
+    mMicRequested = on;
+    mWake.notify_one();
+}
+
+size_t Client::readMic(int16_t* samples, size_t count, unsigned rate) {
+    return mMic.read(samples, count, rate);
+}
+
 void Client::resetConnectionState() {
     mConnected = false;
+    mMic.reset();
     	std::lock_guard lock{mMutex};
 	// Sin conexión no hay demanda vigente: el pad virtual se limpia en el
 	// llamador y el teléfono no reanuda con una pulsación vieja.
@@ -94,6 +112,8 @@ void Client::workerMain() {
     std::string outbox;
     char chunk[64 * 1024];
     uint64_t gfn = 0;
+    // -1 = todavía no se envió el estado; al reconectar se reenvía.
+    int micSent = -1;
     auto nextAttempt = std::chrono::steady_clock::now();
 
     while (mRunning.load()) {
@@ -112,6 +132,7 @@ void Client::workerMain() {
             // Conexión nueva = anuncio nuevo; `gfn` es monotónico POR conexión
             // (SPEC-003 §4), no por proceso.
             gfn = 0;
+            micSent = -1;
             lines.clear();
             // Conexión nueva = el cliente que entra necesita SPS/PPS y un IDR.
             mForceIdr = true;
@@ -119,6 +140,18 @@ void Client::workerMain() {
             outbox.push_back('\n');
             mConnected = true;
             continue;
+        }
+
+        // CR-175: la demanda de micrófono del host viaja como `mic_request`
+        // canónico. Se envía al cambiar y al reconectar; el Servidor la
+        // coalesce.
+        if (mMicKnown.load() && outbox.size() < kMaxOutboxBytes) {
+            const int wanted = mMicRequested.load() ? 1 : 0;
+            if (wanted != micSent) {
+                outbox += BuildMicRequestLine(wanted != 0);
+                outbox.push_back('\n');
+                micSent = wanted;
+            }
         }
 
         // Codificar aquí (no en el hilo de juego) y solo si la cola de salida
@@ -133,6 +166,7 @@ void Client::workerMain() {
                 }
             }
             if (frame) {
+                const uint64_t encodeStartUs = steadyMicros();
                 std::vector<uint8_t> annexB;
                 uint64_t timestampUs = 0;
                 bool idr = false;
@@ -141,6 +175,9 @@ void Client::workerMain() {
                     // Si se pidió keyframe y este frame no lo llevó, se reintenta
                     // en el siguiente; una vez emitido no se vuelve a forzar.
                     mForceIdr = mForceIdr && !idr;
+                    mLastEncodeUs.store(steadyMicros() - encodeStartUs);
+                    mEncoded.fetch_add(1);
+                    mEncodeBytes.fetch_add(annexB.size());
                     outbox += BuildFrameLine(gfn, static_cast<uint16_t>(mEncoder.width()),
                         static_cast<uint16_t>(mEncoder.height()), timestampUs, idr,
                         Base64UrlEncode(annexB.data(), annexB.size()));
@@ -182,6 +219,13 @@ void Client::workerMain() {
                         // Encoder nuevo ⇒ el cliente necesita SPS/PPS y un IDR.
                         mForceIdr = true;
                     }
+                    continue;
+                }
+                // CR-175: PCM del micrófono del teléfono; solo se conserva con
+                // demanda vigente (MicBuffer::push lo comprueba).
+                std::vector<int16_t> pcm;
+                if (ParseMicChunk(line, pcm)) {
+                    mMic.push(pcm.data(), pcm.size());
                     continue;
                 }
                 InputReport report;

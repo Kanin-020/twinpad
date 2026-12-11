@@ -79,7 +79,12 @@ struct InputReport {
     uint16_t touchX = 0;
     uint16_t touchY = 0;
     bool touchPressed = false;
+    // Inercia opcional (SPEC-004 §4): los tres campos del objeto `motion` o
+    // ninguno. Sin `motion` válido el adaptador conserva la última muestra.
     bool hasMotion = false;
+    uint64_t motionTimestampUs = 0;
+    float accel[3] = {};  // m/s²
+    float gyro[3] = {};   // rad/s
 };
 
 // Configuración de emisión vigente de la sesión (SPEC-003 §4, CR-027/CR-030/
@@ -137,5 +142,12 @@ bool ParseInputReport(std::string_view line, InputReport& out);
 // antiguas, sin efecto desde CR-029). Devuelve false si la línea no configura
 // nada o si un campo conocido tiene forma inválida.
 bool ParseVideoConfig(std::string_view line, VideoConfig& out);
+
+// Línea `mic_request` (SPEC-006 §4, CR-175): la demanda de micrófono del host.
+std::string BuildMicRequestLine(bool on);
+
+// Parseo estricto de una línea `mic_chunk` (sin `\n`): `samples` 32…32000 a
+// 32 kHz y `data` base64url con exactamente el doble de bytes que muestras.
+bool ParseMicChunk(std::string_view line, std::vector<int16_t>& out);
 
 }  // namespace twinpad::sdk

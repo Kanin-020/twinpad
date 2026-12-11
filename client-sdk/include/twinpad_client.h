@@ -36,6 +36,24 @@ extern "C" {
  * 1..10 por juego; cada adaptador soporta su propio subconjunto). */
 #define TWINPAD_CLIENT_MAX_PLAYERS 4
 
+/* Bits de `twinpad_input.buttons` (SPEC-004 §4). Los nombra el wire, no la
+ * posición física: qué botón del mando es cada uno lo decide el adaptador. */
+#define TWINPAD_BUTTON_A (1u << 0)
+#define TWINPAD_BUTTON_B (1u << 1)
+#define TWINPAD_BUTTON_X (1u << 2)
+#define TWINPAD_BUTTON_Y (1u << 3)
+#define TWINPAD_BUTTON_L1 (1u << 4)
+#define TWINPAD_BUTTON_R1 (1u << 5)
+#define TWINPAD_BUTTON_L3 (1u << 6)
+#define TWINPAD_BUTTON_R3 (1u << 7)
+#define TWINPAD_BUTTON_START (1u << 8)
+#define TWINPAD_BUTTON_SELECT (1u << 9)
+#define TWINPAD_BUTTON_EXTRA_1 (1u << 10)
+#define TWINPAD_BUTTON_EXTRA_2 (1u << 11)
+
+/* `dpad` neutro; 0..7 son las ocho direcciones (0 = N, 2 = E, 4 = S, 6 = O). */
+#define TWINPAD_DPAD_NEUTRAL 8u
+
 /* Identidad anunciada en `game_announce` (SPEC-006 §7). Los punteros solo se
  * leen durante `twinpad_client_create`. */
 typedef struct twinpad_client_config {
@@ -58,18 +76,26 @@ typedef struct twinpad_client_config {
  * van en la convención del wire, sin remapear: el adaptador decide su ABI. */
 typedef struct twinpad_input {
     unsigned player;              /* 1..TWINPAD_CLIENT_MAX_PLAYERS */
+    uint32_t seq;                 /* serie del wire, por jugador (SPEC-004 R2) */
     int32_t stick_lx;             /* -127..127, X+ derecha */
     int32_t stick_ly;             /* -127..127, Y+ abajo */
     int32_t stick_rx;
     int32_t stick_ry;
-    unsigned dpad;                /* 0..7 dirección, 8 = neutro */
+    unsigned dpad;                /* 0..7 dirección, 8 = neutro. Ojo: un struct
+                                   * a cero vale 0, que es «norte»; hay que
+                                   * poner TWINPAD_DPAD_NEUTRAL. */
     unsigned buttons;             /* máscara de 12 bits (bit 0 = A) */
     unsigned trigger_l2;          /* 0..255 */
     unsigned trigger_r2;          /* 0..255 */
     unsigned touch_x;             /* 0..65535 sobre la imagen publicada */
     unsigned touch_y;             /* 0..65535 */
     int touch_pressed;
+    /* Inercia opcional (SPEC-004 §4). `has_motion` = 0 deja `accel`/`gyro` en
+     * cero: el adaptador conserva su última muestra. */
     int has_motion;
+    uint64_t motion_timestamp_us;
+    float accel[3];               /* m/s² */
+    float gyro[3];                /* rad/s */
 } twinpad_input;
 
 typedef struct twinpad_client twinpad_client;
@@ -102,6 +128,29 @@ TWINPAD_CLIENT_API int twinpad_client_publish_frame(twinpad_client* client,
  * aún no llegó o el jugador está fuera de rango (no toca `out`). */
 TWINPAD_CLIENT_API int twinpad_client_take_input(const twinpad_client* client,
     unsigned player, twinpad_input* out);
+
+/* CR-175: demanda de micrófono del host (`mic_request` en el wire). Cambiarla
+ * descarta el PCM pendiente. Sin demanda, `twinpad_client_read_mic` devuelve 0. */
+TWINPAD_CLIENT_API void twinpad_client_set_mic_demand(twinpad_client* client, int on);
+
+/* Consume PCM s16 del micrófono del teléfono a `rate` Hz (0 = 32000). Devuelve
+ * las muestras escritas (silencio si aún no llegó audio) o 0 sin demanda. */
+TWINPAD_CLIENT_API unsigned twinpad_client_read_mic(twinpad_client* client,
+    int16_t* samples, unsigned count, unsigned rate);
+
+/* Frames publicados en la conexión vigente (diagnóstico del adaptador). */
+TWINPAD_CLIENT_API uint64_t twinpad_client_frames_sent(const twinpad_client* client);
+
+/* Telemetría del pipeline para el diagnóstico del host (opcional). */
+typedef struct twinpad_client_stats {
+    uint64_t published;      /* cuadros ofrecidos por la captura */
+    uint64_t encoded;        /* cuadros codificados */
+    uint64_t bytes;          /* bytes de access units enviados */
+    uint64_t last_encode_us; /* duración del último encode */
+} twinpad_client_stats;
+
+TWINPAD_CLIENT_API void twinpad_client_get_stats(const twinpad_client* client,
+    twinpad_client_stats* out);
 
 /* Versión legible de la librería, p. ej. "client-sdk 0.1.0". */
 TWINPAD_CLIENT_API const char* twinpad_client_version(void);

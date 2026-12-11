@@ -114,6 +114,7 @@ int twinpad_client_take_input(const twinpad_client* client, unsigned player,
 
     twinpad_input input{};
     input.player = report.player;
+    input.seq = report.seq;
     input.stick_lx = report.stickLx;
     input.stick_ly = report.stickLy;
     input.stick_rx = report.stickRx;
@@ -126,8 +127,46 @@ int twinpad_client_take_input(const twinpad_client* client, unsigned player,
     input.touch_y = report.touchY;
     input.touch_pressed = report.touchPressed ? 1 : 0;
     input.has_motion = report.hasMotion ? 1 : 0;
+    input.motion_timestamp_us = report.motionTimestampUs;
+    for (int axis = 0; axis < 3; ++axis) {
+        input.accel[axis] = report.accel[axis];
+        input.gyro[axis] = report.gyro[axis];
+    }
     *out = input;
     return 1;
+}
+
+void twinpad_client_set_mic_demand(twinpad_client* client, int on) {
+    if (client == nullptr)
+        return;
+    client->impl.setMicDemand(on != 0);
+}
+
+unsigned twinpad_client_read_mic(twinpad_client* client, int16_t* samples, unsigned count,
+    unsigned rate) {
+    if (client == nullptr || samples == nullptr || count == 0)
+        return 0;
+    return static_cast<unsigned>(client->impl.readMic(samples, count, rate));
+}
+
+uint64_t twinpad_client_frames_sent(const twinpad_client* client) {
+    if (client == nullptr)
+        return 0;
+    return client->impl.framesSent();
+}
+
+void twinpad_client_get_stats(const twinpad_client* client, twinpad_client_stats* out) {
+    if (out == nullptr)
+        return;
+    twinpad_client_stats stats{};
+    if (client != nullptr) {
+        const twinpad::sdk::Client::Stats impl = client->impl.stats();
+        stats.published = impl.published;
+        stats.encoded = impl.encoded;
+        stats.bytes = impl.bytes;
+        stats.last_encode_us = impl.lastEncodeUs;
+    }
+    *out = stats;
 }
 
 const char* twinpad_client_version(void) {

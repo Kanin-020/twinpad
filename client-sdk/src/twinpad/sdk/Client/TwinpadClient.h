@@ -1,5 +1,6 @@
 #pragma once
 
+#include "twinpad/sdk/Client/TwinpadMic.h"
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
 #include "twinpad/sdk/Video/TwinpadH264.h"
 
@@ -58,8 +59,28 @@ public:
     // CR-174: snapshot del jugador indicado (1..4).
     bool takeInput(uint8_t player, InputReport& out) const;
 
+    // CR-175: demanda de micrófono del host. El hilo de red publica
+    // `mic_request` en la próxima vuelta (y al reconectar). Cambiarla descarta
+    // el PCM pendiente para no reproducir audio de una demanda anterior.
+    void setMicDemand(bool on);
+    // Consume PCM s16 de la cola del micrófono; 0 si no hay demanda vigente.
+    size_t readMic(int16_t* samples, size_t count, unsigned rate);
+
     bool connected() const { return mConnected.load(); }
     uint64_t framesSent() const { return mFramesSent.load(); }
+
+    // Telemetría del pipeline (diagnóstico del adaptador): cuadros ofrecidos por
+    // la captura, cuadros codificados, bytes de access units y duración del
+    // último encode.
+    struct Stats {
+        uint64_t published = 0;
+        uint64_t encoded = 0;
+        uint64_t bytes = 0;
+        uint64_t lastEncodeUs = 0;
+    };
+    Stats stats() const {
+        return Stats{mPublished.load(), mEncoded.load(), mEncodeBytes.load(), mLastEncodeUs.load()};
+    }
 
 private:
     struct Frame {
@@ -80,9 +101,18 @@ private:
     std::array<uint32_t, kMaxTwinpadPlayers> mLastSeq{};
     std::array<bool, kMaxTwinpadPlayers> mHasSeq{};
 
+    // CR-175: demanda de micrófono y cola alimentada por `mic_chunk`.
+    MicBuffer mMic;
+    std::atomic<bool> mMicKnown{false};
+    std::atomic<bool> mMicRequested{false};
+
     std::atomic<bool> mRunning{false};
     std::atomic<bool> mConnected{false};
     std::atomic<uint64_t> mFramesSent{0};
+    std::atomic<uint64_t> mPublished{0};
+    std::atomic<uint64_t> mEncoded{0};
+    std::atomic<uint64_t> mEncodeBytes{0};
+    std::atomic<uint64_t> mLastEncodeUs{0};
     std::thread mWorker;
 
     // Solo los toca el hilo de red: el frame se codifica en él y la petición de
