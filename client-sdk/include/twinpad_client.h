@@ -156,6 +156,9 @@ TWINPAD_CLIENT_API int twinpad_client_send_line(twinpad_client* client, const ch
 TWINPAD_CLIENT_API unsigned long twinpad_client_take_line(twinpad_client* client,
     char* buffer, unsigned long capacity);
 
+/* Pide un IDR en el siguiente frame codificado (CR-051). */
+TWINPAD_CLIENT_API void twinpad_client_request_keyframe(twinpad_client* client);
+
 /* Backend por hardware del encoder (GUI del host). Cambiarlo recrea el encoder
  * en el siguiente frame; es solo una preferencia: sin soporte se usa OpenH264. */
 TWINPAD_CLIENT_API void twinpad_client_set_hardware_encoder(twinpad_client* client, int enabled);

@@ -166,7 +166,7 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
   - **Canal de audio 8422** (SPEC-005 R4/R8): `game_audio_start` con `rate` 48000, `channels` 2 y `sample_fmt` `s16le`; `game_audio_chunk` con `seq`, `ts` y `data` base64url troceado a 16 KiB; `game_audio_stop` al cerrar. Cola drop-old de 8 bloques y bloque mono intercalado a estéreo.
   - **Canal genérico de líneas:** `send_line` para las demandas que solo conoce el host (`camera_request`, `keyboard_request`, `mic_request`, `rumble`) y `take_line` para las que el SDK no consume (`camera_frame`, `keyboard_input`, `amiibo_tag`, `video_stage_stats`, `mic_chunk`), con cola acotada drop-old de 64 líneas.
   - **`input_reset`** (CR-106): reinicia la serie de `seq` por jugador para que la sesión de input nueva no se descarte.
-  - **Encoder por hardware** (VAAPI/NVENC/QSV/AMF/VideoToolbox) vía FFmpeg como primera opción y OpenH264 como fallback, con el bitrate de `video_config`; `set_hardware_encoder`/`hardware_encoder_active` en la frontera C. Opcional en compilación (`TWINPAD_CLIENT_HARDWARE_ENCODER`): sin FFmpeg el SDK compila y codifica con OpenH264. El número de jugadores del contrato sube a 10, como el wire (CR-174).
+  - **Encoder por hardware** (VAAPI/NVENC/QSV/AMF/VideoToolbox) vía FFmpeg como primera opción y OpenH264 como fallback, con el bitrate de `video_config`; `set_hardware_encoder`/`hardware_encoder_active` y `request_keyframe` (IDR en el siguiente frame, CR-051) en la frontera C. Opcional en compilación (`TWINPAD_CLIENT_HARDWARE_ENCODER`): sin FFmpeg el SDK compila y codifica con OpenH264. El número de jugadores del contrato sube a 10, como el wire (CR-174).
   Ver TEST-0291.
 
 ## 12. Contracts

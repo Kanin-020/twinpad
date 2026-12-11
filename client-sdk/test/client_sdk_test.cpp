@@ -7,11 +7,13 @@
 #include "twinpad_client.h"
 
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
+#include "twinpad/sdk/Video/TwinpadH264.h"
 #include "twinpad/sdk/Video/TwinpadScale.h"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -256,7 +258,81 @@ void test_host_lines() {
             twinpad_client_send_line(nullptr, "x") == 0 &&
             twinpad_client_hardware_encoder_active(nullptr) == 0,
         "la frontera acepta NULL en los canales y la telemetría del encoder");
+    // CR-182 (CR-051): pedir IDR sin conexión es inocuo y no rompe la frontera.
+    twinpad_client_request_keyframe(client);
+    twinpad_client_request_keyframe(nullptr);
     twinpad_client_destroy(client);
+}
+
+// TEST-073/TEST-082 (CR-182): el encoder vive ahora en el SDK, así que la
+// verificación de SPS/PPS/IDR, del perfil Baseline/Main <= 4.2 y del
+// timestamp monotónico se hace aquí, no en el adaptador.
+void test_h264_encoder() {
+    twinpad::sdk::H264Encoder encoder;
+    encoder.setHardwareEnabled(false);
+    twinpad::sdk::VideoConfig config;
+    config.width = 64;
+    config.height = 64;
+    config.bitrateKbps = 4000;
+
+    std::vector<uint8_t> rgba(64 * 64 * 4);
+    for (size_t index = 0; index < rgba.size(); ++index) {
+        rgba[index] = static_cast<uint8_t>((index * 37 + index / 19) % 256);
+    }
+
+    const auto inspect = [](const std::vector<uint8_t>& bytes) {
+        bool sps = false;
+        bool pps = false;
+        bool idr = false;
+        bool compliant = false;
+        size_t index = 0;
+        size_t prefix = 0;
+        while (index < bytes.size()) {
+            const size_t start = twinpad::sdk::hw::FindAnnexBStartCode(bytes.data(), bytes.size(), index, prefix);
+            if (start == std::string::npos) {
+                break;
+            }
+            const size_t header = start + prefix;
+            if (header >= bytes.size()) {
+                break;
+            }
+            const uint8_t type = bytes[header] & 0x1F;
+            sps = sps || type == 7;
+            pps = pps || type == 8;
+            idr = idr || type == 5;
+            if (type == 7 && header + 3 < bytes.size()) {
+                const uint8_t profile = bytes[header + 1];
+                const uint8_t level = bytes[header + 3];
+                compliant = compliant ||
+                    ((profile == 66 || profile == 77) && level != 0 && level <= 42);
+            }
+            index = header;
+        }
+        return std::tuple{sps, pps, idr, compliant};
+    };
+
+    std::vector<uint8_t> annexB;
+    uint64_t timestampUs = 0;
+    bool idr = false;
+    const bool first = encoder.encode(rgba.data(), 64, 64, config, true, annexB, timestampUs, idr);
+    expect(first, "OpenH264 codifica el primer frame");
+    if (first) {
+        const auto [sps, pps, keyframe, compliant] = inspect(annexB);
+        expect(idr && keyframe && sps && pps, "la AU inicial lleva SPS/PPS e IDR");
+        expect(compliant, "perfil Baseline/Main con nivel <= 4.2");
+    }
+    expect(!encoder.hardwareActive(), "sin backend hardware el encoder es OpenH264");
+
+    std::vector<uint8_t> secondAu;
+    uint64_t secondTimestamp = 0;
+    bool secondIdr = false;
+    const bool second = encoder.encode(rgba.data(), 64, 64, config, false, secondAu,
+        secondTimestamp, secondIdr);
+    expect(second && secondTimestamp >= timestampUs,
+        "el timestamp del encoder es monotónico");
+
+    encoder.setHardwareEnabled(false);
+    expect(!encoder.hardwareActive(), "la preferencia CPU deja el backend hardware inactivo");
 }
 
 }  // namespace
@@ -269,6 +345,7 @@ int main() {
     test_frontier();
     test_media_channel();
     test_host_lines();
+    test_h264_encoder();
 
     std::printf("%s\n", failures == 0 ? "OK. SDK de integración" : "FALLOS");
     return failures == 0 ? 0 : 1;

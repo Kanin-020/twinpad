@@ -179,6 +179,12 @@ unsigned long twinpad_client_take_line(twinpad_client* client, char* buffer,
     return static_cast<unsigned long>(line.size());
 }
 
+void twinpad_client_request_keyframe(twinpad_client* client) {
+    if (client == nullptr)
+        return;
+    client->impl.requestKeyframe();
+}
+
 void twinpad_client_set_hardware_encoder(twinpad_client* client, int enabled) {
     if (client == nullptr)
         return;

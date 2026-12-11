@@ -109,7 +109,7 @@ Y migrar Cemu en este CR al contrato C, conservando solo sus enganches.
 - [x] Tests added/updated (TEST-0291 a 53 comprobaciones)
 - [x] `testing/traceability.md` rows updated
 - [x] Indexes (`_index.md`) updated
-- [ ] Code change merged (`client-sdk` + `integrations/cemu`)
+- [x] Code change merged (`client-sdk` + `integrations/cemu`): el SDK expone `request_keyframe` y Cemu enlaza `twinpad-client` desde `src/Cafe/CMakeLists.txt` (`add_subdirectory` del SDK, sin tests del SDK en el build de Cemu) con `TwinpadClient` como fachada fina; se borran `Client/{Connect,Pipeline,Encoder,InputLoop}.cpp`, `Core/TwinpadTransport.*` y `Video/TwinpadH264.*`, y el codec base64url queda en `Core/TwinpadBase64.*`; `Cemu_release` compila y enlaza
 
 ## Changelog
 

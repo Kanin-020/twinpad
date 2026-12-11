@@ -83,6 +83,9 @@ public:
     // acotada con drop-old: el host la vacía en su bucle de frame.
     bool takeLine(std::string& out) const;
 
+    // Fuerza un IDR en el siguiente frame codificado (CR-051).
+    void requestKeyframe() { mForceIdr = true; }
+
     // Preferencia del backend por hardware (GUI del host). Cambiarla recrea el
     // encoder en el siguiente frame.
     void setHardwareEncoder(bool enabled);
