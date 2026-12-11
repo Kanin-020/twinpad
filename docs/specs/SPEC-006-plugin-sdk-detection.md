@@ -3,7 +3,7 @@
 |---|---|
 | ID | SPEC-006 |
 | Title | Detección de juego con SDK Twinpad (REQ-006) |
-| Version | 1.47.0 |
+| Version | 1.48.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-006 (AC-1..AC-7) |
@@ -164,9 +164,16 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
 - **R18.2 (CR-182):** el SDK cubre además la superficie que solo usaba Cemu, sin cambiar el wire ni el Servidor:
   - **Canal media binario 8426** (CR-054): handshake `game_media_start` y tramas con header de 32 bytes little-endian (magic `0x5457`, `gfn`, timestamp, `idr`, ancho, alto, longitud y formato 1 = H.264) seguidas de la access unit Annex B. Sin listener en 8426 el SDK emite `game_frame` NDJSON; si el canal se cae, vuelve solo a ese camino.
   - **Canal de audio 8422** (SPEC-005 R4/R8): `game_audio_start` con `rate` 48000, `channels` 2 y `sample_fmt` `s16le`; `game_audio_chunk` con `seq`, `ts` y `data` base64url troceado a 16 KiB; `game_audio_stop` al cerrar. Cola drop-old de 8 bloques y bloque mono intercalado a estéreo.
-  - **Canal genérico de líneas:** `send_line` para las demandas que solo conoce el host (`camera_request`, `keyboard_request`, `mic_request`, `rumble`) y `take_line` para las que el SDK no consume (`camera_frame`, `keyboard_input`, `amiibo_tag`, `video_stage_stats`, `mic_chunk`), con cola acotada drop-old de 64 líneas.
+  - **Canal genérico de líneas:** `send_line` para las demandas que solo conoce el host (`camera_request`, `keyboard_request`, `mic_request`, `rumble`) y `take_line` para las que el SDK no consume (`camera_frame`, `video_stage_stats`, `mic_chunk`; `keyboard_input` y `amiibo_tag` pasan a los canales propios de R18.3), con cola acotada drop-old de 64 líneas.
   - **`input_reset`** (CR-106): reinicia la serie de `seq` por jugador para que la sesión de input nueva no se descarte.
   - **Encoder por hardware** (VAAPI/NVENC/QSV/AMF/VideoToolbox) vía FFmpeg como primera opción y OpenH264 como fallback, con el bitrate de `video_config`; `set_hardware_encoder`/`hardware_encoder_active` y `request_keyframe` (IDR en el siguiente frame, CR-051) en la frontera C. Opcional en compilación (`TWINPAD_CLIENT_HARDWARE_ENCODER`): sin FFmpeg el SDK compila y codifica con OpenH264. El número de jugadores del contrato sube a 10, como el wire (CR-174).
+  Ver TEST-0291.
+- **R18.3 (CR-184):** el SDK cubre los canales genéricos de dispositivo, que dejan de ser responsabilidad de cada adaptador:
+  - **Teclado** (CR-044): `set_keyboard_demand` publica `keyboard_request` con el texto completo del form en base64url UTF-8 y `max_length` 1…4096, y lo reenvía al reconectar; `take_keyboard` entrega las transiciones `keyboard_input` validadas (acción `update`/`confirm`/`cancel`, texto solo con `update`, ≤ 2048 B y UTF-8 válido) en una FIFO de 8 con drop-old. `twinpad_client_build_keyboard_request_line` expone el mismo serializador.
+  - **NFC** (CR-126): `take_nfc` entrega el dato crudo de la lectura del teléfono validada desde el mensaje `amiibo_tag` del wire (UID de 14 hex minúscula y volcado NTAG215 de 540 B, del que se conservan los primeros 532 B). El canal se llama **NFC** en el SDK porque el dato es genérico; el wire no cambia para Android ni para el Servidor.
+  - **Rumble** (CR-033): `publish_rumble` serializa `rumble` con 0…120 B (0 = parar).
+  - **`video_stage_stats`** (SPEC-002 R26): `build_stats_line` serializa la geometría y los fragmentos `stages`/`events` que el host calcula en sus propias etapas.
+  `take_line` deja de devolver `keyboard_input` y `amiibo_tag`; ambos los consume el SDK.
   Ver TEST-0291.
 
 ## 12. Contracts
@@ -175,7 +182,7 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
 |---|---|---|
 | Campos del anuncio y selección (`game_select`/`game_selected`/`games_available`) | este documento §4/§12 | NDJSON estricto; selección obsoleta conserva fuente viva y retorna lista |
 | Canal IPC SDK ↔ Servidor | este documento §4/§12; ADR-008; CR-015 para metadata H.264 | local al PC; medios Plugin→Servidor y snapshot input Servidor→Plugin |
-| SDK de integración (CR-180/CR-181/CR-182/CR-183) | `client-sdk/include/twinpad_client.h`; ADR-012 | C ABI 1; el host solo aporta enganches; media 8426, audio 8422, líneas del host y la cola del micrófono dentro; el SDK entrega el dato crudo y el plugin lo adapta a su formato; wire sin cambios |
+| SDK de integración (CR-180/CR-181/CR-182/CR-183/CR-184) | `client-sdk/include/twinpad_client.h`; ADR-012 | C ABI 1; el host solo aporta enganches; media 8426, audio 8422, líneas del host, la cola del micrófono y los canales de teclado, NFC, rumble y `video_stage_stats` dentro; el SDK entrega el dato crudo y el plugin lo adapta a su formato; wire sin cambios |
 | Reparto de jugadores (CR-174) | este documento §4/§11 R16 | `player` 1..10 solo Servidor→Plugin; `seq` por jugador; Android→Servidor sin el campo |
 | Consulta de QR de integraciones host ↔ Servidor | Servidor PC / Decky (CR-007/CR-009/CR-119) | TCP 127.0.0.1:8423; petición `GET_QR\n`, respuesta NDJSON `{uri, modules, cemu_live}`; Cemu no la consume |
 | Streams que el juego alimenta | SPEC-003 (video), SPEC-005 (audio) | referenciados |
@@ -287,6 +294,7 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9 con sus triggers,
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.48.0 | 2026-12-10 | Owner + Buffy (agente) (CR-184) | §11 R18.3/§12: el SDK valida y serializa el teclado (`keyboard_request`/`keyboard_input`), el NFC (`amiibo_tag` del wire, canal `nfc` en el SDK), el rumble y `video_stage_stats`; `take_line` deja de servirlos y Cemu borra su canal de teclado; TEST-0291/TEST-0110/TEST-0223 |
 | 1.47.0 | 2026-12-10 | Owner + Buffy (agente) (CR-183) | §11 R18.1/§12: `twinpad_client_mic_pending` expone el dato crudo de la cola del micrófono y Cemu borra su canal duplicado conservando su colchón y su fallback; TEST-0291 |
 | 1.46.0 | 2026-12-10 | Owner + Buffy (agente) (CR-182) | §11 R18.2/§12/§16: el SDK cubre el canal media binario 8426, el audio del juego 8422, el canal genérico de líneas, `input_reset` y el encoder por hardware con fallback OpenH264; jugadores del contrato a 10; TEST-0291 |
 | 1.45.0 | 2026-12-10 | Owner + Buffy (agente) (CR-181) | §11 R18.1/§16: el SDK cubre el snapshot completo (`player`, `seq`, botones con nombre, d-pad con neutro, táctil e inercia), la demanda y lectura de micrófono y la telemetría; posición-independiente para plugins `dlopen`; RetroArch, Dusklight y Eden Duo migrados y sin copia propia; TEST-0291 |

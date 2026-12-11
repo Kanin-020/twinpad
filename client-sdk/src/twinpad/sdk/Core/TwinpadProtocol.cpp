@@ -765,6 +765,270 @@ bool ParseMicChunk(std::string_view line, std::vector<int16_t>& out) {
     return true;
 }
 
+
+// ---- Canales genéricos de dispositivo (CR-184) ------------------------------
+
+namespace {
+
+bool IsLowerHex(std::string_view text) {
+    for (const char c : text) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// UTF-8 válido (sin sobrelargos, sin surrogates, sin truncar): el texto del
+// teclado llega así desde Android y el host lo aplica a su form.
+bool IsValidUtf8(std::string_view text) {
+    size_t index = 0;
+    while (index < text.size()) {
+        const unsigned char first = static_cast<unsigned char>(text[index]);
+        size_t extra = 0;
+        uint32_t code = 0;
+        if (first < 0x80) {
+            ++index;
+            continue;
+        } else if ((first & 0xE0) == 0xC0) {
+            extra = 1;
+            code = first & 0x1F;
+            if (code < 0x2) {
+                return false;
+            }
+        } else if ((first & 0xF0) == 0xE0) {
+            extra = 2;
+            code = first & 0x0F;
+        } else if ((first & 0xF8) == 0xF0) {
+            extra = 3;
+            code = first & 0x07;
+        } else {
+            return false;
+        }
+        if (index + extra >= text.size()) {
+            return false;
+        }
+        for (size_t offset = 1; offset <= extra; ++offset) {
+            const unsigned char next = static_cast<unsigned char>(text[index + offset]);
+            if ((next & 0xC0) != 0x80) {
+                return false;
+            }
+            code = (code << 6) | (next & 0x3F);
+        }
+        if ((extra == 2 && code < 0x800) || (extra == 3 && code < 0x10000) ||
+            code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
+            return false;
+        }
+        index += extra + 1;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool ParseKeyboardInput(std::string_view line, KeyboardInput& out) {
+    Scanner scanner(line);
+    if (!scanner.accept('{')) {
+        return false;
+    }
+
+    bool haveType = false;
+    bool haveAction = false;
+    bool haveText = false;
+    KeyboardAction action = KeyboardAction::Update;
+    std::string encoded;
+
+    bool first = true;
+    for (;;) {
+        if (scanner.accept('}')) {
+            break;
+        }
+        if (!first && !scanner.accept(',')) {
+            return false;
+        }
+        first = false;
+
+        std::string key;
+        if (!scanner.parseString(key) || !scanner.accept(':')) {
+            return false;
+        }
+        if (key == "type") {
+            std::string type;
+            if (!scanner.parseString(type) || type != "keyboard_input" || haveType) {
+                return false;
+            }
+            haveType = true;
+        } else if (key == "action") {
+            std::string name;
+            if (haveAction || !scanner.parseString(name)) {
+                return false;
+            }
+            if (name == "update") {
+                action = KeyboardAction::Update;
+            } else if (name == "confirm") {
+                action = KeyboardAction::Confirm;
+            } else if (name == "cancel") {
+                action = KeyboardAction::Cancel;
+            } else {
+                return false;
+            }
+            haveAction = true;
+        } else if (key == "text") {
+            if (haveText || !scanner.parseString(encoded)) {
+                return false;
+            }
+            haveText = true;
+        } else {
+            // deny_unknown_fields: el Servidor cerraría el canal por esto.
+            return false;
+        }
+    }
+
+    if (!scanner.atEnd() || !haveType || !haveAction || !haveText) {
+        return false;
+    }
+    if (action != KeyboardAction::Update) {
+        if (!encoded.empty()) {
+            return false;
+        }
+        out.action = action;
+        out.textUtf8.clear();
+        return true;
+    }
+
+    // El texto del form viaja completo en base64url (≤ 2048 B; vacío es válido).
+    std::vector<uint8_t> decoded;
+    if (!DecodeBase64Url(encoded, decoded) || decoded.size() > 2048) {
+        return false;
+    }
+    const std::string_view text{reinterpret_cast<const char*>(decoded.data()), decoded.size()};
+    if (!IsValidUtf8(text)) {
+        return false;
+    }
+    out.action = action;
+    out.textUtf8.assign(text);
+    return true;
+}
+
+std::string BuildKeyboardRequestLine(bool on, std::string_view textUtf8, unsigned maxLength) {
+    if (!on) {
+        return "{\"type\":\"keyboard_request\",\"on\":false}";
+    }
+    unsigned clamped = maxLength;
+    if (clamped < 1) {
+        clamped = 1;
+    } else if (clamped > 4096) {
+        clamped = 4096;
+    }
+    return std::string("{\"type\":\"keyboard_request\",\"on\":true,\"text\":\"") +
+        Base64UrlEncode(reinterpret_cast<const uint8_t*>(textUtf8.data()), textUtf8.size()) +
+        "\",\"max_length\":" + std::to_string(clamped) + "}";
+}
+
+bool ParseNfcTag(std::string_view line, NfcTag& out) {
+    Scanner scanner(line);
+    if (!scanner.accept('{')) {
+        return false;
+    }
+
+    bool haveType = false;
+    bool havePresent = false;
+    bool present = false;
+    bool haveUid = false;
+    bool haveData = false;
+    std::string uid;
+    std::vector<uint8_t> dump;
+
+    bool first = true;
+    for (;;) {
+        if (scanner.accept('}')) {
+            break;
+        }
+        if (!first && !scanner.accept(',')) {
+            return false;
+        }
+        first = false;
+
+        std::string key;
+        if (!scanner.parseString(key) || !scanner.accept(':')) {
+            return false;
+        }
+        if (key == "type") {
+            std::string type;
+            if (!scanner.parseString(type) || type != "amiibo_tag" || haveType) {
+                return false;
+            }
+            haveType = true;
+        } else if (key == "present") {
+            if (havePresent || !scanner.parseBool(present)) {
+                return false;
+            }
+            havePresent = true;
+        } else if (key == "uid") {
+            if (haveUid || !scanner.parseString(uid)) {
+                return false;
+            }
+            haveUid = true;
+        } else if (key == "data") {
+            std::string encoded;
+            // 540 B en base64url nunca pasan de 720 caracteres.
+            if (haveData || !scanner.parseString(encoded) || encoded.size() > 720 ||
+                !DecodeBase64Url(encoded, dump)) {
+                return false;
+            }
+            haveData = true;
+        } else {
+            return false;
+        }
+    }
+
+    if (!scanner.atEnd() || !haveType || !havePresent) {
+        return false;
+    }
+    if (!present) {
+        // `present:false` va exactamente sin `uid` ni `data`.
+        if (haveUid || haveData) {
+            return false;
+        }
+        out = NfcTag{};
+        return true;
+    }
+    if (!haveUid || !haveData || uid.size() != 14 || !IsLowerHex(uid) ||
+        dump.size() != 540) {
+        return false;
+    }
+
+    out = NfcTag{};
+    out.present = true;
+    out.uid = std::move(uid);
+    std::copy_n(dump.begin(), out.data.size(), out.data.begin());
+    return true;
+}
+
+std::string BuildRumbleLine(const uint8_t* pattern, size_t length) {
+    if (length > 120 || (pattern == nullptr && length != 0)) {
+        return {};
+    }
+    return std::string("{\"type\":\"rumble\",\"length\":") + std::to_string(length) +
+        ",\"data\":\"" + Base64UrlEncode(pattern, length) + "\"}";
+}
+
+std::string BuildStatsLine(unsigned long windowMs, bool hardwareActive, unsigned inWidth,
+    unsigned inHeight, unsigned outWidth, unsigned outHeight, std::string_view stagesJson,
+    std::string_view eventsJson) {
+    std::string line = "{\"type\":\"video_stage_stats\",";
+    line += "\"window_ms\":" + std::to_string(windowMs);
+    line += ",\"hw\":" + std::string(hardwareActive ? "true" : "false");
+    line += ",\"in_w\":" + std::to_string(inWidth);
+    line += ",\"in_h\":" + std::to_string(inHeight);
+    line += ",\"out_w\":" + std::to_string(outWidth);
+    line += ",\"out_h\":" + std::to_string(outHeight);
+    line += ",\"stages\":[" + std::string(stagesJson) + "]";
+    line += ",\"events\":[" + std::string(eventsJson) + "]";
+    line += '}';
+    return line;
+}
+
 std::string BuildMediaStartLine(std::string_view gameId) {
     return "{\"type\":\"game_media_start\",\"game_id\":\"" + std::string(gameId) + "\"}";
 }

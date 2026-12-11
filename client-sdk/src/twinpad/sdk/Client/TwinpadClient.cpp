@@ -23,6 +23,9 @@ constexpr int kIdleWaitMs = 15;
 // Cola de líneas del host: acotada y drop-old. Un host que no drene (Cemu sin
 // ventana de cámara, por ejemplo) no puede hacer crecer la memoria.
 constexpr size_t kMaxHostLines = 64;
+// CR-184: transiciones de teclado y lecturas NFC pendientes (drop-old).
+constexpr size_t kMaxKeyboardPending = 8;
+constexpr size_t kMaxNfcPending = 8;
 // Bloques de audio pendientes (~20 ms cada uno a 48 kHz).
 constexpr size_t kMaxAudioBlocks = 8;
 // Tamaño máximo de un `game_audio_chunk` antes de base64 (CR-027).
@@ -109,6 +112,48 @@ size_t Client::micPending() const {
     return mMic.available();
 }
 
+void Client::setKeyboardDemand(bool on, std::string_view textUtf8, unsigned maxLength) {
+    {
+        std::lock_guard lock{mKeyboardDemandMutex};
+        mKeyboardOn = on;
+        if (on) {
+            mKeyboardTextUtf8.assign(textUtf8);
+            mKeyboardMaxLength = maxLength;
+        }
+    }
+    mKeyboardKnown = true;
+    ++mKeyboardVersion;
+    mWake.notify_one();
+}
+
+bool Client::takeKeyboard(KeyboardInput& out) const {
+    std::lock_guard lock{mKeyboardQueueMutex};
+    if (mKeyboardQueue.empty()) {
+        return false;
+    }
+    out = std::move(mKeyboardQueue.front());
+    mKeyboardQueue.pop_front();
+    return true;
+}
+
+bool Client::takeNfc(NfcTag& out) const {
+    std::lock_guard lock{mNfcQueueMutex};
+    if (mNfcQueue.empty()) {
+        return false;
+    }
+    out = std::move(mNfcQueue.front());
+    mNfcQueue.pop_front();
+    return true;
+}
+
+bool Client::publishRumble(const uint8_t* pattern, size_t length) {
+    std::string line = BuildRumbleLine(pattern, length);
+    if (line.empty()) {
+        return false;
+    }
+    return sendLine(std::move(line));
+}
+
 bool Client::publishAudio(const int16_t* samples, size_t samplesPerChannel, unsigned channels) {
     if (!mConnected.load() || samples == nullptr || samplesPerChannel == 0 || channels == 0) {
         return false;
@@ -185,6 +230,14 @@ void Client::resetConnectionState() {
         std::lock_guard hostLines{mLinesMutex};
         mHostLines.clear();
     }
+    {
+        std::lock_guard keyboardLock{mKeyboardQueueMutex};
+        mKeyboardQueue.clear();
+    }
+    {
+        std::lock_guard nfcLock{mNfcQueueMutex};
+        mNfcQueue.clear();
+    }
     	std::lock_guard lock{mMutex};
 	// Sin conexión no hay demanda vigente: el pad virtual se limpia en el
 	// llamador y el teléfono no reanuda con una pulsación vieja.
@@ -206,6 +259,7 @@ void Client::workerMain() {
     uint64_t audioSeq = 0;
     // -1 = todavía no se envió el estado; al reconectar se reenvía.
     int micSent = -1;
+    unsigned keyboardSent = 0;
     auto nextAttempt = std::chrono::steady_clock::now();
     auto nextExtraAttempt = nextAttempt;
 
@@ -251,6 +305,7 @@ void Client::workerMain() {
             // (SPEC-003 §4), no por proceso.
             gfn = 0;
             micSent = -1;
+            keyboardSent = 0;
             lines.clear();
             // Conexión nueva = el cliente que entra necesita SPS/PPS y un IDR.
             mForceIdr = true;
@@ -272,6 +327,19 @@ void Client::workerMain() {
                 outbox += BuildMicRequestLine(wanted != 0);
                 outbox.push_back('\n');
                 micSent = wanted;
+            }
+        }
+
+        // CR-184: demanda de teclado del juego. Se reenvía al cambiar y al
+        // reconectar, con el texto vigente del form (el Servidor la coalesce).
+        if (mKeyboardKnown.load() && outbox.size() < kMaxOutboxBytes) {
+            const unsigned version = mKeyboardVersion.load();
+            if (version != 0 && version != keyboardSent) {
+                std::lock_guard lock{mKeyboardDemandMutex};
+                outbox += BuildKeyboardRequestLine(mKeyboardOn, mKeyboardTextUtf8,
+                    mKeyboardMaxLength);
+                outbox.push_back('\n');
+                keyboardSent = version;
             }
         }
 
@@ -401,6 +469,26 @@ void Client::workerMain() {
                         // Encoder nuevo ⇒ el cliente necesita SPS/PPS y un IDR.
                         mForceIdr = true;
                     }
+                    continue;
+                }
+                // CR-184: transición del teclado del IME a la cola del host.
+                KeyboardInput key;
+                if (ParseKeyboardInput(line, key)) {
+                    std::lock_guard queueLock{mKeyboardQueueMutex};
+                    if (mKeyboardQueue.size() >= kMaxKeyboardPending) {
+                        mKeyboardQueue.pop_front();
+                    }
+                    mKeyboardQueue.push_back(std::move(key));
+                    continue;
+                }
+                // CR-184: lectura NFC validada a la cola del host.
+                NfcTag tag;
+                if (ParseNfcTag(line, tag)) {
+                    std::lock_guard queueLock{mNfcQueueMutex};
+                    if (mNfcQueue.size() >= kMaxNfcPending) {
+                        mNfcQueue.pop_front();
+                    }
+                    mNfcQueue.push_back(std::move(tag));
                     continue;
                 }
                 // CR-175: PCM del micrófono del teléfono; solo se conserva con

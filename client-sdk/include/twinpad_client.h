@@ -143,6 +143,57 @@ TWINPAD_CLIENT_API unsigned twinpad_client_read_mic(twinpad_client* client,
  * p. ej. para caer al micrófono local cuando el teléfono deja de enviar. */
 TWINPAD_CLIENT_API unsigned long twinpad_client_mic_pending(const twinpad_client* client);
 
+/* ---- Canales genéricos de dispositivo (CR-184) --------------------------- */
+
+/* Acciones de `keyboard_input`. */
+#define TWINPAD_KEYBOARD_UPDATE 1
+#define TWINPAD_KEYBOARD_CONFIRM 2
+#define TWINPAD_KEYBOARD_CANCEL 3
+
+/* Demanda del teclado del juego (`keyboard_request`, CR-044). `text_utf8` es el
+ * texto vigente del form y `max_length` 1…4096; el SDK lo serializa en base64url
+ * y lo reenvía al reconectar. Con `on` = 0, `text_utf8` se ignora. */
+TWINPAD_CLIENT_API void twinpad_client_set_keyboard_demand(twinpad_client* client, int on,
+    const char* text_utf8, unsigned text_len, unsigned max_length);
+
+typedef struct twinpad_keyboard_input {
+    int action;               /* TWINPAD_KEYBOARD_UPDATE/CONFIRM/CANCEL */
+    unsigned char text[2049]; /* UTF-8 del form; solo con `update` */
+} twinpad_keyboard_input;
+
+/* Siguiente `keyboard_input` (FIFO de 8, drop-old). Devuelve 1 si había uno. */
+TWINPAD_CLIENT_API int twinpad_client_take_keyboard(twinpad_client* client,
+    twinpad_keyboard_input* out);
+
+/* Línea `keyboard_request` canónica, sin `\n`, copiada en `buffer` (con NUL).
+ * Devuelve los bytes escritos sin el NUL, o 0 si no cabe. */
+TWINPAD_CLIENT_API unsigned long twinpad_client_build_keyboard_request_line(int on,
+    const char* text_utf8, unsigned text_len, unsigned max_length, char* buffer,
+    unsigned long capacity);
+
+/* Lectura NFC del teléfono (mensaje `amiibo_tag` del wire, CR-126). El SDK
+ * valida el mensaje y entrega el dato crudo; el host lo adapta a su HLE. */
+typedef struct twinpad_nfc_tag {
+    int present;             /* 0 = tag retirado */
+    char uid[15];            /* 14 hex minúscula del UID NTAG215 */
+    unsigned char data[532]; /* primeros 532 B del volcado de 540 B */
+} twinpad_nfc_tag;
+
+/* Siguiente lectura NFC (FIFO de 8, drop-old). Devuelve 1 si había una. */
+TWINPAD_CLIENT_API int twinpad_client_take_nfc(twinpad_client* client, twinpad_nfc_tag* out);
+
+/* Vibración del juego (`rumble`, CR-033): `length` 0…120, 0 = parar. Devuelve 1
+ * si se encoló, 0 sin conexión o con un patrón fuera de rango. */
+TWINPAD_CLIENT_API int twinpad_client_publish_rumble(twinpad_client* client,
+    const void* pattern, unsigned length);
+
+/* Línea `video_stage_stats` (SPEC-002 R26): el host aporta sus fragmentos JSON
+ * de etapas/eventos y su geometría; el SDK la serializa. Devuelve los bytes
+ * escritos sin el NUL, o 0 si no cabe. */
+TWINPAD_CLIENT_API unsigned long twinpad_client_build_stats_line(unsigned long window_ms,
+    int hardware_active, unsigned in_w, unsigned in_h, unsigned out_w, unsigned out_h,
+    const char* stages_json, const char* events_json, char* buffer, unsigned long capacity);
+
 /* Canales de Cemu (SPEC-006 §7 R12): audio del juego hacia el canal 8422.
  * `samples_per_channel` en la tasa de la sesión (48 kHz); `channels` 1 o 2. El
  * bloque se intercala a estéreo s16 LE y el hilo de red lo trocea. Devuelve 0

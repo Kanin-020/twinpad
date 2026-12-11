@@ -263,6 +263,29 @@ void test_host_lines() {
     // CR-182 (CR-051): pedir IDR sin conexión es inocuo y no rompe la frontera.
     twinpad_client_request_keyframe(client);
     twinpad_client_request_keyframe(nullptr);
+    // CR-184: sin conexión los canales de dispositivo no entregan ni encolan.
+    const uint8_t pattern[3] = {1, 2, 3};
+    twinpad_keyboard_input keyboard{};
+    twinpad_nfc_tag nfc{};
+    expect(twinpad_client_take_keyboard(client, &keyboard) == 0 &&
+            twinpad_client_take_keyboard(nullptr, &keyboard) == 0 &&
+            twinpad_client_take_keyboard(client, nullptr) == 0,
+        "sin conexión no hay keyboard_input (y la frontera acepta NULL)");
+    expect(twinpad_client_take_nfc(client, &nfc) == 0 &&
+            twinpad_client_take_nfc(nullptr, &nfc) == 0,
+        "sin conexión no hay lectura NFC (y la frontera acepta NULL)");
+    expect(twinpad_client_publish_rumble(client, pattern, 3) == 0 &&
+            twinpad_client_publish_rumble(nullptr, pattern, 3) == 0 &&
+            twinpad_client_publish_rumble(client, nullptr, 121) == 0,
+        "el rumble sin conexión no encola y rechaza patrones fuera de rango");
+    char lineBuffer[512];
+    expect(twinpad_client_build_keyboard_request_line(1, "hola", 4, 24, lineBuffer,
+               sizeof(lineBuffer)) > 0 && std::string(lineBuffer).find("aG9sYQ") != std::string::npos,
+        "la línea de teclado se puede construir por la frontera");
+    expect(twinpad_client_build_stats_line(5000, 0, 320, 240, 320, 240, "", "",
+               lineBuffer, sizeof(lineBuffer)) > 0 &&
+            std::string(lineBuffer).rfind("{\"type\":\"video_stage_stats\"", 0) == 0,
+        "la línea de video_stage_stats se puede construir por la frontera");
     twinpad_client_destroy(client);
 }
 
@@ -337,6 +360,88 @@ void test_h264_encoder() {
     expect(!encoder.hardwareActive(), "la preferencia CPU deja el backend hardware inactivo");
 }
 
+
+// CR-184: canales genéricos de dispositivo (teclado, NFC y rumble) y la línea
+// `video_stage_stats`. El SDK valida y serializa; el host adapta al formato de
+// su emulador.
+void test_device_channels() {
+    expect(twinpad::sdk::BuildKeyboardRequestLine(false, "", 0) ==
+            "{\"type\":\"keyboard_request\",\"on\":false}",
+        "keyboard_request off sin campos extra");
+    expect(twinpad::sdk::BuildKeyboardRequestLine(true, "hola", 24) ==
+            "{\"type\":\"keyboard_request\",\"on\":true,\"text\":\"aG9sYQ\",\"max_length\":24}",
+        "keyboard_request on con el texto en base64url y el techo");
+
+    twinpad::sdk::KeyboardInput key;
+    expect(twinpad::sdk::ParseKeyboardInput(
+               "{\"type\":\"keyboard_input\",\"action\":\"update\",\"text\":\"aG9sYQ\"}", key) &&
+            key.action == twinpad::sdk::KeyboardAction::Update && key.textUtf8 == "hola",
+        "keyboard_input update decodifica el texto UTF-8 del form");
+    expect(twinpad::sdk::ParseKeyboardInput(
+               "{\"type\":\"keyboard_input\",\"action\":\"update\",\"text\":\"\"}", key) &&
+            key.action == twinpad::sdk::KeyboardAction::Update && key.textUtf8.empty(),
+        "keyboard_input update vacío borra el form");
+    expect(twinpad::sdk::ParseKeyboardInput(
+               "{\"type\":\"keyboard_input\",\"action\":\"confirm\",\"text\":\"\"}", key) &&
+            key.action == twinpad::sdk::KeyboardAction::Confirm,
+        "keyboard_input confirm sin texto");
+    expect(!twinpad::sdk::ParseKeyboardInput(
+               "{\"type\":\"keyboard_input\",\"action\":\"confirm\",\"text\":\"aG9sYQ\"}", key),
+        "confirm con texto = línea inválida");
+    expect(!twinpad::sdk::ParseKeyboardInput(
+               "{\"type\":\"keyboard_input\",\"action\":\"paste\",\"text\":\"\"}", key),
+        "acción desconocida = línea inválida");
+    expect(!twinpad::sdk::ParseKeyboardInput(
+               "{\"type\":\"keyboard_input\",\"action\":\"update\"}", key),
+        "keyboard_input sin text = línea inválida");
+
+    // NFC: el wire lo llama `amiibo_tag`; el SDK entrega el dato crudo.
+    std::vector<uint8_t> dump(540, 0x5A);
+    const std::string encoded =
+        twinpad::sdk::Base64UrlEncode(dump.data(), dump.size());
+    const std::string tagLine = "{\"type\":\"amiibo_tag\",\"present\":true,"
+        "\"uid\":\"0415aabbccddee\",\"data\":\"" + encoded + "\"}";
+    twinpad::sdk::NfcTag tag;
+    expect(twinpad::sdk::ParseNfcTag(tagLine, tag) && tag.present &&
+            tag.uid == "0415aabbccddee" && tag.data[0] == 0x5A && tag.data[531] == 0x5A,
+        "NFC presente con UID y volcado validados (532 B útiles)");
+    expect(twinpad::sdk::ParseNfcTag(
+               "{\"type\":\"amiibo_tag\",\"present\":false}", tag) && !tag.present,
+        "NFC retirado sin uid ni data");
+    expect(!twinpad::sdk::ParseNfcTag(
+               "{\"type\":\"amiibo_tag\",\"present\":false,\"uid\":\"0415aabbccddee\"}", tag),
+        "present:false con uid = línea inválida");
+    expect(!twinpad::sdk::ParseNfcTag(
+               "{\"type\":\"amiibo_tag\",\"present\":true,\"uid\":\"0415AABBCCDDEE\","
+               "\"data\":\"" + encoded + "\"}", tag),
+        "UID en mayúsculas = línea inválida");
+    expect(!twinpad::sdk::ParseNfcTag(
+               "{\"type\":\"amiibo_tag\",\"present\":true,\"uid\":\"0415aabbccddee\","
+               "\"data\":\"" +
+               twinpad::sdk::Base64UrlEncode(dump.data(), dump.size() - 1) + "\"}", tag),
+        "volcado corto = línea inválida");
+    expect(!twinpad::sdk::ParseNfcTag(tagLine.substr(0, tagLine.size() - 1) + ",\"x\":1}", tag),
+        "campo desconocido en amiibo_tag = línea inválida");
+
+    const uint8_t pattern[3] = {1, 2, 3};
+    expect(twinpad::sdk::BuildRumbleLine(pattern, sizeof(pattern)) ==
+            "{\"type\":\"rumble\",\"length\":3,\"data\":\"AQID\"}",
+        "rumble con el patrón en base64url");
+    expect(twinpad::sdk::BuildRumbleLine(nullptr, 0) ==
+            "{\"type\":\"rumble\",\"length\":0,\"data\":\"\"}",
+        "rumble de longitud 0 detiene la vibración");
+    expect(twinpad::sdk::BuildRumbleLine(pattern, 121).empty(),
+        "rumble de más de 120 bytes se rechaza");
+
+    expect(twinpad::sdk::BuildStatsLine(5000, true, 1920, 1080, 1280, 720,
+               "{\"stage\":\"scale\",\"count\":1,\"avg_us\":2,\"max_us\":3}", "") ==
+            "{\"type\":\"video_stage_stats\",\"window_ms\":5000,\"hw\":true,"
+            "\"in_w\":1920,\"in_h\":1080,\"out_w\":1280,\"out_h\":720,"
+            "\"stages\":[{\"stage\":\"scale\",\"count\":1,\"avg_us\":2,\"max_us\":3}],"
+            "\"events\":[]}",
+        "video_stage_stats con los fragmentos del host");
+}
+
 }  // namespace
 
 int main() {
@@ -347,6 +452,7 @@ int main() {
     test_frontier();
     test_media_channel();
     test_host_lines();
+    test_device_channels();
     test_h264_encoder();
 
     std::printf("%s\n", failures == 0 ? "OK. SDK de integración" : "FALLOS");

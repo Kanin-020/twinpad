@@ -69,6 +69,17 @@ public:
     size_t readMic(int16_t* samples, size_t count, unsigned rate);
     size_t micPending() const;
 
+    // CR-184: demanda del teclado del juego. `textUtf8` es el texto vigente del
+    // form; el SDK lo serializa en base64url dentro de `keyboard_request` y lo
+    // reenvía al reconectar. `maxLength` 1…4096.
+    void setKeyboardDemand(bool on, std::string_view textUtf8, unsigned maxLength);
+    // CR-184: transiciones `keyboard_input` (FIFO cap 8, drop-old).
+    bool takeKeyboard(KeyboardInput& out) const;
+    // CR-184: lectura NFC validada (`amiibo_tag` del wire; FIFO cap 8).
+    bool takeNfc(NfcTag& out) const;
+    // CR-184: `rumble` del juego hacia el teléfono (0…120 B; 0 = parar).
+    bool publishRumble(const uint8_t* pattern, size_t length);
+
     // CR-027/CR-030: audio del juego hacia el canal 8422. `samplesPerChannel` en
     // la tasa de la sesión (48 kHz); el bloque se intercala a estéreo s16 LE y se
     // trocea en el hilo de red. Drop-old de 8 bloques si el socket no drena.
@@ -137,6 +148,19 @@ private:
     // Audio pendiente: bloques estéreo s16 ya intercalados.
     mutable std::mutex mAudioMutex;
     std::deque<std::vector<int16_t>> mAudioQueue;
+
+    // CR-184: demanda de teclado (texto vigente) y su versión para reenviar.
+    mutable std::mutex mKeyboardDemandMutex;
+    std::string mKeyboardTextUtf8;
+    unsigned mKeyboardMaxLength = 0;
+    bool mKeyboardOn = false;
+    std::atomic<bool> mKeyboardKnown{false};
+    std::atomic<unsigned> mKeyboardVersion{0};
+    // CR-184: transiciones de teclado y lecturas NFC pendientes (drop-old).
+    mutable std::mutex mKeyboardQueueMutex;
+    mutable std::deque<KeyboardInput> mKeyboardQueue;
+    mutable std::mutex mNfcQueueMutex;
+    mutable std::deque<NfcTag> mNfcQueue;
 
     // CR-175: demanda de micrófono y cola alimentada por `mic_chunk`.
     MicBuffer mMic;

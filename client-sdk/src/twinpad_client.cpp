@@ -7,7 +7,9 @@
 #include "twinpad/sdk/Client/TwinpadClient.h"
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
 
+#include <algorithm>
 #include <cstring>
+#include <string_view>
 #include <memory>
 #include <string>
 #include <utility>
@@ -154,6 +156,81 @@ unsigned twinpad_client_read_mic(twinpad_client* client, int16_t* samples, unsig
     if (client == nullptr || samples == nullptr || count == 0)
         return 0;
     return static_cast<unsigned>(client->impl.readMic(samples, count, rate));
+}
+
+void twinpad_client_set_keyboard_demand(twinpad_client* client, int on,
+    const char* text_utf8, unsigned text_len, unsigned max_length) {
+    if (client == nullptr) {
+        return;
+    }
+    const std::string_view text =
+        (on != 0 && text_utf8 != nullptr) ? std::string_view(text_utf8, text_len) : std::string_view{};
+    client->impl.setKeyboardDemand(on != 0, text, max_length);
+}
+
+int twinpad_client_take_keyboard(twinpad_client* client, twinpad_keyboard_input* out) {
+    if (client == nullptr || out == nullptr) {
+        return 0;
+    }
+    twinpad::sdk::KeyboardInput input;
+    if (!client->impl.takeKeyboard(input)) {
+        return 0;
+    }
+    std::memset(out, 0, sizeof(*out));
+    out->action = static_cast<int>(input.action);
+    const size_t size = std::min(input.textUtf8.size(), sizeof(out->text) - 1);
+    std::memcpy(out->text, input.textUtf8.data(), size);
+    return 1;
+}
+
+unsigned long twinpad_client_build_keyboard_request_line(int on,
+    const char* text_utf8, unsigned text_len, unsigned max_length, char* buffer,
+    unsigned long capacity) {
+    const std::string_view text = (on != 0 && text_utf8 != nullptr)
+        ? std::string_view(text_utf8, text_len) : std::string_view{};
+    const std::string line = twinpad::sdk::BuildKeyboardRequestLine(on != 0, text, max_length);
+    if (buffer == nullptr || capacity <= line.size()) {
+        return 0;
+    }
+    std::memcpy(buffer, line.data(), line.size());
+    buffer[line.size()] = '\0';
+    return static_cast<unsigned long>(line.size());
+}
+
+int twinpad_client_take_nfc(twinpad_client* client, twinpad_nfc_tag* out) {
+    if (client == nullptr || out == nullptr) {
+        return 0;
+    }
+    twinpad::sdk::NfcTag tag;
+    if (!client->impl.takeNfc(tag)) {
+        return 0;
+    }
+    std::memset(out, 0, sizeof(*out));
+    out->present = tag.present ? 1 : 0;
+    std::memcpy(out->uid, tag.uid.data(), std::min(tag.uid.size(), sizeof(out->uid) - 1));
+    std::memcpy(out->data, tag.data.data(), tag.data.size());
+    return 1;
+}
+
+int twinpad_client_publish_rumble(twinpad_client* client, const void* pattern, unsigned length) {
+    if (client == nullptr || length > 120 || (pattern == nullptr && length != 0)) {
+        return 0;
+    }
+    return client->impl.publishRumble(static_cast<const uint8_t*>(pattern), length) ? 1 : 0;
+}
+
+unsigned long twinpad_client_build_stats_line(unsigned long window_ms, int hardware_active,
+    unsigned in_w, unsigned in_h, unsigned out_w, unsigned out_h, const char* stages_json,
+    const char* events_json, char* buffer, unsigned long capacity) {
+    const std::string line = twinpad::sdk::BuildStatsLine(window_ms, hardware_active != 0,
+        in_w, in_h, out_w, out_h, stages_json != nullptr ? stages_json : "",
+        events_json != nullptr ? events_json : "");
+    if (buffer == nullptr || capacity <= line.size()) {
+        return 0;
+    }
+    std::memcpy(buffer, line.data(), line.size());
+    buffer[line.size()] = '\0';
+    return static_cast<unsigned long>(line.size());
 }
 
 int twinpad_client_publish_audio(twinpad_client* client, const int16_t* samples,

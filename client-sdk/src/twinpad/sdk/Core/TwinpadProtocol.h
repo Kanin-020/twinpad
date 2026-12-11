@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -149,6 +150,45 @@ std::string BuildMicRequestLine(bool on);
 // Parseo estricto de una línea `mic_chunk` (sin `\n`): `samples` 32…32000 a
 // 32 kHz y `data` base64url con exactamente el doble de bytes que muestras.
 bool ParseMicChunk(std::string_view line, std::vector<int16_t>& out);
+
+// ---- Canales genéricos de dispositivo (CR-184) ------------------------------
+
+// Acción de un `keyboard_input` del wire (SPEC-006 §4, CR-044).
+enum class KeyboardAction : int { Update = 1, Confirm = 2, Cancel = 3 };
+
+struct KeyboardInput {
+    KeyboardAction action = KeyboardAction::Update;
+    std::string textUtf8;  // solo `update`; vacío borra el form (≤ 2048 B)
+};
+
+// Parseo estricto de `keyboard_input`: `action` conocida, `text` base64url
+// UTF-8 solo con `update` (≤ 2048 B) y vacío exacto con `confirm`/`cancel`.
+bool ParseKeyboardInput(std::string_view line, KeyboardInput& out);
+
+// Línea `keyboard_request` canónica: `on` sin campos extra; con `on`, `text`
+// en base64url UTF-8 y `max_length` 1…4096.
+std::string BuildKeyboardRequestLine(bool on, std::string_view textUtf8, unsigned maxLength);
+
+// Lectura NFC del teléfono (`amiibo_tag` en el wire, CR-126): `present` exacto;
+// con `present`, UID NTAG215 de 14 hex minúscula y volcado de 540 B, del que se
+// conservan los primeros 532 B que consume el HLE del host.
+struct NfcTag {
+    bool present = false;
+    std::string uid;
+    std::array<uint8_t, 532> data{};
+};
+
+bool ParseNfcTag(std::string_view line, NfcTag& out);
+
+// Línea `rumble` (CR-033): `length` 0…120 y `data` base64url de exactamente
+// `length` bytes; 0 = parar.
+std::string BuildRumbleLine(const uint8_t* pattern, size_t length);
+
+// Línea `video_stage_stats` (SPEC-002 R26, CR-053/CR-147): el host aporta sus
+// fragmentos `stages`/`events` y la geometría; el SDK la serializa.
+std::string BuildStatsLine(unsigned long windowMs, bool hardwareActive, unsigned inWidth,
+    unsigned inHeight, unsigned outWidth, unsigned outHeight, std::string_view stagesJson,
+    std::string_view eventsJson);
 
 // ---- Canales de Cemu (SPEC-006 §7 R12, SPEC-005 R4/R8) ----------------------
 
