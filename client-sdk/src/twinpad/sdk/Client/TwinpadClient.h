@@ -85,14 +85,14 @@ public:
     // trocea en el hilo de red. Drop-old de 8 bloques si el socket no drena.
     bool publishAudio(const int16_t* samples, size_t samplesPerChannel, unsigned channels);
 
-    // Línea NDJSON suelta por el canal primario (por ejemplo una demanda que solo
-    // conoce el host: `camera_request`, `keyboard_request`, `mic_request`).
-    // Devuelve false si no hay conexión.
+    // Línea NDJSON suelta por el canal primario (por ejemplo la demanda
+    // `camera_request`, que solo conoce el host). Devuelve false si no hay
+    // conexión.
     bool sendLine(std::string line);
 
-    // Línea que el SDK no consume (`camera_frame`, `keyboard_input`,
-    // `amiibo_tag`, `video_stage_stats`, `mic_chunk`, `games_available`…). Cola
-    // acotada con drop-old: el host la vacía en su bucle de frame.
+    // Línea que el SDK no consume (`camera_frame`, `video_stage_stats`,
+    // `games_available`…). Cola acotada con drop-old: el host la vacía en su
+    // bucle de frame.
     bool takeLine(std::string& out) const;
 
     // Fuerza un IDR en el siguiente frame codificado (CR-051).
