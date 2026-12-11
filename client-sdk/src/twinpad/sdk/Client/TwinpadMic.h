@@ -28,6 +28,10 @@ public:
     // las muestras más antiguas.
     void push(const int16_t* samples, size_t count);
 
+    // Muestras de 32 kHz pendientes. El host decide con este dato su colchón
+    // de jitter y si hay audio fresco (CR-183).
+    size_t available() const;
+
     // Rellena `count` muestras a `rate` Hz. Devuelve 0 con el micrófono
     // desactivado; con la demanda activa pero sin datos, rellena silencio.
     size_t read(int16_t* samples, size_t count, unsigned rate);

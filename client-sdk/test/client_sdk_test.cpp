@@ -246,6 +246,8 @@ void test_host_lines() {
     const int16_t pcm[2] = {1, -1};
     expect(twinpad_client_publish_audio(client, pcm, 1, 2) == 0,
         "sin conexión publish_audio devuelve 0");
+    expect(twinpad_client_mic_pending(client) == 0 && twinpad_client_mic_pending(nullptr) == 0,
+        "sin demanda la cola de micrófono no tiene muestras (y acepta NULL)");
     expect(twinpad_client_hardware_encoder_active(client) == 0,
         "sin encoder el backend por hardware no está activo");
     twinpad_client_set_hardware_encoder(client, 0);

@@ -52,6 +52,14 @@ void MicBuffer::push(const int16_t* samples, size_t count) {
     }
 }
 
+size_t MicBuffer::available() const {
+    std::lock_guard<std::mutex> lock{mMutex};
+    if (!mDemand) {
+        return 0;
+    }
+    return mSamples.size();
+}
+
 size_t MicBuffer::read(int16_t* samples, size_t count, unsigned rate) {
     if (samples == nullptr || count == 0) {
         return 0;

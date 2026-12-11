@@ -142,6 +142,13 @@ void twinpad_client_set_mic_demand(twinpad_client* client, int on) {
     client->impl.setMicDemand(on != 0);
 }
 
+unsigned long twinpad_client_mic_pending(const twinpad_client* client) {
+    if (client == nullptr) {
+        return 0;
+    }
+    return static_cast<unsigned long>(client->impl.micPending());
+}
+
 unsigned twinpad_client_read_mic(twinpad_client* client, int16_t* samples, unsigned count,
     unsigned rate) {
     if (client == nullptr || samples == nullptr || count == 0)

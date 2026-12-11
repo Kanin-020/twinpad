@@ -138,6 +138,11 @@ TWINPAD_CLIENT_API void twinpad_client_set_mic_demand(twinpad_client* client, in
 TWINPAD_CLIENT_API unsigned twinpad_client_read_mic(twinpad_client* client,
     int16_t* samples, unsigned count, unsigned rate);
 
+/* Muestras de 32 kHz pendientes en la cola del micrófono (0 sin demanda). El
+ * host decide con este dato su colchón de jitter y cuándo hay audio fresco,
+ * p. ej. para caer al micrófono local cuando el teléfono deja de enviar. */
+TWINPAD_CLIENT_API unsigned long twinpad_client_mic_pending(const twinpad_client* client);
+
 /* Canales de Cemu (SPEC-006 §7 R12): audio del juego hacia el canal 8422.
  * `samples_per_channel` en la tasa de la sesión (48 kHz); `channels` 1 o 2. El
  * bloque se intercala a estéreo s16 LE y el hilo de red lo trocea. Devuelve 0

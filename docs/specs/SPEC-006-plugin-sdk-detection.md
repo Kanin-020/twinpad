@@ -3,7 +3,7 @@
 |---|---|
 | ID | SPEC-006 |
 | Title | Detección de juego con SDK Twinpad (REQ-006) |
-| Version | 1.46.0 |
+| Version | 1.47.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-006 (AC-1..AC-7) |
@@ -157,7 +157,7 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
 - **R18 (CR-180):** el producto mantiene un **SDK de integración** en C ABI (`client-sdk/`, librería `twinpad-client`, cabecera `include/twinpad_client.h`, `TWINPAD_CLIENT_ABI = 1`) como **única** implementación del canal Servidor↔Plugin: anuncio, `game_frame`, `input_report`, `video_config` y el encuadre del cuadro con su relación de aspecto (SPEC-003 §4.1). Cada adaptador host enlaza esa librería y aporta solo sus enganches: de dónde sale el frame, a dónde va el táctil y qué hace con el input. Ningún adaptador mantiene copia propia del protocolo, del socket ni del encoder, y el puerto IPC es configurable por el host (`ipc_port`, 0 = 8421). El wire no cambia ni para Android ni para el Servidor.
 - **R18.1 (CR-181):** el contrato C cubre todo lo que los adaptadores usaban de su copia, sin obligarles a repartir el wire:
   - **Snapshot de `input_report`** por jugador: `player`, `seq`, botones con nombre (`TWINPAD_BUTTON_*`), d-pad con neutro explícito (`TWINPAD_DPAD_NEUTRAL`), sticks, gatillos, táctil y, cuando el teléfono manda `motion`, `has_motion` con `motion_timestamp_us`, `accel[3]` y `gyro[3]` en las unidades del wire (SPEC-004 §4).
-  - **Micrófono** (SPEC-005 R7): `set_mic_demand` publica `mic_request` con la demanda vigente al conectar y en cada cambio, y `read_mic` entrega PCM s16 LE resampleado a la tasa pedida desde la cola drop-old de 1 s; sin demanda no entrega muestras.
+  - **Micrófono** (SPEC-005 R7): `set_mic_demand` publica `mic_request` con la demanda vigente al conectar y en cada cambio, y `read_mic` entrega PCM s16 LE resampleado a la tasa pedida desde la cola drop-old de 1 s; sin demanda no entrega muestras. `mic_pending` (CR-183) devuelve las muestras de 32 kHz pendientes (0 sin demanda): es el dato crudo que el host usa para su colchón de jitter y para decidir cuándo caer a su micrófono local, sin reimplementar el parseo de `mic_chunk`.
   - **Telemetría del pipeline** (`frames_sent`, cuadros publicados/codificados, bytes y duración del último encode) para el diagnóstico del adaptador.
   - La librería se compila posición-independiente: un host puede enlazarla en un ejecutable o en un plugin cargado con `dlopen()`.
   Ver TEST-0291.
@@ -175,7 +175,7 @@ El menú Twinpad de Cemu solo ofrece Configuraciones y Cemu se conecta automáti
 |---|---|---|
 | Campos del anuncio y selección (`game_select`/`game_selected`/`games_available`) | este documento §4/§12 | NDJSON estricto; selección obsoleta conserva fuente viva y retorna lista |
 | Canal IPC SDK ↔ Servidor | este documento §4/§12; ADR-008; CR-015 para metadata H.264 | local al PC; medios Plugin→Servidor y snapshot input Servidor→Plugin |
-| SDK de integración (CR-180/CR-181/CR-182) | `client-sdk/include/twinpad_client.h`; ADR-012 | C ABI 1; el host solo aporta enganches; media 8426, audio 8422 y líneas del host dentro; wire sin cambios |
+| SDK de integración (CR-180/CR-181/CR-182/CR-183) | `client-sdk/include/twinpad_client.h`; ADR-012 | C ABI 1; el host solo aporta enganches; media 8426, audio 8422, líneas del host y la cola del micrófono dentro; el SDK entrega el dato crudo y el plugin lo adapta a su formato; wire sin cambios |
 | Reparto de jugadores (CR-174) | este documento §4/§11 R16 | `player` 1..10 solo Servidor→Plugin; `seq` por jugador; Android→Servidor sin el campo |
 | Consulta de QR de integraciones host ↔ Servidor | Servidor PC / Decky (CR-007/CR-009/CR-119) | TCP 127.0.0.1:8423; petición `GET_QR\n`, respuesta NDJSON `{uri, modules, cemu_live}`; Cemu no la consume |
 | Streams que el juego alimenta | SPEC-003 (video), SPEC-005 (audio) | referenciados |
@@ -287,6 +287,7 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9 con sus triggers,
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.47.0 | 2026-12-10 | Owner + Buffy (agente) (CR-183) | §11 R18.1/§12: `twinpad_client_mic_pending` expone el dato crudo de la cola del micrófono y Cemu borra su canal duplicado conservando su colchón y su fallback; TEST-0291 |
 | 1.46.0 | 2026-12-10 | Owner + Buffy (agente) (CR-182) | §11 R18.2/§12/§16: el SDK cubre el canal media binario 8426, el audio del juego 8422, el canal genérico de líneas, `input_reset` y el encoder por hardware con fallback OpenH264; jugadores del contrato a 10; TEST-0291 |
 | 1.45.0 | 2026-12-10 | Owner + Buffy (agente) (CR-181) | §11 R18.1/§16: el SDK cubre el snapshot completo (`player`, `seq`, botones con nombre, d-pad con neutro, táctil e inercia), la demanda y lectura de micrófono y la telemetría; posición-independiente para plugins `dlopen`; RetroArch, Dusklight y Eden Duo migrados y sin copia propia; TEST-0291 |
 | 1.44.0 | 2026-12-10 | Owner + Buffy (agente) (CR-180) | §11 R18/§12/§16: SDK de integración en C ABI (`client-sdk`, ADR-012) como única implementación del wire, del transporte y del encoder; cada adaptador solo aporta enganches; wire sin cambios; TEST-0291 |

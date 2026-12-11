@@ -67,6 +67,7 @@ public:
     void setMicDemand(bool on);
     // Consume PCM s16 de la cola del micrófono; 0 si no hay demanda vigente.
     size_t readMic(int16_t* samples, size_t count, unsigned rate);
+    size_t micPending() const;
 
     // CR-027/CR-030: audio del juego hacia el canal 8422. `samplesPerChannel` en
     // la tasa de la sesión (48 kHz); el bloque se intercala a estéreo s16 LE y se

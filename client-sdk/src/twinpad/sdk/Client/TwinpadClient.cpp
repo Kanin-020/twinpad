@@ -105,6 +105,10 @@ size_t Client::readMic(int16_t* samples, size_t count, unsigned rate) {
     return mMic.read(samples, count, rate);
 }
 
+size_t Client::micPending() const {
+    return mMic.available();
+}
+
 bool Client::publishAudio(const int16_t* samples, size_t samplesPerChannel, unsigned channels) {
     if (!mConnected.load() || samples == nullptr || samplesPerChannel == 0 || channels == 0) {
         return false;
