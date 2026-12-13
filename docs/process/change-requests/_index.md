@@ -4,12 +4,15 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-188 |
+| CR | CR-191 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-190 | SDK y Dusklight: sin esperas añadidas antes del encoder (recogida del frame y cadencia de captura) | — (timing interno) | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-190-sdk-y-dusklight-frame-pickup-latency.md](CR-190-sdk-y-dusklight-frame-pickup-latency.md) |
+| CR-189 | Cemu publica el frame del DRC al terminar su readback, no en la siguiente captura | DES-004 (§1/§7) | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-189-cemu-publish-on-fence.md](CR-189-cemu-publish-on-fence.md) |
+| CR-188 | El video del teléfono deja de acumular retraso: presentación acotada a un hueco y cola del decoder limitada a 8 AU | SPEC-003 (§11 R3), DES-003 (§7/§10/§11/§12), TEST-0294 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-188-android-video-latency-bound.md](CR-188-android-video-latency-bound.md) |
 | CR-187 | Cemu: la inyección directa de Twinpad se limita a los VPAD mapeados con Twinpad y el DualSense virtual deja de quedar inerte | SPEC-006 (§4/§7 R12), DES-004 (§1/§3/§6), manifiesto, TEST-0289/TEST-0293 | Applied (2026-12-11) | Owner + Buffy (agente) | [CR-187-cemu-input-direct-only-for-twinpad-vpad.md](CR-187-cemu-input-direct-only-for-twinpad-vpad.md) |
 | CR-186 | Cemu: la aceleración H.264 por hardware deja de ser una preferencia y pasa a ser la única ruta | SPEC-003 (§1/§4.3), DES-004 (§1/§3), ARCH (§5), TEST-082 | Applied (2026-12-11) | Owner + Buffy (agente) | [CR-186-cemu-hardware-encoder-only.md](CR-186-cemu-hardware-encoder-only.md) |
 | CR-185 | DES-004: retirar los símbolos y etapas del encoder que ya no existen en el adaptador Cemu | DES-004 (§1, §4, §7.5, §7.6, §12), SPEC-002 (§11 R26a), traceability | Applied (2026-12-10) | Owner + Buffy (agente) | [CR-185-des-004-simbolos-y-etapas-retirados.md](CR-185-des-004-simbolos-y-etapas-retirados.md) |

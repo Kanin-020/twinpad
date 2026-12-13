@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-003 |
 | Title | Stream de video de la Segunda pantalla (H.264/AVC) |
-| Version | 1.22.0 |
+| Version | 1.23.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-004 (primario), REQ-005 (parcial: solo video) |
 | Realized by | DES-003 (CR-014; Draft), DES-004 (CR-020; Draft) |
-| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290 |
-| Last updated | 2026-12-11 |
+| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290, TEST-0294 |
+| Last updated | 2026-12-12 |
 
 ## 1. Purpose
 
@@ -185,7 +185,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 
 - **R1:** el stream solo existe sobre una sesión autenticada de SPEC-001; sin sesión no hay transmisión (NFR-004).
 - **R2:** el orden de presentación lo determina exclusivamente `fn`; el timestamp es diagnóstico/sincronía, nunca reordena AU.
-- **R3:** la latencia objetivo es NFR-001. Encoder sin B-frames; servidor conserva como máximo un AU pendiente por cliente y reemplaza por el más nuevo; no acumula ni retransmite AU antiguas.
+- **R3:** la latencia objetivo es NFR-001. Encoder sin B-frames; servidor conserva como máximo un AU pendiente por cliente y reemplaza por el más nuevo; no acumula ni retransmite AU antiguas. (CR-188) El receptor tampoco acumula: presenta cada frame en cuanto el codec lo libera y aplaza como máximo un hueco de presentación por delante del último presentado; con el ancla por delante del reloj del teléfono presenta de inmediato y resincroniza. Su cola de entrada está acotada y, al desbordarse, espera la siguiente IDR en vez de acumular frames viejos.
 - **R7 (CR-014):** ningún payload de media se procesa antes de validar AES-GCM; counter recibido debe ser exactamente el esperado. Cada conexión deriva clave nueva de nonces aleatorios frescos.
 - **R8 (CR-014):** el canal media se asocia a un SessionId autenticado vivo y termina al cerrar su canal de Pairing.
 - **R4:** ante corte < 10 s, la reanudación reutiliza la sesión autenticada y jamás exige re-pairing (REQ-005 AC-2).
@@ -285,6 +285,7 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.23.0 | 2026-12-12 | Owner + Buffy (agente, CR-188) | R3: el receptor Android tampoco acumula (aplazamiento máximo de un hueco de presentación, resync con el ancla por delante, cola de entrada acotada con espera de IDR); sin cambio de wire; TEST-0294 |
 | 1.8.0 | 2026-10-27 | Product owner (CR-027) | `video_config` admite y reenvía `bitrate_kbps` (1.000–30.000, default 8.000); trigger §8.1 incluye el cambio de bitrate |
 | 1.17.0 | 2026-11-12 | Buffy (agente) | CR-100: la credencial media se reinstala tras un resume aceptado si la retención venció (SPEC-001 §8.2); sin cambio wire |
 | 1.16.0 | 2026-11-12 | Buffy (agente) | CR-099: §4.4 re-JOIN UDP tras `pair_resume` (nonce nuevo, propiedad e IDR, silencio previo no cuenta); §8.5 reanudación; TEST-0191 |

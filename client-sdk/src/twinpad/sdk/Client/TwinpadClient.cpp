@@ -16,9 +16,13 @@ constexpr auto kReconnectDelay = std::chrono::seconds(2);
 // frames en vez de crecer sin límite. Telemetría y frames comparten cola.
 constexpr size_t kMaxOutboxBytes = 8u * 1024u * 1024u;
 
-// Pacing del bucle de red: sin datos, despierta 15 veces por segundo para
-// mirar si el hilo de juego dejó un frame nuevo.
-constexpr int kIdleWaitMs = 15;
+// Pacing del bucle de red: sin datos del teléfono, este `select` es lo único
+// que separa un frame publicado de su encode, porque `publishFrame` no puede
+// despertarlo (avisa a `mWake`, que solo espera la rama de reconexión).
+// CR-190: 15 ms añadían hasta un frame de espera antes de codificar; 3 ms
+// acotan la recogida y el coste (unas 333 vueltas por segundo en reposo) no se
+// nota.
+constexpr int kIdleWaitMs = 3;
 
 // Cola de líneas del host: acotada y drop-old. Un host que no drene (Cemu sin
 // ventana de cámara, por ejemplo) no puede hacer crecer la memoria.

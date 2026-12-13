@@ -11,17 +11,16 @@ private const val MAX_FRAME_HEIGHT = 2160
 private const val MAX_INPUT_BYTES = 4 * 1024 * 1024
 private const val LOW_LATENCY_ENABLED = 1
 
-// CR-048: jars frame pacing de presentación. La red entrega los frames en
-// ráfagas aunque su cadencia media sea estable; presentar back-to-back
-// produce tirones. EMA del intervalo de llegada y ancla de presentación:
-// los buffers adelantados se difieren al próximo slot vía
-// releaseOutputBuffer(index, renderTimestampNs) y los atrasados resincronizan
-// el ancla adjacente al reloj actual. Solo usa el reloj del teléfono (CR-029
-// intacto: nada de metadata de fps del wire).
+// CR-048: jarring de presentación. La red entrega los frames en ráfagas
+// aunque su cadencia media sea estable; presentar back-to-back produce
+// tirones. EMA del intervalo de llegada como hueco de presentación.
+// CR-188: el hueco se usa como máximo UNA vez por delante del último
+// presentado (VideoPresentationPolicy); antes el ancla se encadenaba y la
+// imagen se quedaba atrás para toda la sesión. Solo usa el reloj del teléfono
+// (CR-029 intacto: nada de metadata de fps del wire).
 private const val EMA_INTERVAL_DEFAULT_NS = 16_666_667L
 private const val EMA_INTERVAL_MIN_NS = 4_000_000L
 private const val EMA_INTERVAL_MAX_NS = 100_000_000L
-private const val PRESENT_EARLY_NS = 2_000_000L
 
 /** α del EMA del intervalo (1/4: reacciona lento a ráfagas aisladas). */
 private const val EMA_ALPHA_DIVISOR = 4
@@ -33,8 +32,10 @@ private const val EMA_ALPHA_DIVISOR = 4
  * encoder (≈1 s de imagen congelada) — exactamente el microcorte descrito
  * por el owner. El backlog absorbe la ráfaga sin descartar AU consecutivas;
  * el reset ante stall genuino queda intacto como fallback (SPEC-003).
+ * CR-188: tope de 8 AU (≈0,13–0,25 s). Con 64, un stall del codec acumulaba
+ * hasta ~1 s de imagen en cola, que es latencia que no se recupera.
  */
-private const val BACKLOG_MAX_UNITS = 64
+private const val BACKLOG_MAX_UNITS = 8
 
 /** MediaCodec AVC decoder feeding the app-owned SurfaceView. */
 class H264SurfaceDecoder(
@@ -56,8 +57,7 @@ class H264SurfaceDecoder(
     /** Backlog interno: AU válidas esperando buffer de entrada del codec. */
     private val pendingUnits = ArrayDeque<H264MediaClient.EncodedAccessUnit>()
 
-    // CR-048: llegadas de AU y estado del pacing de presentación.
-    private val arrivalNsByTimestamp = HashMap<Long, Long>()
+    // CR-048: estado del pacing de presentación.
     private var lastArrivalNs = 0L
     private var emaIntervalNs = EMA_INTERVAL_DEFAULT_NS
     private var lastPresentNs = 0L
@@ -90,7 +90,6 @@ class H264SurfaceDecoder(
         lastQueuedFrameNumber = null
         pendingUnits.clear()
         frameNumbersByTimestamp.clear()
-        arrivalNsByTimestamp.clear()
         lastArrivalNs = 0L
         lastPresentNs = 0L
         emaIntervalNs = EMA_INTERVAL_DEFAULT_NS
@@ -127,7 +126,6 @@ class H264SurfaceDecoder(
             return
         }
         val arrivalNs = System.nanoTime()
-        arrivalNsByTimestamp[unit.timestampUs] = arrivalNs
         if (lastArrivalNs != 0L) {
             val interval = (arrivalNs - lastArrivalNs).coerceIn(EMA_INTERVAL_MIN_NS, EMA_INTERVAL_MAX_NS)
             emaIntervalNs += (interval - emaIntervalNs) / EMA_ALPHA_DIVISOR
@@ -188,7 +186,6 @@ class H264SurfaceDecoder(
         lastQueuedFrameNumber = null
         pendingUnits.clear()
         frameNumbersByTimestamp.clear()
-        arrivalNsByTimestamp.clear()
         lastArrivalNs = 0L
         lastPresentNs = 0L
     }
@@ -199,26 +196,15 @@ class H264SurfaceDecoder(
             val index = codec.dequeueOutputBuffer(info, 0)
             if (index < 0) return
             val frameNumber = frameNumbersByTimestamp.remove(info.presentationTimeUs)
-            val arrivalNs = arrivalNsByTimestamp.remove(info.presentationTimeUs)
             val nowNs = System.nanoTime()
-            if (lastPresentNs != 0L && nowNs < lastPresentNs + emaIntervalNs - PRESENT_EARLY_NS) {
-                // CR-048: buffer adelantado respecto del ritmo medido; se
-                // difiere su presentación al próximo slot para que los frames
-                // que llegaron juntos no se vuelquen en un mismo vsync.
-                codec.releaseOutputBuffer(index, lastPresentNs + emaIntervalNs)
-                lastPresentNs += emaIntervalNs
-            } else {
-                // CR-080: presentación inmediata SIEMPRE con el reloj del
-                // teléfono. `true` dejaba al MediaCodec el PTS del contenido
-                // (decenas de segundos) y la rama diferida el reloj del
-                // teléfono (uptime, ~días): el salto entre bases entre dos
-                // renders consecutivos disparaba el «AV Sync Warning» y
-                // paralizaba la presentación (fps 0).
-                codec.releaseOutputBuffer(index, nowNs)
-                // Presentación inmediata bajo el ritmo medido o retraso (
-                // resync al reloj actual, nunca acumulativa).
-                if (frameNumber != null) lastPresentNs = nowNs
-            }
+            // CR-080: presentación SIEMPRE con el reloj del teléfono. `true`
+            // dejaba al MediaCodec el PTS del contenido (decenas de segundos)
+            // y disparaba el «AV Sync Warning» (fps 0).
+            // CR-188: aplazamiento de como máximo un hueco y solo si el ancla
+            // no está por delante del reloj (VideoPresentationPolicy).
+            val targetNs = VideoPresentationPolicy.targetPresentationNs(nowNs, lastPresentNs, emaIntervalNs)
+            codec.releaseOutputBuffer(index, targetNs)
+            if (frameNumber != null) lastPresentNs = targetNs
             // Surface decoders may report size=0 for rendered output buffers;
             // the matching presentation timestamp is the reliable signal.
             if (frameNumber != null) onFramePresented(frameNumber)
