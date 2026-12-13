@@ -4,12 +4,15 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-191 |
+| CR | CR-194 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-193 | El táctil se desfasa con una resolución no nativa: el SDK no descuenta las barras del frame emitido | SPEC-004 (§4), TEST-0297 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-193-tactil-desfasado-con-resolucion-no-nativa.md](CR-193-tactil-desfasado-con-resolucion-no-nativa.md) |
+| CR-192 | 1080p sin margen: rate-control a 60 fps, conversión de una pasada con el encuadre al vuelo y decoder que drena su salida | DES-003 (§7/§10/§12), TEST-0296 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-192-presupuesto-1080p60.md](CR-192-presupuesto-1080p60.md) |
+| CR-191 | El timestamp del encoder no retrocede al cambiar de resolución: la imagen deja de congelarse en todas las integraciones | SPEC-003 (§4.3), TEST-0295 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-191-ts-monotono-al-cambiar-resolucion.md](CR-191-ts-monotono-al-cambiar-resolucion.md) |
 | CR-190 | SDK y Dusklight: sin esperas añadidas antes del encoder (recogida del frame y cadencia de captura) | — (timing interno) | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-190-sdk-y-dusklight-frame-pickup-latency.md](CR-190-sdk-y-dusklight-frame-pickup-latency.md) |
 | CR-189 | Cemu publica el frame del DRC al terminar su readback, no en la siguiente captura | DES-004 (§1/§7) | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-189-cemu-publish-on-fence.md](CR-189-cemu-publish-on-fence.md) |
 | CR-188 | El video del teléfono deja de acumular retraso: presentación acotada a un hueco y cola del decoder limitada a 8 AU | SPEC-003 (§11 R3), DES-003 (§7/§10/§11/§12), TEST-0294 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-188-android-video-latency-bound.md](CR-188-android-video-latency-bound.md) |

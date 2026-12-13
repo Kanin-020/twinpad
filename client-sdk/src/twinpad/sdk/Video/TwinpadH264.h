@@ -2,6 +2,7 @@
 
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
 #include "twinpad/sdk/Video/TwinpadH264Hw.h"
+#include "twinpad/sdk/Video/TwinpadScale.h"
 
 #include <cstdint>
 #include <vector>
@@ -34,8 +35,11 @@ public:
 
     // RGBA del readback del panel → access unit Annex B. `forceIdr` pide un
     // keyframe en este frame (primer frame, reconexión, `video_force_idr` o
-    // cambio de configuración). `timestampUs` es monotónico desde la creación
-    // del codificador y `idr` indica si la unidad es IDR con SPS/PPS. Devuelve
+    // cambio de configuración). `timestampUs` es monotónico desde el primer
+    // codificador que creó esta instancia y no vuelve a cero al recrearlo por
+    // un cambio de `video_config` (CR-191: el relay y el decodificador
+    // descartan toda AU con timestamp no creciente). `idr` indica si la unidad
+    // es IDR con SPS/PPS. Devuelve
     // false si no hay frame codificable (tamaño fuera de rango, encoder sin
     // inicializar o frame saltado); en ese caso `annexB` queda vacío.
     bool encode(const uint8_t* rgba, uint32_t width, uint32_t height,
@@ -45,6 +49,11 @@ public:
     // Dimensiones efectivas del último encoder inicializado (siempre pares).
     uint32_t width() const { return mWidth; }
     uint32_t height() const { return mHeight; }
+
+    // Rectángulo del contenido dentro del último frame emitido (CR-179/CR-193).
+    // El táctil llega normalizado sobre el frame, barras incluidas; con este
+    // rectángulo se devuelve a la imagen del juego.
+    const FitRect& lastFit() const { return mFit; }
 
     // Preferencia interna de hosts/pruebas: el backend por hardware se intenta
     // primero y OpenH264 queda como fallback. Cemu no la expone (CR-186);
@@ -70,8 +79,9 @@ private:
     uint64_t mLastTimestampUs = 0;
     std::vector<uint8_t> mNv12;
     uint64_t mEpochUs = 0;
-    std::vector<uint8_t> mScaled;
     std::vector<uint8_t> mI420;
+    // CR-193: encuadre aplicado al último frame emitido.
+    FitRect mFit{0, 0, 0, 0};
 };
 
 }  // namespace twinpad::sdk

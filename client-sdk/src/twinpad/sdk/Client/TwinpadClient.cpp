@@ -98,7 +98,31 @@ bool Client::takeInput(uint8_t player, InputReport& out) const {
         return false;
     }
     out = mInputs[index];
+    // CR-193: el teléfono envía el táctil sobre la imagen que recibe, y esa
+    // imagen es el frame de emisión con sus barras (CR-179). El adaptador lo
+    // aplica sobre la imagen del juego, así que se devuelve a esa región.
+    if (mTouchFrame.fitWidth != 0 && mTouchFrame.fitHeight != 0) {
+        uint32_t x = out.touchX;
+        uint32_t y = out.touchY;
+        touchToContent(mTouchFrame.width, mTouchFrame.height,
+            FitRect{mTouchFrame.fitWidth, mTouchFrame.fitHeight, mTouchFrame.fitX,
+                mTouchFrame.fitY},
+            x, y);
+        out.touchX = static_cast<uint16_t>(x);
+        out.touchY = static_cast<uint16_t>(y);
+    }
     return true;
+}
+
+void Client::publishTouchFrame() {
+    const FitRect& fit = mEncoder.lastFit();
+    std::lock_guard lock{mMutex};
+    mTouchFrame.width = mEncoder.width();
+    mTouchFrame.height = mEncoder.height();
+    mTouchFrame.fitX = fit.x;
+    mTouchFrame.fitY = fit.y;
+    mTouchFrame.fitWidth = fit.width;
+    mTouchFrame.fitHeight = fit.height;
 }
 
 void Client::setMicDemand(bool on) {
@@ -402,8 +426,10 @@ void Client::workerMain() {
                 std::vector<uint8_t> annexB;
                 uint64_t timestampUs = 0;
                 bool idr = false;
-                if (mEncoder.encode(frame->rgba.data(), frame->width, frame->height, mVideo,
-                        mForceIdr, annexB, timestampUs, idr)) {
+                const bool encoded = mEncoder.encode(frame->rgba.data(), frame->width,
+                    frame->height, mVideo, mForceIdr, annexB, timestampUs, idr);
+                publishTouchFrame();
+                if (encoded) {
                     // Si se pidió keyframe y este frame no lo llevó, se reintenta
                     // en el siguiente; una vez emitido no se vuelve a forzar.
                     mForceIdr = mForceIdr && !idr;

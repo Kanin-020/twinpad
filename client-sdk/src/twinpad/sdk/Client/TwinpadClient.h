@@ -127,13 +127,28 @@ private:
         uint32_t height = 0;
     };
 
+    // Encuadre vigente del stream: marco emitido y región del contenido dentro
+    // de él (CR-193). Protegido por `mMutex`.
+    struct TouchFrame {
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t fitX = 0;
+        uint32_t fitY = 0;
+        uint32_t fitWidth = 0;
+        uint32_t fitHeight = 0;
+    };
+
     void workerMain();
     void resetConnectionState();
     void pushHostLine(std::string line);
+    // CR-193: publica el encuadre del último frame emitido para que
+    // `takeInput` devuelva el táctil a la imagen del juego.
+    void publishTouchFrame();
 
     mutable std::mutex mMutex;
     std::condition_variable mWake;
     std::optional<Frame> mPendingFrame;
+    TouchFrame mTouchFrame;
     // CR-174: un snapshot y una serie `seq` por jugador.
     std::array<InputReport, kMaxTwinpadPlayers> mInputs{};
     std::array<bool, kMaxTwinpadPlayers> mHasInput{};

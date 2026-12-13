@@ -144,6 +144,13 @@ class H264SurfaceDecoder(
     /** Invierte en el codec tantas AU del backlog como buffers de entrada
      * libere; sin datos no hace nada (cola sigue esperando, nunca descarta). */
     private fun feedBacklog() {
+        // CR-192: drenar la salida ANTES de pedir un buffer de entrada. El
+        // codec no libera entradas mientras retiene salidas ya decodificadas,
+        // así que sin esto la cola solo avanzaba al volver a llamar `queue` y,
+        // a 1080p (decode más lento que la llegada), la cola llegaba a
+        // BACKLOG_MAX_UNITS y forzaba flush + espera de IDR: frames caídos y
+        // tirones justo en la resolución más alta.
+        drainOutput()
         while (pendingUnits.isNotEmpty()) {
             val index = codec.dequeueInputBuffer(0)
             if (index < 0) {

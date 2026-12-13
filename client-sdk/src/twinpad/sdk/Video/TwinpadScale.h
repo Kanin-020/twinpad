@@ -85,4 +85,41 @@ inline void letterboxRgba(const uint8_t* src, uint32_t srcWidth, uint32_t srcHei
     }
 }
 
+/// Máximo de las coordenadas normalizadas del táctil (SPEC-004 §4).
+constexpr uint32_t kTouchMax = 65535;
+
+/// Un eje del táctil: de `value` normalizado sobre el marco de emisión a
+/// normalizado sobre el contenido de `fit` (CR-193). Un toque en las barras se
+/// pega al borde del contenido: el juego no tiene nada ahí.
+inline uint32_t contentTouchAxis(uint32_t value, uint32_t frame, uint32_t offset,
+    uint32_t span) {
+    if (frame == 0 || span == 0) {
+        return value;
+    }
+    const int64_t shifted = static_cast<int64_t>(std::min(value, kTouchMax)) * frame -
+        static_cast<int64_t>(offset) * kTouchMax;
+    const int64_t full = static_cast<int64_t>(span) * kTouchMax;
+    if (shifted <= 0) {
+        return 0;
+    }
+    if (shifted >= full) {
+        return kTouchMax;
+    }
+    return static_cast<uint32_t>((shifted * kTouchMax + full / 2) / full);
+}
+
+/// Posición del táctil sobre la imagen del juego a partir de la posición sobre
+/// el frame emitido (barras de CR-179 incluidas). Sin barras no cambia nada.
+inline void touchToContent(uint32_t frameWidth, uint32_t frameHeight, const FitRect& fit,
+    uint32_t& x, uint32_t& y) {
+    if (fit.width == 0 || fit.height == 0) {
+        return;
+    }
+    if (fit.x == 0 && fit.y == 0 && fit.width >= frameWidth && fit.height >= frameHeight) {
+        return;
+    }
+    x = contentTouchAxis(x, frameWidth, fit.x, fit.width);
+    y = contentTouchAxis(y, frameHeight, fit.y, fit.height);
+}
+
 }  // namespace twinpad::sdk

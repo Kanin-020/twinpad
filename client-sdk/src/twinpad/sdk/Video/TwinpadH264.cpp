@@ -1,4 +1,5 @@
 #include "twinpad/sdk/Video/TwinpadH264.h"
+#include "twinpad/sdk/Video/TwinpadConvert.h"
 #include "twinpad/sdk/Video/TwinpadScale.h"
 
 #include <wels/codec_api.h>
@@ -15,13 +16,20 @@ constexpr uint32_t kMinDimension = 16;
 constexpr uint32_t kMaxWidth = 3840;
 constexpr uint32_t kMaxHeight = 2160;
 
-// 8 Mbps bastan para texto y mapas a 30 fps por loopback, y mantienen el frame
-// muy por debajo del JPEG de calidad 80 que sustituyen.
+// 8 Mbps bastan para texto y mapas por loopback, y mantienen el frame muy por
+// debajo del JPEG de calidad 80 que sustituyen.
 constexpr int kBitrateKbps = 8000;
-constexpr float kFrameRate = 30.0f;
+
+// CR-192: presupuesto de rate-control, no cadencia (CR-029: ninguna capa fija
+// el ritmo). Con 30 el rate-control repartía el bitrate como si hubiera 30
+// frames por segundo, así que a 60 el frame real recibía la mitad del
+// presupuesto de bits y el VUI declaraba 30 fps. 60 cubre el contenido hasta
+// 60 fps sin imponer tope: el encoder emite cada frame que recibe.
+constexpr float kFrameRate = 60.0f;
 
 // Keyframe de respaldo. El servidor pide uno al entrar un cliente
-// (`video_force_idr`); esto cubre el caso de que esa línea se pierda.
+// (`video_force_idr`); esto cubre el caso de que esa línea se pierda. 60 es
+// un segundo a 60 fps.
 constexpr int kIntraPeriod = 60;
 
 // Slice único = un solo hilo de codificación, y a 1080p eso deja el panel en
@@ -30,57 +38,6 @@ constexpr int kIntraPeriod = 60;
 // adaptador de Cemu). El slice partido no cambia el wire: los NAL se
 // concatenan en una sola access unit.
 constexpr uint32_t kSliceCount = 4;
-
-// BT.601 de rango limitado, la conversión que espera un decodificador H.264
-// corriente. Los paneles son opacos, así que el alfa del readback se descarta.
-void rgbaToI420(const uint8_t* rgba, uint32_t width, uint32_t height,
-    std::vector<uint8_t>& i420) {
-    const uint32_t lumaSize = width * height;
-    const uint32_t chromaSize = lumaSize / 4;
-    i420.resize(lumaSize + chromaSize * 2);
-
-    uint8_t* luma = i420.data();
-    uint8_t* cb = luma + lumaSize;
-    uint8_t* cr = cb + chromaSize;
-
-    for (uint32_t row = 0; row < height; ++row) {
-        const uint8_t* src = rgba + static_cast<size_t>(row) * width * 4;
-        uint8_t* dst = luma + static_cast<size_t>(row) * width;
-        for (uint32_t col = 0; col < width; ++col) {
-            const int r = src[col * 4 + 0];
-            const int g = src[col * 4 + 1];
-            const int b = src[col * 4 + 2];
-            dst[col] = static_cast<uint8_t>(std::clamp(((66 * r + 129 * g + 25 * b + 128) >> 8) + 16, 0, 255));
-        }
-    }
-
-    for (uint32_t row = 0; row < height; row += 2) {
-        const uint8_t* src0 = rgba + static_cast<size_t>(row) * width * 4;
-        const uint8_t* src1 = src0 + static_cast<size_t>(width) * 4;
-        uint8_t* dstCb = cb + static_cast<size_t>(row / 2) * (width / 2);
-        uint8_t* dstCr = cr + static_cast<size_t>(row / 2) * (width / 2);
-        for (uint32_t col = 0; col < width; col += 2) {
-            int r = 0;
-            int g = 0;
-            int b = 0;
-            for (uint32_t dy = 0; dy < 2; ++dy) {
-                const uint8_t* src = dy == 0 ? src0 : src1;
-                for (uint32_t dx = 0; dx < 2; ++dx) {
-                    const uint8_t* pixel = src + (col + dx) * 4;
-                    r += pixel[0];
-                    g += pixel[1];
-                    b += pixel[2];
-                }
-            }
-            // Suma de 4 píxeles sin dividir: el factor 4 se cancela al pasar de
-            // 8 bits de precisión a la media del bloque 2x2.
-            const int cbValue = ((-38 * r - 74 * g + 112 * b + 512) >> 10) + 128;
-            const int crValue = ((112 * r - 94 * g - 18 * b + 512) >> 10) + 128;
-            dstCb[col / 2] = static_cast<uint8_t>(std::clamp(cbValue, 0, 255));
-            dstCr[col / 2] = static_cast<uint8_t>(std::clamp(crValue, 0, 255));
-        }
-    }
-}
 
 uint32_t evenDimension(uint32_t value, uint32_t limit) {
     return std::clamp(value, kMinDimension, limit) & ~1u;
@@ -130,23 +87,6 @@ uint8_t nalType(const uint8_t* data, size_t size) {
 }
 
 }  // namespace
-
-// NV12 (UV intercalado) a partir del I420 ya convertido: los encoders por
-// hardware de AMF/VideoToolbox/VAAPI/QSV quieren ese layout.
-void i420ToNv12(const std::vector<uint8_t>& i420, uint32_t width, uint32_t height,
-    std::vector<uint8_t>& nv12) {
-    const uint32_t lumaSize = width * height;
-    const uint32_t chromaSize = lumaSize / 4;
-    nv12.resize(lumaSize + chromaSize * 2);
-    std::copy(i420.begin(), i420.begin() + lumaSize, nv12.begin());
-    const uint8_t* u = i420.data() + lumaSize;
-    const uint8_t* v = u + chromaSize;
-    uint8_t* dst = nv12.data() + lumaSize;
-    for (uint32_t index = 0; index < chromaSize; ++index) {
-        dst[index * 2] = u[index];
-        dst[index * 2 + 1] = v[index];
-    }
-}
 
 struct H264Encoder::Impl {
     ISVCEncoder* encoder = nullptr;
@@ -200,10 +140,17 @@ bool H264Encoder::ensureEncoder(uint32_t width, uint32_t height, int bitrateKbps
             mHeight = height;
             mBitrateKbps = bitrateKbps;
             mFrameIndex = 0;
-            mEpochUs = static_cast<uint64_t>(
-                std::chrono::duration_cast<std::chrono::microseconds>(
-                    std::chrono::steady_clock::now().time_since_epoch())
-                    .count());
+            // CR-191: la época del timestamp NO se reinicia al recrear el
+            // encoder. Reiniciarla dejaba `ts_capture_us` por debajo del de la
+            // AU anterior, y el relay del Servidor y el decodificador
+            // descartan toda AU con timestamp no creciente: al cambiar de
+            // resolución la imagen se quedaba congelada en los cuatro hosts.
+            if (mEpochUs == 0) {
+                mEpochUs = static_cast<uint64_t>(
+                    std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch())
+                        .count());
+            }
             return true;
         }
     }
@@ -269,10 +216,14 @@ bool H264Encoder::ensureEncoder(uint32_t width, uint32_t height, int bitrateKbps
     mWidth = width;
     mHeight = height;
     mBitrateKbps = bitrateKbps;
-    mEpochUs = static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            std::chrono::steady_clock::now().time_since_epoch())
-            .count());
+    // CR-191: misma razón que en el camino por hardware: la época se fija con
+    // el primer encoder y sobrevive a las recreaciones.
+    if (mEpochUs == 0) {
+        mEpochUs = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now().time_since_epoch())
+                .count());
+    }
     return true;
 }
 
@@ -307,36 +258,38 @@ bool H264Encoder::encode(const uint8_t* rgba, uint32_t width, uint32_t height,
     // contenido conserva su relación de aspecto (centrado con barras negras)
     // y el frame codificado mide exactamente el marco pedido.
     const FitRect fit = fitPreservingAspect(width, height, targetWidth, targetHeight);
-    const uint8_t* pixels = rgba;
-    if (fit.width != width || fit.height != height || fit.x != 0 || fit.y != 0) {
-        letterboxRgba(rgba, width, height, targetWidth, targetHeight, fit, mScaled);
-        pixels = mScaled.data();
-    }
 
     if (!ensureEncoder(targetWidth, targetHeight, bitrateKbps)) {
         return false;
     }
+    // CR-193: la ruta de entrada devuelve el táctil a esta región.
+    mFit = fit;
 
     const uint64_t nowUs = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now().time_since_epoch())
             .count());
-    timestampUs = nowUs >= mEpochUs ? nowUs - mEpochUs : 0;
+    // CR-191: estrictamente creciente aunque el frame anterior fuera del
+    // encoder destruido; el wire y el relay exigen ts creciente.
+    timestampUs = nowUs > mEpochUs ? nowUs - mEpochUs : 0;
+    if (timestampUs <= mLastTimestampUs) {
+        timestampUs = mLastTimestampUs + 1;
+    }
 
-    rgbaToI420(pixels, mWidth, mHeight, mI420);
+    // CR-192: una sola pasada al formato que consume el backend, con el
+    // encuadre aplicado al vuelo y repartida por filas.
+    const bool nv12 = mImpl->hardware != nullptr && mImpl->hardware->UsesNv12();
+    convertRgbaToPlanar(rgba, width, height, mWidth, mHeight, fit, nv12,
+        convertThreadCount(mHeight), nv12 ? mNv12 : mI420);
 
     mLastTimestampUs = timestampUs;
     if (mImpl->hardware != nullptr) {
         const uint32_t lumaSize = mWidth * mHeight;
         const uint32_t chromaSize = lumaSize / 4;
-        const uint8_t* planeU = mI420.data() + lumaSize;
-        const uint8_t* planeV = planeU + chromaSize;
-        if (mImpl->hardware->UsesNv12()) {
-            i420ToNv12(mI420, mWidth, mHeight, mNv12);
-            planeU = mNv12.data() + lumaSize;
-            planeV = nullptr;
-        }
-        if (!mImpl->hardware->Encode(mI420.data(), planeU, planeV,
+        std::vector<uint8_t>& planes = nv12 ? mNv12 : mI420;
+        const uint8_t* planeU = planes.data() + lumaSize;
+        const uint8_t* planeV = nv12 ? nullptr : planeU + chromaSize;
+        if (!mImpl->hardware->Encode(planes.data(), planeU, planeV,
                 static_cast<int>(mWidth), static_cast<int>(mHeight), mFrameIndex,
                 forceIdr, annexB)) {
             // Frame almacenado en el pipeline del encoder o error del backend:

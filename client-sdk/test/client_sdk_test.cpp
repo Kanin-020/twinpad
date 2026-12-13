@@ -7,12 +7,16 @@
 #include "twinpad_client.h"
 
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
+#include "twinpad/sdk/Video/TwinpadConvert.h"
 #include "twinpad/sdk/Video/TwinpadH264.h"
 #include "twinpad/sdk/Video/TwinpadScale.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -361,6 +365,208 @@ void test_h264_encoder() {
 }
 
 
+// TEST-0296 (CR-192): la conversión de una pasada (RGBA → I420/NV12 con el
+// encuadre aplicado al vuelo) debe dar los mismos valores que la ruta anterior
+// de tres pasos: escala nearest al marco, conversión BT.601 de rango limitado y
+// barras negras (Y 16, croma 128). Un cambio de valor aquí se vería como color
+// distinto en el teléfono.
+void test_frame_conversion_matches_reference() {
+    constexpr uint32_t kSrcWidth = 8;
+    constexpr uint32_t kSrcHeight = 6;
+    constexpr uint32_t kDstWidth = 16;
+    constexpr uint32_t kDstHeight = 12;
+    std::vector<uint8_t> rgba(static_cast<size_t>(kSrcWidth) * kSrcHeight * 4);
+    for (size_t index = 0; index < rgba.size(); index += 4) {
+        rgba[index] = static_cast<uint8_t>(index % 250);
+        rgba[index + 1] = static_cast<uint8_t>((index * 3) % 250);
+        rgba[index + 2] = static_cast<uint8_t>((index * 7) % 250);
+        rgba[index + 3] = 255;
+    }
+
+    // Referencia: RGBA escalado con el encuadre y luego conversión a I420.
+    const twinpad::sdk::FitRect fit = twinpad::sdk::fitPreservingAspect(
+        kSrcWidth, kSrcHeight, kDstWidth, kDstHeight);
+    std::vector<uint8_t> letterboxed;
+    twinpad::sdk::letterboxRgba(rgba.data(), kSrcWidth, kSrcHeight, kDstWidth, kDstHeight, fit,
+        letterboxed);
+    const size_t lumaSize = static_cast<size_t>(kDstWidth) * kDstHeight;
+    const size_t chromaSize = lumaSize / 4;
+    std::vector<uint8_t> reference(lumaSize + chromaSize * 2, 0);
+    for (uint32_t row = 0; row < kDstHeight; ++row) {
+        const uint8_t* src = letterboxed.data() + static_cast<size_t>(row) * kDstWidth * 4;
+        for (uint32_t col = 0; col < kDstWidth; ++col) {
+            const int r = src[col * 4 + 0];
+            const int g = src[col * 4 + 1];
+            const int b = src[col * 4 + 2];
+            reference[static_cast<size_t>(row) * kDstWidth + col] = static_cast<uint8_t>(
+                std::clamp(((66 * r + 129 * g + 25 * b + 128) >> 8) + 16, 0, 255));
+        }
+    }
+    for (uint32_t row = 0; row < kDstHeight; row += 2) {
+        for (uint32_t col = 0; col < kDstWidth; col += 2) {
+            int r = 0;
+            int g = 0;
+            int b = 0;
+            for (uint32_t dy = 0; dy < 2; ++dy) {
+                for (uint32_t dx = 0; dx < 2; ++dx) {
+                    const uint8_t* pixel = letterboxed.data() +
+                        (static_cast<size_t>(row + dy) * kDstWidth + col + dx) * 4;
+                    r += pixel[0];
+                    g += pixel[1];
+                    b += pixel[2];
+                }
+            }
+            const size_t chromaIndex = static_cast<size_t>(row / 2) * (kDstWidth / 2) + col / 2;
+            reference[lumaSize + chromaIndex] = static_cast<uint8_t>(
+                std::clamp(((-38 * r - 74 * g + 112 * b + 512) >> 10) + 128, 0, 255));
+            reference[lumaSize + chromaSize + chromaIndex] = static_cast<uint8_t>(
+                std::clamp(((112 * r - 94 * g - 18 * b + 512) >> 10) + 128, 0, 255));
+        }
+    }
+
+    std::vector<uint8_t> produced;
+    twinpad::sdk::convertRgbaToPlanar(rgba.data(), kSrcWidth, kSrcHeight, kDstWidth, kDstHeight,
+        fit, false, 4, produced);
+    expect(produced.size() == reference.size(), "la conversión emite luma + dos planos de croma");
+    expect(produced == reference, "I420 de una pasada = escala + conversión de referencia");
+
+    // La ruta NV12 intercambia U y V dentro de cada par de bytes de croma.
+    std::vector<uint8_t> nv12;
+    twinpad::sdk::convertRgbaToPlanar(rgba.data(), kSrcWidth, kSrcHeight, kDstWidth, kDstHeight,
+        fit, true, 4, nv12);
+    std::vector<uint8_t> expectedNv12 = reference;
+    for (size_t index = 0; index < chromaSize; ++index) {
+        expectedNv12[lumaSize + index * 2] = reference[lumaSize + index];
+        expectedNv12[lumaSize + index * 2 + 1] = reference[lumaSize + chromaSize + index];
+    }
+    expect(nv12 == expectedNv12, "NV12 sale intercalado con el mismo croma");
+
+    // Con barras (origen 8x6 en un marco 24x10: contenido 13x10 imposible a
+    // pares, así que el encuadre deja columnas negras) el relleno es negro de
+    // rango limitado y el croma de los bloques mixtos es el de la referencia.
+    constexpr uint32_t kBarWidth = 24;
+    constexpr uint32_t kBarHeight = 10;
+    const twinpad::sdk::FitRect barFit =
+        twinpad::sdk::fitPreservingAspect(kSrcWidth, kSrcHeight, kBarWidth, kBarHeight);
+    expect(barFit.width == 12 && barFit.x == 6, "origen 4:3 en marco ancho deja barras laterales");
+    std::vector<uint8_t> bars;
+    twinpad::sdk::convertRgbaToPlanar(rgba.data(), kSrcWidth, kSrcHeight, kBarWidth, kBarHeight,
+        barFit, false, 3, bars);
+    // La columna 0 cae fuera del encuadre: luma de negro y croma neutro.
+    expect(bars[0] == 16, "las barras laterales son negro de rango limitado (Y 16)");
+    expect(bars[static_cast<size_t>(kBarWidth) * kBarHeight] == 128,
+        "el croma de las barras es neutro (128)");
+}
+
+// TEST-0295 (CR-191): el cambio de resolución recrea el encoder, pero el
+// timestamp de la AU no puede retroceder. El relay del Servidor y el
+// decodificador del teléfono descartan toda AU con `ts_capture_us` no
+// creciente, así que un ts que volvía a cero congelaba la imagen para el resto
+// de la sesión en los cuatro hosts.
+void test_h264_encoder_timestamps_survive_resolution_change() {
+    twinpad::sdk::H264Encoder encoder;
+    encoder.setHardwareEnabled(false);
+    twinpad::sdk::VideoConfig config;
+    config.width = 64;
+    config.height = 64;
+    config.bitrateKbps = 4000;
+
+    std::vector<uint8_t> rgba(64 * 64 * 4, 0x40);
+    std::vector<uint8_t> annexB;
+    uint64_t timestampUs = 0;
+    bool idr = false;
+    const bool first = encoder.encode(rgba.data(), 64, 64, config, true, annexB, timestampUs, idr);
+    expect(first && timestampUs > 0, "el primer frame del encoder lleva timestamp");
+
+    // Cambio de resolución (el drawer de la app): encoder nuevo, mismo wire.
+    // La pausa de 20 ms da un ts esperado 20 ms mayor; si la época se reiniciara
+    // al recrear el encoder, el nuevo ts volvería a casi cero (retroceso).
+    constexpr uint64_t kSleepUs = 20'000;
+    std::this_thread::sleep_for(std::chrono::microseconds(kSleepUs));
+    std::vector<uint8_t> small(32 * 32 * 4, 0x80);
+    config.width = 32;
+    config.height = 32;
+    std::vector<uint8_t> resized;
+    uint64_t resizedTimestamp = 0;
+    bool resizedIdr = false;
+    const bool encoded = encoder.encode(small.data(), 32, 32, config, true, resized,
+        resizedTimestamp, resizedIdr);
+    expect(encoded, "tras el cambio de resolución se codifica el frame");
+    expect(encoder.width() == 32 && encoder.height() == 32,
+        "el encoder nuevo emite en el marco pedido");
+    expect(resizedTimestamp >= timestampUs + kSleepUs / 2,
+        "el timestamp sigue creciendo aunque el encoder se haya recreado (CR-191)");
+    expect(resizedIdr, "la AU del encoder nuevo es IDR con SPS/PPS");
+}
+
+// CR-193: el teléfono envía el táctil normalizado sobre la imagen que recibe y
+// esa imagen es el frame de emisión con sus barras (CR-179). Antes de entregarlo
+// al adaptador se devuelve a la imagen del juego.
+void test_touch_maps_back_to_content() {
+    using twinpad::sdk::FitRect;
+    using twinpad::sdk::touchToContent;
+
+    // Nativo: sin barras no cambia nada, ni por redondeo.
+    {
+        uint32_t x = 12345;
+        uint32_t y = 54321;
+        touchToContent(1280, 720, FitRect{1280, 720, 0, 0}, x, y);
+        expect(x == 12345 && y == 54321, "sin barras el táctil no se mueve");
+    }
+
+    // 4:3 en un marco 16:9: contenido 960x720 centrado y barras de 160 px.
+    const FitRect fit{960, 720, 160, 0};
+    {
+        uint32_t x = 32768;
+        uint32_t y = 32768;
+        touchToContent(1280, 720, fit, x, y);
+        expect(x == 32768 && y == 32768, "el centro sigue siendo el centro");
+    }
+    {
+        uint32_t x = 0;
+        uint32_t y = 0;
+        touchToContent(1280, 720, fit, x, y);
+        expect(x == 0 && y == 0, "un toque en la barra se pega al borde del contenido");
+    }
+    {
+        uint32_t x = 65535;
+        uint32_t y = 65535;
+        touchToContent(1280, 720, fit, x, y);
+        expect(x == 65535 && y == 65535, "la otra barra se pega al otro borde");
+    }
+    {
+        // Borde izquierdo del contenido: 160 de 1280 columnas.
+        uint32_t x = 8192;
+        uint32_t y = 0;
+        touchToContent(1280, 720, fit, x, y);
+        expect(x == 0, "el borde del contenido vale 0");
+    }
+    {
+        // Un cuarto del contenido: 240 px dentro de los 960 del marco.
+        uint32_t x = static_cast<uint32_t>((160 + 240) * 65535 / 1280);
+        uint32_t y = 0;
+        touchToContent(1280, 720, fit, x, y);
+        expect(x >= 16376 && x <= 16392, "el interior del contenido se reparte 0..65535");
+    }
+
+    // El encoder informa del encuadre que aplicó a ese frame.
+    twinpad::sdk::H264Encoder encoder;
+    encoder.setHardwareEnabled(false);
+    twinpad::sdk::VideoConfig config;
+    config.width = 1280;
+    config.height = 720;
+    config.bitrateKbps = 4000;
+    std::vector<uint8_t> rgba(320 * 240 * 4, 0x20);
+    std::vector<uint8_t> annexB;
+    uint64_t timestampUs = 0;
+    bool idr = false;
+    expect(encoder.encode(rgba.data(), 320, 240, config, true, annexB, timestampUs, idr),
+        "un panel 4:3 se codifica dentro de un marco 720p");
+    const FitRect& last = encoder.lastFit();
+    expect(last.width == 960 && last.height == 720 && last.x == 160 && last.y == 0,
+        "el encoder informa del contenido 4:3 centrado (CR-193)");
+}
+
 // CR-184: canales genéricos de dispositivo (teclado, NFC y rumble) y la línea
 // `video_stage_stats`. El SDK valida y serializa; el host adapta al formato de
 // su emulador.
@@ -454,6 +660,9 @@ int main() {
     test_host_lines();
     test_device_channels();
     test_h264_encoder();
+    test_h264_encoder_timestamps_survive_resolution_change();
+    test_frame_conversion_matches_reference();
+    test_touch_maps_back_to_content();
 
     std::printf("%s\n", failures == 0 ? "OK. SDK de integración" : "FALLOS");
     return failures == 0 ? 0 : 1;

@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.26.0 |
+| Version | 1.27.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
 | Realized by | DES-002, DES-004 (CR-005/CR-016/CR-017/CR-018/CR-019/CR-021, Draft) |
 | Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230, TEST-0287, TEST-0288 |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-12 |
 
 ## 1. Purpose
 
@@ -43,7 +43,7 @@ Fija el contrato de la Signature HID (CTA-C5: la composición exacta del gamepad
 | `motion.timestamp_us` | integer (uint64) | máximo de los timestamps monotónicos de acelerómetro y giroscopio en microsegundos; estrictamente creciente entre snapshots de movimiento que Cemu integra | yes si `motion` está presente |
 | `motion.accel` | array de 3 × float32 finitos | aceleración Android en m/s², orden X/Y/Z del sensor; longitud exactamente 3 | yes si `motion` está presente |
 | `motion.gyro` | array de 3 × float32 finitos | velocidad angular Android en rad/s, orden X/Y/Z del sensor; longitud exactamente 3 | yes si `motion` está presente |
-| `touch_x`, `touch_y` | integer (uint16) | posición normalizada sobre la imagen DRC, 0…65535; al soltar se conserva la última coordenada | yes |
+| `touch_x`, `touch_y` | integer (uint16) | posición normalizada sobre la imagen DRC, 0…65535; al soltar se conserva la última coordenada. La imagen DRC es el frame de emisión, que puede llevar barras (CR-179): el SDK las descuenta y entrega al adaptador la posición sobre la imagen del juego, pegada al borde cuando el dedo cae en una barra (CR-193) | yes |
 | `touch_pressed` | boolean | true mientras hay contacto con la imagen DRC | yes |
 
 Canal: sesión LAN autenticada de SPEC-001, NDJSON (ADR-007) y/o el canal Bluetooth HID nativo (CR-059, ADR-009). El Servidor conserva el último `input_report` aceptado por sesión y lo reenvía como snapshot al Plugin seleccionado conforme a SPEC-006; no requiere que exista selección previa para retener el estado. El SDK del Plugin expone polling del snapshot más reciente. El adaptador Cemu aplica el estado recibido directamente al GamePad Wii U emulado. Los inputs del gamepad salen por una sola ruta por reporte (CR-120, §8.3): el canal Bluetooth HID si está operativo; si no, la sesión LAN. El Servidor PC no crea gamepad virtual del sistema operativo salvo el mando opcional de §8.4.
@@ -331,6 +331,7 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.18.0 | 2026-11-26 | Owner + Buffy (agente) (CR-125) | §8.3: watchdog de la ronda de conexión HID — 10 s sin `CONNECTED` aborta los enlaces pendientes y reintenta con el backoff existente; TEST-0218 |
 | 1.19.0 | 2026-11-26 | Owner + Buffy (agente) (CR-128) | §8.3/§8.4: con el Plugin Cemu (`game_id` `cemu`) y sesión Linked la ruta del gamepad es LAN (el Plugin no consume el HID del sistema); BT como respaldo sin sesión; TEST-0225 |
 | 1.24.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §8.4: el mando virtual nace activado por defecto; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva y la preferencia guardada sigue mandando |
+| 1.27.0 | 2026-12-12 | Owner + Buffy (agente) (CR-193) | §4: el táctil sigue normalizado sobre la imagen DRC (frame de emisión de SPEC-003, con barras de CR-179), pero el SDK lo devuelve a la imagen del juego antes de entregarlo al adaptador; wire sin cambios; TEST-0297 |
 | 1.26.0 | 2026-12-10 | Owner + Buffy (agente) (CR-177) | §8.4: con una integración seleccionada que declara `input_consumption` el DualSense virtual no espeja el `input_report` (botones/sticks/triggers/inercia quedan en neutro) porque el Plugin ya lo aplica al juego; `generic` y sin selección conservan el espejo; TEST-0288 |
 | 1.25.0 | 2026-12-09 | Owner + Buffy (agente) (CR-176) | §8.4: con cualquier integración seleccionada el touchpad del DualSense virtual no recibe punto ni click; el toque solo va a la pantalla táctil del juego; TEST-0287 |
 | 1.24.1 | 2026-11-28 | Buffy (agente) (CR-150) | §8.3: la ruta de Cemu es la sesión —LAN o canal SPP de Bluetooth—, no «LAN» como medio; el aviso del drawer queda en SPEC-002 R25; TEST-0238 |

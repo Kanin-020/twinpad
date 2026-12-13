@@ -87,7 +87,9 @@ typedef struct twinpad_input {
     unsigned buttons;             /* máscara de 12 bits (bit 0 = A) */
     unsigned trigger_l2;          /* 0..255 */
     unsigned trigger_r2;          /* 0..255 */
-    unsigned touch_x;             /* 0..65535 sobre la imagen publicada */
+    unsigned touch_x;             /* 0..65535 sobre la imagen del juego: las
+                                   * barras del frame de emisión ya están
+                                   * descontadas (CR-193) */
     unsigned touch_y;             /* 0..65535 */
     int touch_pressed;
     /* Inercia opcional (SPEC-004 §4). `has_motion` = 0 deja `accel`/`gyro` en
