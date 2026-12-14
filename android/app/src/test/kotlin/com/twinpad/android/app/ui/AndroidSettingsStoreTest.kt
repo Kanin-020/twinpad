@@ -1,14 +1,25 @@
 package com.twinpad.android.app.ui
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.twinpad.android.app.surface.ControlDistribution
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/** TEST-069/TEST-089 — local drawer settings preserve stream configuration
- * values and wire output (CR-027 bitrate; CR-029 sin fps; CR-032 la
- * distribución Nintendo arranca apagada y no altera el wire; CR-090 el
- * micrófono arranca enviándose y su interruptor tampoco toca el wire;
- * CR-156 nativo y FPS oculto por defecto). */
+/** TEST-069/TEST-089/TEST-0301 — local drawer settings preserve stream
+ * configuration values and wire output (CR-027 bitrate; CR-029 sin fps;
+ * CR-196 la distribución de mando arranca en Twinpad, no altera el wire y
+ * migra el interruptor Nintendo de CR-032; CR-090 el micrófono arranca
+ * enviándose y su interruptor tampoco toca el wire; CR-156 nativo y FPS
+ * oculto por defecto). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [31])
 class AndroidSettingsStoreTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
     @Test
     fun stream_settings_encode_all_adjustable_values_together() {
         val settings =
@@ -70,8 +81,8 @@ class AndroidSettingsStoreTest {
         assertEquals(VideoScaleMode.CONTAIN, defaults.scaleMode)
         assertEquals(false, defaults.showHud)
         assertEquals(true, defaults.showControls)
-        // CR-032: la distribución de cara arranca en Xbox/Play.
-        assertEquals(false, defaults.nintendoDistribution)
+        // CR-196: la distribución arranca en Twinpad (la de fábrica).
+        assertEquals(ControlDistribution.TWINPAD, defaults.distribution)
         // CR-054: las métricas avanzadas arrancan apagadas (opt-in).
         assertEquals(false, defaults.showAdvancedMetrics)
         // CR-077: el alternador arranca mostrando la PC (CR-076 v2).
@@ -92,18 +103,39 @@ class AndroidSettingsStoreTest {
     }
 
     @Test
-    fun `nintendo distribution no altera el contrato video_config`() {
-        // CR-032: la preferencia es local (SPEC-002 R19); el wire no cambia.
+    fun `la distribucion no altera el contrato video_config`() {
+        // CR-196: la preferencia es local (SPEC-002 R19); el wire no cambia.
         val settings =
             AndroidSettings(
                 width = 1920,
                 height = 1080,
-                nintendoDistribution = true,
+                distribution = ControlDistribution.NINTENDO,
             )
         assertEquals(
             "{\"type\":\"video_config\",\"w\":1920,\"h\":1080,\"bitrate_kbps\":20000}",
             settings.videoConfigLine(),
         )
         assertEquals(VideoScaleMode.CONTAIN, settings.scaleMode)
+    }
+
+    @Test
+    fun `la distribucion elegida se guarda y se relee`() {
+        val store = AndroidSettingsStore(context)
+        store.save(AndroidSettings(distribution = ControlDistribution.PLAYSTATION))
+        assertEquals(ControlDistribution.PLAYSTATION, store.load().distribution)
+    }
+
+    @Test
+    fun `el interruptor nintendo de cr032 migra a la distribucion nintendo`() {
+        // CR-196: una instalación con el switch encendido conserva la elección.
+        val preferences =
+            context.getSharedPreferences("twinpad_user_settings", Context.MODE_PRIVATE)
+        preferences.edit().clear().putBoolean("nintendo_distribution", true).commit()
+        val store = AndroidSettingsStore(context)
+        assertEquals(ControlDistribution.NINTENDO, store.load().distribution)
+        // El guardado deja la clave nueva y retira la retirada.
+        store.save(store.load())
+        assertEquals(ControlDistribution.NINTENDO, store.load().distribution)
+        assertEquals(false, preferences.contains("nintendo_distribution"))
     }
 }

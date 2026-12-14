@@ -4,7 +4,7 @@
 |---|---|
 | ID | SPEC-008 |
 | Title | Controles táctiles configurables en la app (REQ-008) |
-| Version | 0.4.0 |
+| Version | 0.5.0 |
 | Status | `Draft` |
 | Owner | Eng lead |
 | Implements | REQ-008 (AC-1, AC-2, AC-3) |
@@ -132,7 +132,7 @@ Invariant: solo `S1` envía; todo control operativo tiene asignación válida (S
 - **R2:** se activa la selección del juego si existe; en su defecto el perfil global activo; en su defecto la distribución predeterminada.
 - **R3:** solo se puede editar una copia nombrada global o de juego. El preset `profile_map.xml` es seleccionable/plantilla de solo lectura y no se sobrescribe.
 - **R4:** durante `S0` no se envía ningún input táctil; los eventos de edición solo actualizan la copia seleccionada y nunca llegan al controlador HID (NFR-002).
-- **R5 (CR-032):** con la preferencia "Distribución Nintendo" (SPEC-002 R19) activada, el perfil aplicado presenta los cuatro botones de cara en distribución Nintendo: el control en posición derecha envía `button_a` (A), el de abajo `button_b` (B), el de arriba `button_x` (X) y el de izquierda `button_y` (Y); ids, etiquetas y asignaciones viajan con su control, y los demás controles quedan intactos. Desactivada, el perfil se presenta tal como fue guardado. Es una vista del perfil: el JSON persistido no se reescribe. El mando físico aplica el mismo criterio por posición (intercambio A↔B/X↔Y); la Signature de SPEC-004 es invariante.
+- **R5 (CR-196, sustituye el texto de CR-032):** la distribución elegida en el drawer (SPEC-002 R19) es una vista del perfil: el JSON persistido no se reescribe y cada elección se aplica sobre el perfil resuelto, no sobre la vista anterior. Las vistas son: **Twinpad** (el perfil tal como está guardado; de fábrica cruceta arriba a la izquierda, los dos sticks a la misma altura, A abajo, B derecha, X izquierda, Y arriba), **XBOX** (como Twinpad, pero la cruceta y el stick izquierdo intercambian su posición: stick izquierdo arriba y cruceta abajo, así que los sticks dejan de estar a la misma altura; cada control conserva su tamaño y el lado izquierdo entero sube un 2 % de la altura, sin cambiar la separación entre cruceta y stick), **PlayStation** (como Twinpad, con las etiquetas de los cuatro botones de cara en △ arriba, □ izquierda, ○ derecha y ✕ abajo) y **Nintendo** (igual que XBOX, con el mismo lado izquierdo subido, y los cuatro botones de cara en A derecha, B abajo, X arriba e Y izquierda). Los ids, etiquetas y asignaciones viajan con su control. El mando físico aplica el intercambio A↔B/X↔Y solo con Nintendo; la Signature de SPEC-004 es invariante.
 - **R6:** los perfiles guardados son portables con validación idéntica a la local.
 - **R7 (CR-157):** crear un perfil copia la distribución actualmente elegida; guardado y selección distinguen alcance global y por juego; perfiles legacy JSON se eliminan una sola vez al actualizar a este formato y no se migran.
 - **R8 (CR-159):** el usuario puede eliminar cualquier perfil guardado, nunca la plantilla predeterminada. La app pide confirmación; al confirmar, elimina el perfil y sus selecciones globales o por juego que lo referencian, y aplica de nuevo la precedencia juego → global → distribución predeterminada.
@@ -191,6 +191,7 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9, cumpla §10, man
 | Carga automática y conflicto (AC-1..AC-3) | TEST-023 |
 
 | Distribución Nintendo de los botones de cara del perfil táctil y swap A↔B/X↔Y del mando físico (CR-032) | TEST-090 |
+| Vistas de distribución del mando: Twinpad, XBOX, PlayStation y Nintendo (CR-196) | TEST-0301 |
 
 ## 17. Open questions
 
@@ -202,5 +203,7 @@ Cumple este SPEC quien honre §3, produzca §5, reproduzca §9, cumpla §10, man
 |---|---|---|---|
 | 0.1.0 | 2026-10-07 | Eng lead + agent | Draft inicial: superficie táctil configurable y perfiles |
 | 0.2.0 | 2026-10-28 | Product owner (CR-032) | R5: vista de distribución Nintendo de los botones de cara; el JSON persistido no se reescribe; TEST-090 |
+| 0.5.0 | 2026-12-14 | Owner (CR-196) | R5: cinco vistas de distribución (Twinpad, XBOX, PlayStation, Nintendo y DS), aplicadas sobre el perfil resuelto; TEST-0301 |
+| 0.6.0 | 2026-12-14 | Owner (CR-196) | R5: Nintendo pasa a ser XBOX cambiando solo los botones de cara, el lado izquierdo de XBOX y Nintendo sube un 2 % y se retira DS; TEST-0301 |
 | 0.3.0 | 2026-11-29 | Product owner + Buffy (CR-157) | Editor de movimiento/tamaño en perfiles nombrados, globales y por juego; precedencia juego → global → preset inmutable; JSON legacy eliminado una sola vez; TEST-0264 |
 | 0.4.0 | 2026-11-29 | Product owner + Buffy (CR-159) | Eliminar perfiles guardados con confirmación y aplicar el fallback por precedencia; TEST-0266 |

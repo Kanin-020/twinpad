@@ -85,7 +85,7 @@ class SettingsDrawerTest {
                 val controlItems =
                     listOf(
                         R.id.switch_show_controls,
-                        R.id.switch_nintendo_distribution,
+                        R.id.distribution_group,
                         R.id.btn_touch_profiles,
                         R.id.btn_gamepad_mapper,
                     ).map(::position)
@@ -100,8 +100,8 @@ class SettingsDrawerTest {
                     text(R.id.switch_show_controls),
                 )
                 assertEquals(
-                    activity.getString(R.string.settings_nintendo_distribution),
-                    text(R.id.switch_nintendo_distribution),
+                    activity.getString(R.string.settings_distribution_twinpad),
+                    text(R.id.distribution_twinpad),
                 )
                 assertEquals(
                     activity.getString(R.string.settings_touch_controls),
@@ -138,7 +138,6 @@ class SettingsDrawerTest {
                         R.id.switch_microphone_stream,
                         R.id.switch_camera_stream,
                         R.id.switch_show_controls,
-                        R.id.switch_nintendo_distribution,
                         R.id.switch_show_fps,
                         R.id.switch_metrics_slider,
                         R.id.switch_advanced_metrics,

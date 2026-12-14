@@ -2,6 +2,7 @@ package com.twinpad.android.app.ui
 
 import android.content.Context
 import com.twinpad.android.app.hid.TransportMode
+import com.twinpad.android.app.surface.ControlDistribution
 
 private const val MIN_STREAM_WIDTH = 960
 private const val MAX_STREAM_WIDTH = 1920
@@ -22,8 +23,10 @@ data class AndroidSettings(
     val showHud: Boolean = false,
     val showControls: Boolean = true,
     val scaleMode: VideoScaleMode = VideoScaleMode.CONTAIN,
-    /** CR-032: distribución de los botones de cara; true = Nintendo. */
-    val nintendoDistribution: Boolean = false,
+    /** CR-196: distribución de mando elegida en el drawer (vista del
+     * perfil, no se persiste en el perfil); CR-032 la sustituye por el
+     * interruptor Nintendo, que se migra en el store. */
+    val distribution: ControlDistribution = ControlDistribution.TWINPAD,
     /** CR-090: envío del micrófono del teléfono al GamePad (CR-035). Nace
      * activado: CR-035 ya lo gobierna por demanda (`mic_request` + Plugin
      * seleccionado) y añadir un opt-in apagado por defecto habría dejado sin
@@ -105,7 +108,7 @@ internal class AndroidSettingsStore(context: Context) {
                 } else {
                     VideoScaleMode.CONTAIN
                 },
-            nintendoDistribution = preferences.getBoolean(KEY_NINTENDO_DISTRIBUTION, false),
+            distribution = storedDistribution(),
             microphoneStream = preferences.getBoolean(KEY_MICROPHONE_STREAM, true),
             cameraStream = preferences.getBoolean(KEY_CAMERA_STREAM, false),
             cameraLens =
@@ -150,7 +153,8 @@ internal class AndroidSettingsStore(context: Context) {
             .putBoolean(KEY_HUD, settings.showHud)
             .putBoolean(KEY_CONTROLS, settings.showControls)
             .putString(KEY_SCALE_MODE, settings.scaleMode.name)
-            .putBoolean(KEY_NINTENDO_DISTRIBUTION, settings.nintendoDistribution)
+            .putString(KEY_DISTRIBUTION, settings.distribution.name)
+            .remove(KEY_NINTENDO_DISTRIBUTION)
             .putBoolean(KEY_MICROPHONE_STREAM, settings.microphoneStream)
             .putBoolean(KEY_CAMERA_STREAM, settings.cameraStream)
             .putString(KEY_CAMERA_LENS, settings.cameraLens.name)
@@ -162,8 +166,28 @@ internal class AndroidSettingsStore(context: Context) {
             .apply()
     }
 
+    /**
+     * CR-196: distribuciones de fábrica guardadas por nombre; un nombre
+     * desconocido vuelve a Twinpad. Migración de CR-032: sin la clave nueva,
+     * el interruptor «Distribución Nintendo» encendido se lee como Nintendo y
+     * apagado como Twinpad (se conserva la elección del usuario).
+     */
+    private fun storedDistribution(): ControlDistribution {
+        val stored = preferences.getString(KEY_DISTRIBUTION, null)
+        if (stored != null) {
+            return ControlDistribution.entries.firstOrNull { it.name == stored }
+                ?: ControlDistribution.TWINPAD
+        }
+        return if (preferences.getBoolean(KEY_NINTENDO_DISTRIBUTION, false)) {
+            ControlDistribution.NINTENDO
+        } else {
+            ControlDistribution.TWINPAD
+        }
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "twinpad_user_settings"
+        const val KEY_DISTRIBUTION = "control_distribution"
         const val KEY_WIDTH = "stream_width"
         const val KEY_HEIGHT = "stream_height"
         const val KEY_AUDIO_VOLUME = "audio_volume_percent"
@@ -171,6 +195,8 @@ internal class AndroidSettingsStore(context: Context) {
         const val KEY_HUD = "show_hud"
         const val KEY_CONTROLS = "show_controls"
         const val KEY_SCALE_MODE = "video_scale_mode"
+
+        /** CR-032: clave retirada; solo se lee para migrar a [KEY_DISTRIBUTION]. */
         const val KEY_NINTENDO_DISTRIBUTION = "nintendo_distribution"
         const val KEY_MICROPHONE_STREAM = "microphone_stream"
         const val KEY_CAMERA_STREAM = "camera_stream"

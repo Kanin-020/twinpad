@@ -7,7 +7,7 @@
 |---|---|
 | ID | SPEC-002 |
 | Title | App Android: escaneo del QR y pantalla de Pairing |
-| Version | 1.30.0 |
+| Version | 1.31.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-002; selección de Plugin de REQ-004/005/006 (CR-010) |
@@ -182,7 +182,7 @@ La app muestra exactamente estas cadenas, no el campo `message` del `pair_error`
 - **R16 (CR-029):** el drawer de ajustes no expone selector de fps: la Segunda pantalla emite sin tope de tasa ni pacing (SPEC-003 §4.1). `video_config` no lleva `fps`; el valor del wire es metadata informativa que no configura la app.
 - **R17 (CR-030, CR-074, CR-156):** la opción de resolución del drawer (Nativa, 960×540, 1280×720, 1920×1080) define la resolución de emisión de la pantalla del GamePad (DRC): la app la envía en `video_config` (`w`/`h`; «Nativa» envía 0/0), el Servidor la reenvía a Cemu y el Plugin escala el framebuffer del GamePad antes de codificar, en ambas direcciones (nearest-neighbor; SPEC-003 §3). No cambia la resolución general del juego en la TV. La resolución por defecto de una instalación nueva es Nativa (`0/0`, CR-156); una preferencia previamente persistida se conserva.
 - **R18 (CR-031, CR-156, CR-162):** los interruptores "Mostrar FPS" (chip HUD) y "Mostrar botones" (controles táctiles) son preferencias locales persistentes (R14 y SPEC-008). En una instalación nueva, "Mostrar FPS" está **apagado** y "Mostrar botones" está **activado** (CR-156); las preferencias ya persistidas se conservan.
-- **R19 (CR-032):** el drawer de ajustes incluye el interruptor "Distribución Nintendo": preferencia local persistente, **apagada por defecto**. Activado, los cuatro botones de cara se muestran y se envían en distribución Nintendo (A derecha, B abajo, X arriba, Y izquierda; intercambio A↔B y X↔Y respecto del default Xbox/Play); se aplica en caliente y también al mando físico conectado al teléfono (CR-028). La Signature HID de SPEC-004 §4 no cambia. Ver TEST-089/090.
+- **R19 (CR-196, sustituye el texto de CR-032):** el drawer de ajustes incluye la sección «Distribución» con una lista de una sola elección de las distribuciones de fábrica: Twinpad (**por defecto**), XBOX, PlayStation y Nintendo. La elección es una preferencia local persistente; una preferencia guardada por CR-032 (interruptor Nintendo encendido) se lee como Nintendo, y sin elección se aplica Twinpad. Elegir una distribución se aplica en caliente a la superficie táctil y al mando físico conectado al teléfono (CR-028). La Signature HID de SPEC-004 §4 no cambia. Ver TEST-0301.
 - **R20 (CR-060):** la entrada manual del código (§8.4) no solicita permiso de cámara (R2 se exige solo en la vía de escaneo) y no registra el texto del código en logs (R3).
 - **R21 (nota, CR-077 — update a texto definitivo pendiente):** el drawer de ajustes incluye el interruptor «Métricas de la PC» (desmarcado: Gamepad), preferencia local persistente (`metrics_source_host`, default PC): define el origen de los 4 gauges de la ventana de espera de CR-076 — activado, los gauges muestran las métricas del HOST que corre `twinpad-server` (`host_metrics` de SPEC-006 §4); desmarcado, miden el propio teléfono Gamepad (CPU delta `/proc/stat`, GPU busy del driver si existe, RAM de ActivityManager, FPS del render por Choreographer) al menos cada segundo. Al STREAMING o sesión terminada el muestreo del teléfono se detiene. Sin dato («—») se muestra sin inventos (CR-076). Asimismo, la app aplica los tokens de `docs/design/DESIGN.md` (Featurebase dark: Void Canvas, Charcoal, Signal Violet acento restringido, Inter 400–700, radios 12/16 dp) a la actividad principal, drawer, botones, chip HUD y gauges. Ver TEST-0158.
 - **R22 (CR-085/CR-086):** la retícula de gauges de la ventana de espera/slot del stream toma la presentación de la referencia `reference/AYN-Thor-18.jpg`, compacta: una fila con los CUATRO ANILLOS GPU · CPU · RAM · VRAM (`GaugeView` donut, con color propio por gauge) y debajo la tarjeta FPS EN GRANDE a la izquierda (texto, sin anillo) y la tarjeta de stats a la derecha con la temp CPU y la temp GPU (°C). Las etiquetas son CPU, GPU, RAM, VRAM y FPS.
@@ -276,7 +276,7 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | Selección obsoleta eliminada ante cambio de liveness | TEST-055 |
 | Landscape habitual fijo, barras del sistema inmersivas | TEST-059 |
 | Monitor gyro opt-in dibuja orientación absoluta de sensor y paleta semántica (CR-016/CR-018) | TEST-078 |
-| Interruptor "Distribución Nintendo": default apagado, sin efecto sobre el wire (CR-032) | TEST-089 |
+| Lista «Distribución»: default Twinpad, migración del interruptor Nintendo y sin efecto sobre el wire (CR-196) | TEST-0301 |
 | Entrada manual del código (§8.4: U1 → U3 y E5, sin cámara; trim §10) (CR-060) | TEST-0124 |
 | Cuatro anillos GPU · CPU · RAM · VRAM con VRAM usada/total y sin FAN (CR-086) | TEST-0177, TEST-0180, TEST-0181 |
 | Brillo de carga continuo sobre el arco lleno, sin gasto con la vista oculta (CR-086 v2) | TEST-0182 |
@@ -314,6 +314,8 @@ An implementation complies with this SPEC if and only if: all preconditions are 
 | 1.9.0 | 2026-11-04 | Product owner (CR-074) | R17: upscale bidireccional del DRC y opción «Nativa» (0/0) en el drawer; default intacto (1080p) |
 | 1.9.0 | 2026-10-28 | Product owner (CR-031) | Defaults de fábrica: 1920×1080 (R17), contain (R12), bitrate 30.000 kbps (R15); R18: "Mostrar fps" y "Mostrar botones" activados por defecto |
 | 1.10.0 | 2026-10-28 | Product owner (CR-032) | R19: interruptor "Distribución Nintendo" en el drawer (preferencia local persistente, apagado por defecto), táctil y mando físico, wire sin cambios; TEST-089/090 |
+| 1.31.0 | 2026-12-14 | Owner (CR-196) | R19: el interruptor pasa a lista de distribuciones de fábrica (Twinpad por defecto, XBOX, PlayStation y Nintendo), con migración de la preferencia anterior; TEST-0301 |
+| 1.32.0 | 2026-12-14 | Owner (CR-196) | R19: se retira DS de la lista; quedan Twinpad, XBOX, PlayStation y Nintendo |
 | 1.11.0 | 2026-11-01 | Buffy (agente) (CR-060) | Entrada manual del código de vinculación sin cámara (§3, §4, §8.4, §9-E5, §10, §11-R20); wire y criptografía sin cambios; TEST-0124 |
 | 1.12.0 | 2026-11-01 | Buffy (agente) (CR-056 + CR-057) | U6 «Reconectando»: corte en U4 entra a U6 e intenta `pair_resume` mientras la retención de 60 000 ms viva (SPEC-001 §8.2); U2→U3 y U1→U3 resuelta `s` vía mDNS (SPEC-009) antes de abrir TCP; TEST-0130/0131/0134 |
 | 1.14.0 | 2026-11-26 | Buffy (agente) (CR-121) | R23: notificación de la sesión visible en segundo plano — permiso `POST_NOTIFICATIONS` pedido al entrar en sesión y texto que distingue transmisión (V1/V2) de sesión conectada; TEST-0214 |

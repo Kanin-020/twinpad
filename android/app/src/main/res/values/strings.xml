@@ -76,9 +76,12 @@
     <string name="settings_scale">Escalado de pantalla</string>
     <string name="settings_scale_contain">Contener</string>
     <string name="settings_scale_expand">Estirar</string>
-    <!-- CR-032: título de grupo + interruptor de distribución de cara. -->
+    <!-- CR-196: lista de distribuciones de fábrica del mando. -->
     <string name="settings_distribution">Distribución</string>
-    <string name="settings_nintendo_distribution">Distribución Nintendo</string>
+    <string name="settings_distribution_twinpad">Twinpad</string>
+    <string name="settings_distribution_xbox">XBOX</string>
+    <string name="settings_distribution_playstation">PlayStation</string>
+    <string name="settings_distribution_nintendo">Nintendo</string>
     <string name="settings_touch_controls">Controles táctiles</string>
     <string name="settings_physical_controls">Controles físicos</string>
     <string name="settings_gamepad_mapper">Mando físico</string>

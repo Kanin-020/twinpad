@@ -68,7 +68,10 @@
     <string name="settings_scale_contain">Contain</string>
     <string name="settings_scale_expand">Stretch</string>
     <string name="settings_distribution">Layout</string>
-    <string name="settings_nintendo_distribution">Nintendo layout</string>
+    <string name="settings_distribution_twinpad">Twinpad</string>
+    <string name="settings_distribution_xbox">XBOX</string>
+    <string name="settings_distribution_playstation">PlayStation</string>
+    <string name="settings_distribution_nintendo">Nintendo</string>
     <string name="settings_touch_controls">Touch controls</string>
     <string name="settings_physical_controls">Physical controls</string>
     <string name="settings_gamepad_mapper">Physical gamepad</string>

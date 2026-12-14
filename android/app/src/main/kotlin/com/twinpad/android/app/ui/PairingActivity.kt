@@ -43,6 +43,7 @@ import com.twinpad.android.app.pairing.PairingViewModel
 import com.twinpad.android.app.session.SessionForegroundService
 import com.twinpad.android.app.session.SessionNotificationSync
 import com.twinpad.android.app.stream.StreamState
+import com.twinpad.android.app.surface.ControlDistribution
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -96,9 +97,9 @@ class PairingActivity : TwinpadActivity() {
      * CR-076 en presentación de hoja inferior; nace abierta en sesión). */
     private lateinit var metricsSlider: MetricsSliderController
 
-    /** CR-032: distribución Nintendo vigente; la superficie lo aplica
-     * al adjuntarse (onCreate restauración → attach posterior). */
-    private var nintendoFaceDistribution = false
+    /** CR-196: distribución de mando vigente; la superficie la aplica al
+     * adjuntarse (onCreate restauración → attach posterior). */
+    private var distribution = ControlDistribution.TWINPAD
     private var gyroMonitorVisible = false
     private var sessionConfigSent = false
 
@@ -267,12 +268,12 @@ class PairingActivity : TwinpadActivity() {
                 surfaceRef?.showControls = visible
             }
 
-            /** CR-032: también actúa como restauración inicial; si la
-             * superficie aún no existe, [attachProfileSurface] aplica el
-             * flag al crearla. */
-            override fun onNintendoDistributionToggled(enabled: Boolean) {
-                nintendoFaceDistribution = enabled
-                surfaceRef?.setNintendoFaceLayout(enabled)
+            /** CR-196: también actúa como restauración inicial; si la
+             * superficie aún no existe, [attachProfileSurface] aplica la
+             * distribución al crearla. */
+            override fun onDistributionChanged(value: ControlDistribution) {
+                distribution = value
+                surfaceRef?.setDistribution(value)
             }
 
             /** CR-034: el toggle/lente del drawer guarda el estado y el
@@ -713,7 +714,7 @@ class PairingActivity : TwinpadActivity() {
         if (surfaceRef == null) {
             val surface = ProfileSurface(this, onInput = { report -> viewModel.onGamepadInput(report) })
             surface.showControls = controlsVisible
-            surface.setNintendoFaceLayout(nintendoFaceDistribution)
+            surface.setDistribution(distribution)
             surface.setPhysicalMapping(physicalGamepad.mappingForConnected())
             surfaceRef = surface
             sessionView<ViewGroup>(R.id.surface_container).addView(

@@ -232,13 +232,37 @@
             android:textColor="@color/design_misted_slate"
             android:textAppearance="?attr/textAppearanceLabelLarge" />
 
-        <!-- CR-034 / SPEC-002 R19: distribución para controles táctiles y físicos. -->
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_nintendo_distribution"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_nintendo_distribution" />
+        <!-- CR-196 / SPEC-002 R19: distribuciones de fábrica del mando
+             (táctil y físico); una sola elección, Twinpad por defecto. -->
+        <RadioGroup
+            android:id="@+id/distribution_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/distribution_twinpad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_twinpad" />
+
+            <RadioButton
+                android:id="@+id/distribution_xbox"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_xbox" />
+
+            <RadioButton
+                android:id="@+id/distribution_playstation"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_playstation" />
+
+            <RadioButton
+                android:id="@+id/distribution_nintendo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_nintendo" />
+        </RadioGroup>
 
         <TextView
             android:id="@+id/touch_controls_label"

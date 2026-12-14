@@ -13,6 +13,7 @@ import com.google.android.material.slider.Slider
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.twinpad.android.app.R
 import com.twinpad.android.app.hid.TransportMode
+import com.twinpad.android.app.surface.ControlDistribution
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,15 @@ private const val RES_W_1920 = 1920
 private const val RES_H_1080 = 1080
 
 private const val AUDIO_VOLUME_PERCENT_MAX = 100
+
+/** CR-196: distribuciones de fábrica del drawer y su radio (SPEC-002 R19). */
+private val DISTRIBUTION_OPTIONS: Map<ControlDistribution, Int> =
+    linkedMapOf(
+        ControlDistribution.TWINPAD to R.id.distribution_twinpad,
+        ControlDistribution.XBOX to R.id.distribution_xbox,
+        ControlDistribution.PLAYSTATION to R.id.distribution_playstation,
+        ControlDistribution.NINTENDO to R.id.distribution_nintendo,
+    )
 
 /** Efectos que exceden al drawer y ejecuta el host (PairingActivity). */
 internal interface SettingsDrawerHost {
@@ -49,9 +59,9 @@ internal interface SettingsDrawerHost {
 
     fun onControlsToggled(visible: Boolean)
 
-    /** CR-032: distribución Nintendo activada/desactivada. Restauración
-     * inicial y cambio de usuario comparten esta notificación. */
-    fun onNintendoDistributionToggled(enabled: Boolean)
+    /** CR-196: distribución de mando elegida. Restauración inicial y cambio
+     * de usuario comparten esta notificación. */
+    fun onDistributionChanged(distribution: ControlDistribution)
 
     /** CR-054: bloque «Métricas avanzadas» del HUD activado/desactivado. */
     fun onAdvancedMetricsToggled(enabled: Boolean)
@@ -111,11 +121,10 @@ internal class SettingsDrawerController(
         activity.findViewById<Slider>(R.id.audio_volume_seek).value = settings.audioVolumePercent.toFloat()
         activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).isChecked = settings.showHud
         activity.findViewById<SwitchMaterial>(R.id.switch_show_controls).isChecked = settings.showControls
-        activity.findViewById<SwitchMaterial>(R.id.switch_nintendo_distribution).isChecked =
-            settings.nintendoDistribution
+        activity.findViewById<RadioButton>(DISTRIBUTION_OPTIONS.getValue(settings.distribution)).isChecked = true
         host.onHudRestored(settings.showHud)
         host.onControlsToggled(settings.showControls)
-        host.onNintendoDistributionToggled(settings.nintendoDistribution)
+        host.onDistributionChanged(settings.distribution)
         host.onGyroMonitorToggled(settings.showGyroMonitor)
         activity.findViewById<SwitchMaterial>(R.id.switch_show_gyro_monitor).isChecked = settings.showGyroMonitor
         activity.findViewById<SwitchMaterial>(R.id.switch_advanced_metrics).isChecked = settings.showAdvancedMetrics
@@ -164,6 +173,7 @@ internal class SettingsDrawerController(
         bindScaleButtons()
         bindAudioVolumeSeek()
         bindVisibilitySwitches()
+        bindDistributionButtons()
         bindMicrophoneStreamControl()
         bindCameraStreamControls()
         bindLanguageButton()
@@ -288,12 +298,6 @@ internal class SettingsDrawerController(
             host.onControlsToggled(checked)
             persist { it.copy(showControls = checked) }
         }
-        // CR-032: el swap exacto lo ejecuta el host (superficie y mando).
-        activity.findViewById<SwitchMaterial>(R.id.switch_nintendo_distribution)
-            .setOnCheckedChangeListener { _, checked ->
-                host.onNintendoDistributionToggled(checked)
-                persist { it.copy(nintendoDistribution = checked) }
-            }
         // CR-054: métricas por etapa del Plugin; el host re-renderiza el HUD.
         activity.findViewById<SwitchMaterial>(R.id.switch_advanced_metrics)
             .setOnCheckedChangeListener { _, checked ->
@@ -316,6 +320,18 @@ internal class SettingsDrawerController(
                 nfcSend.value = checked
                 persist { it.copy(nfcSend = checked) }
             }
+    }
+
+    /** CR-196: la distribución elegida persiste y el host la aplica a la
+     * superficie táctil y al mando físico (SPEC-002 R19). */
+    private fun bindDistributionButtons() {
+        DISTRIBUTION_OPTIONS.forEach { (distribution, id) ->
+            activity.findViewById<RadioButton>(id).setOnCheckedChangeListener { _, checked ->
+                if (!checked) return@setOnCheckedChangeListener
+                host.onDistributionChanged(distribution)
+                persist { it.copy(distribution = distribution) }
+            }
+        }
     }
 
     /** CR-195: «Cambiar idioma» abre el diálogo con español e inglés. */
