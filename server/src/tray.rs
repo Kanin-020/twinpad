@@ -30,6 +30,8 @@ pub struct TrayActions {
 
 struct TwinpadTray {
     actions: TrayActions,
+    /// Textos del menú en el idioma del usuario (es/en, elegido al arrancar).
+    text: crate::i18n::TrayText,
 }
 
 /// Aviso de «watcher offline» una sola vez por caída (W7, CR-114).
@@ -100,7 +102,7 @@ impl ksni::Tray for TwinpadTray {
     }
 
     fn title(&self) -> String {
-        "Twinpad Servidor PC — activo".to_string()
+        self.text.title.to_string()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -109,8 +111,8 @@ impl ksni::Tray for TwinpadTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "Twinpad Servidor PC".to_string(),
-            description: "Servidor activo: acepta sesiones de Pairing en la LAN.".to_string(),
+            title: self.text.tooltip_title.to_string(),
+            description: self.text.tooltip_description.to_string(),
             ..Default::default()
         }
     }
@@ -139,7 +141,7 @@ impl ksni::Tray for TwinpadTray {
         vec![
             // W3 (CR-063): abrir la interfaz en ventana web del sistema, sin icono.
             StandardItem {
-                label: "Abrir interfaz de gestión".into(),
+                label: self.text.open_ui.into(),
                 activate: Box::new(|tray: &mut Self| {
                     open_app_window(tray.actions.webui_port);
                 }),
@@ -150,7 +152,7 @@ impl ksni::Tray for TwinpadTray {
             // W10 (CR-114): mismo interruptor que la página local; el estado
             // se lee del manager en cada GetLayout, no de una copia.
             CheckmarkItem {
-                label: "Mando virtual (DualSense)".into(),
+                label: self.text.virtual_pad.into(),
                 checked: self.actions.virtual_pad.enabled(),
                 activate: Box::new(|tray: &mut Self| {
                     let enabled = !tray.actions.virtual_pad.enabled();
@@ -172,7 +174,7 @@ impl ksni::Tray for TwinpadTray {
             .into(),
             // W5: toggle del autoarranque.
             CheckmarkItem {
-                label: "Iniciar al arrancar el equipo".into(),
+                label: self.text.autostart.into(),
                 // `menu()` se reconstruye en cada GetLayout: el estado se lee
                 // del desktop entry real, no de una copia que pueda quedar
                 // obsoleta si se conmuta desde la página o el QAM.
@@ -201,7 +203,7 @@ impl ksni::Tray for TwinpadTray {
             MenuItem::Separator,
             // W4: parada con gracia (mismo flag de `webui /stop`).
             StandardItem {
-                label: "Detener servidor".into(),
+                label: self.text.stop.into(),
                 icon_name: "process-stop".into(),
                 activate: Box::new(|tray: &mut Self| {
                     println!("Twinpad: parada solicitada desde la bandeja (CR-061, W4).");
@@ -527,6 +529,7 @@ pub fn spawn_tray(actions: TrayActions) -> Result<(), String> {
     for attempt in 1..=TRAY_SPAWN_ATTEMPTS {
         let tray = TwinpadTray {
             actions: actions.clone(),
+            text: crate::i18n::tray_text(crate::i18n::Lang::from_env()),
         };
         // CR-114: el watcher puede llegar TARDE (autostart antes de la
         // extensión de bandeja de GNOME, panel reiniciado…). En ese caso el

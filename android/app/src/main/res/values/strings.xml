@@ -146,6 +146,22 @@
     <string name="keyboard_hint">Teclado del juego…</string>
     <string name="keyboard_toggle">Abrir teclado</string>
 
+    <!-- R4 (i18n): etiquetas de las entradas canónicas del mando físico; el
+         enum conserva su etiqueta como respaldo no traducible. -->
+    <string name="gamepad_label_left_stick">Stick izquierdo</string>
+    <string name="gamepad_label_right_stick">Stick derecho</string>
+    <string name="gamepad_label_extra_button">Botón extra 2</string>
+    <string name="gamepad_label_left_stick_x">Stick izquierdo ← →</string>
+    <string name="gamepad_label_left_stick_y">Stick izquierdo ↑ ↓</string>
+    <string name="gamepad_label_right_stick_x">Stick derecho ← →</string>
+    <string name="gamepad_label_right_stick_y">Stick derecho ↑ ↓</string>
+    <string name="gamepad_label_trigger_l">Gatillo LT</string>
+    <string name="gamepad_label_trigger_r">Gatillo RT</string>
+    <string name="gamepad_label_dpad_up">Cruceta ↑</string>
+    <string name="gamepad_label_dpad_down">Cruceta ↓</string>
+    <string name="gamepad_label_dpad_left">Cruceta ←</string>
+    <string name="gamepad_label_dpad_right">Cruceta →</string>
+
     <!-- Servicio en primer plano de la sesión: cara visible al cambiar de
          app; el owner lo pidió para no cortar la transmisión. -->
     <string name="session_notification_channel">Sesión Twinpad</string>

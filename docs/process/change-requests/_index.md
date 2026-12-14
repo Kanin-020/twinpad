@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-195 |
+| CR | CR-196 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-195 | Interfaz del Servidor PC y de la app Android en español e inglés | SPEC-010 (§4/§5), SPEC-002 (§9/R4), DES-005 (§1), TEST-0299 | Open (2026-12-13) | Owner + Buffy (agente) | [CR-195-interfaz-bilingue-servidor-android.md](CR-195-interfaz-bilingue-servidor-android.md) |
 | CR-194 | La CI del fork de RetroArch compila solo Linux: el resto de plataformas queda desactivado | `integrations/retroarch` (.github/workflows), sin cambio de producto | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-194-ci-retroarch-solo-linux.md](CR-194-ci-retroarch-solo-linux.md) |
 | CR-193 | El táctil se desfasa con una resolución no nativa: el SDK no descuenta las barras del frame emitido | SPEC-004 (§4), TEST-0297 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-193-tactil-desfasado-con-resolucion-no-nativa.md](CR-193-tactil-desfasado-con-resolucion-no-nativa.md) |
 | CR-192 | 1080p sin margen: rate-control a 60 fps, conversión de una pasada con el encuadre al vuelo y decoder que drena su salida | DES-003 (§7/§10/§12), TEST-0296 | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-192-presupuesto-1080p60.md](CR-192-presupuesto-1080p60.md) |

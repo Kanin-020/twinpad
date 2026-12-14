@@ -248,7 +248,11 @@ internal class GamepadMapperDialog(
         val active = capturing
         status.text =
             active?.let {
-                activity.getString(R.string.gamepad_mapper_capturing_seconds, it.label, timer.remaining)
+                activity.getString(
+                    R.string.gamepad_mapper_capturing_seconds,
+                    it.localizedLabel(activity),
+                    timer.remaining,
+                )
             } ?: activity.getString(R.string.gamepad_mapper_hint)
         val statusColor =
             if (active == null) R.color.design_misted_slate else R.color.design_signal_violet
@@ -266,7 +270,7 @@ internal class GamepadMapperDialog(
         val inputs = mapping.inputsOf(control)
         val selected = control == capturing
         val row = LayoutInflater.from(activity).inflate(R.layout.item_gamepad_mapping_row, parent, false)
-        row.findViewById<TextView>(R.id.row_label).text = control.label
+        row.findViewById<TextView>(R.id.row_label).text = control.localizedLabel(activity)
         val value = row.findViewById<TextView>(R.id.row_value)
         value.text =
             if (inputs.isEmpty()) {

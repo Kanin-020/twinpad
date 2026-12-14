@@ -16,6 +16,7 @@ pub mod game_media;
 pub mod games;
 pub mod heartbeat;
 pub mod host_metrics;
+pub mod i18n;
 pub mod integrations;
 pub mod mdns;
 pub mod media;
