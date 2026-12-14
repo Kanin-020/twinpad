@@ -1,7 +1,6 @@
 package com.twinpad.android.app.ui
 
 import com.twinpad.android.app.wire.MotionInput
-import com.twinpad.android.app.wire.ProtocolConstants
 import kotlin.math.max
 
 private const val SENSOR_AXIS_COUNT = 3
@@ -17,7 +16,13 @@ internal fun remapGyroscopeVector(values: FloatArray): FloatArray {
     return floatArrayOf(-values[1], -values[2], values[0])
 }
 
-/** Combines the latest Android accelerometer and gyroscope events into one DSU motion sample. */
+/**
+ * Combines the latest Android accelerometer and gyroscope events into one DSU motion sample.
+ *
+ * SPEC-004 §4: cada actualización de sensor produce un reporte. Antes había una
+ * puerta de 20 ms igual al periodo del sensor, así que una de cada dos muestras
+ * se descartaba y el giro llegaba con saltos de 20/40 ms.
+ */
 internal class ProfileGyroController(
     private val onMotionChanged: (MotionInput?) -> Unit,
 ) {
@@ -25,36 +30,25 @@ internal class ProfileGyroController(
     private var accelerationTimestampNanos = 0L
     private var angularVelocity: List<Float>? = null
     private var angularVelocityTimestampNanos = 0L
-    private var lastReportTimestampNanos = 0L
 
     fun updateAcceleration(
         values: FloatArray,
         timestampNanos: Long,
     ) {
-        if (
-            values.size < SENSOR_AXIS_COUNT || timestampNanos <= 0L ||
-            values.take(SENSOR_AXIS_COUNT).any { !it.isFinite() }
-        ) {
-            return
-        }
+        if (!isUsable(values, timestampNanos)) return
         acceleration = remapAccelerationVector(values.take(SENSOR_AXIS_COUNT).toFloatArray()).toList()
         accelerationTimestampNanos = timestampNanos
-        publishLatestIfDue(timestampNanos)
+        publishLatest()
     }
 
     fun updateGyroscope(
         values: FloatArray,
         timestampNanos: Long,
     ) {
-        if (
-            values.size < SENSOR_AXIS_COUNT || timestampNanos <= 0L ||
-            values.take(SENSOR_AXIS_COUNT).any { !it.isFinite() }
-        ) {
-            return
-        }
+        if (!isUsable(values, timestampNanos)) return
         angularVelocity = remapGyroscopeVector(values.take(SENSOR_AXIS_COUNT).toFloatArray()).toList()
         angularVelocityTimestampNanos = timestampNanos
-        publishLatestIfDue(timestampNanos)
+        publishLatest()
     }
 
     fun reset() {
@@ -62,23 +56,16 @@ internal class ProfileGyroController(
         accelerationTimestampNanos = 0L
         angularVelocity = null
         angularVelocityTimestampNanos = 0L
-        lastReportTimestampNanos = 0L
         onMotionChanged(null)
     }
 
-    private fun publishLatestIfDue(eventTimestampNanos: Long) {
-        if (
-            lastReportTimestampNanos != 0L &&
-            eventTimestampNanos - lastReportTimestampNanos <
-            ProtocolConstants.SENSOR_REPORT_INTERVAL_US * NANOS_PER_MICROSECOND
-        ) {
-            return
-        }
-        publishLatest()
-        if (acceleration != null && angularVelocity != null) {
-            lastReportTimestampNanos = eventTimestampNanos
-        }
-    }
+    /** Descarta eventos incompletos o con valores no finitos. */
+    private fun isUsable(
+        values: FloatArray,
+        timestampNanos: Long,
+    ): Boolean =
+        values.size >= SENSOR_AXIS_COUNT && timestampNanos > 0L &&
+            values.take(SENSOR_AXIS_COUNT).all { it.isFinite() }
 
     private fun publishLatest() {
         val accel = acceleration

@@ -4,15 +4,21 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import android.view.Display
 import android.view.Surface
 import com.twinpad.android.app.wire.MotionInput
-import com.twinpad.android.app.wire.ProtocolConstants
 
 /**
  * Sensores del teléfono usados como gyro del perfil y monitor de orientación.
  * Vive fuera de [PairingActivity] (límite de tamaño de clase, detekt): la
  * Activity registra/desregistra estos listeners en onResume/onPause.
+ *
+ * Acelerómetro y giroscopio corren en un hilo propio, sin batching, y cada
+ * evento se entrega al hilo principal con una sola entrega pendiente: el hilo
+ * principal dibuja el video y antes retrasaba las muestras (ráfagas y saltos).
  */
 internal class PhoneMotionSensors(
     private val sensorManager: SensorManager,
@@ -26,7 +32,7 @@ internal class PhoneMotionSensors(
 
     /** Gyro del perfil: aceleración + giroscopio con su propio estado. */
     private val motionController =
-        ProfileGyroController { sample -> onMotion(sample) }
+        ProfileGyroController { sample -> deliverMotion(sample) }
 
     private val accelerationListener =
         sensorListener { values, timestamp -> motionController.updateAcceleration(values, timestamp) }
@@ -47,11 +53,33 @@ internal class PhoneMotionSensors(
             ) = Unit
         }
 
+    /** Hilo de los sensores inerciales; se crea en [start] y muere en [stop]. */
+    private var sensorThread: HandlerThread? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val deliveryLock = Any()
+    private var pendingSample: MotionInput? = null
+    private var deliveryPosted = false
+    private val delivery =
+        Runnable {
+            val sample: MotionInput?
+            synchronized(deliveryLock) {
+                sample = pendingSample
+                deliveryPosted = false
+            }
+            onMotion(sample)
+        }
+
     fun start() {
         motionController.reset()
-        registerSensor(rotationVector, orientationListener)
-        registerSensor(sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), accelerationListener)
-        registerSensor(sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE), gyroscopeListener)
+        // Un onResume sin onPause previo no debe dejar el hilo anterior vivo.
+        sensorThread?.quitSafely()
+        val thread = HandlerThread("twinpad-sensors").also { it.start() }
+        sensorThread = thread
+        val handler = Handler(thread.looper)
+        registerSensor(rotationVector, orientationListener, null)
+        registerSensor(sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), accelerationListener, handler)
+        registerSensor(sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE), gyroscopeListener, handler)
     }
 
     fun stop() {
@@ -59,20 +87,39 @@ internal class PhoneMotionSensors(
         sensorManager.unregisterListener(gyroscopeListener)
         sensorManager.unregisterListener(orientationListener)
         motionController.reset()
+        sensorThread?.quitSafely()
+        sensorThread = null
     }
 
-    /** Registra el listener solo si el sensor existe en el dispositivo. */
+    /**
+     * Entrega la muestra al hilo principal. Si llegan varias antes de que el
+     * hilo principal atienda, gana la última: no se acumulan muestras viejas.
+     */
+    private fun deliverMotion(sample: MotionInput?) {
+        synchronized(deliveryLock) {
+            pendingSample = sample
+            if (deliveryPosted) return
+            deliveryPosted = true
+        }
+        mainHandler.post(delivery)
+    }
+
+    /**
+     * Registra el listener solo si el sensor existe. Con [handler] nulo corre en
+     * el hilo principal (el monitor de orientación solo pinta la UI); con
+     * [handler] usa ese hilo y sin batching, porque el HAL entregaba las
+     * muestras en ráfagas de 20 ms.
+     */
     private fun registerSensor(
         sensor: Sensor?,
         listener: SensorEventListener,
+        handler: Handler?,
     ) {
-        sensor?.let {
-            sensorManager.registerListener(
-                listener,
-                it,
-                SensorManager.SENSOR_DELAY_GAME,
-                ProtocolConstants.SENSOR_REPORT_INTERVAL_US,
-            )
+        if (sensor == null) return
+        if (handler == null) {
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        } else {
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME, 0, handler)
         }
     }
 }
