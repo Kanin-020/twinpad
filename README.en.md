@@ -12,29 +12,23 @@ by scanning a QR code. The phone shows the game's second screen and works as a
 controller: buttons, sticks, touch, gyro, vibration, microphone, camera and NFC,
 as the game asks for them.
 
-> **Status (v0.13.0).** The server, the Android app and the virtual DualSense
+> **Status (v0.14.0).** The server, the Android app and the virtual DualSense
 > controller work end to end on Linux x86_64. Game integrations are
 > experimental: each one lives in its own repository and moves at its own pace.
 
 ## Screenshots
 
-There are no screenshots in the repository yet. The missing files, with the
-exact names the READMEs use, are listed in
-[`docs/assets/screenshots`](docs/assets/screenshots/README.md).
+Cemu with The Wind Waker on the monitor and the GamePad second screen on the
+phone. The white buttons are the Twinpad touch controls.
 
-| Screenshot | What it shows |
+| PC monitor | Phone |
 |---|---|
-| `qr-panel.png` | Local server page with the pairing QR |
-| `android-screen.png` | Second screen on the phone with the touch controls |
-| `decky-panel.png` | Twinpad panel in the Steam Quick Access Menu |
-| `cemu-gamepad.png` | Cemu with the GamePad on the phone |
-| `retroarch-layout.png` | RetroArch with the Twinpad layout |
+| ![Cemu with The Wind Waker on the monitor and the Twinpad touch buttons on top](docs/assets/screenshots/cemu-tv-screen.png) | ![The GamePad second screen on the phone, with the touch controls](docs/assets/screenshots/cemu-gamepad.jpg) |
 
-Once they exist, they show like this:
+The server panel on the PC, with the pairing QR and the server status. Use the
+selector at the top right to switch between Spanish and English:
 
-```markdown
-![Pairing panel](docs/assets/screenshots/qr-panel.png)
-```
+![Server panel with the pairing QR](docs/assets/screenshots/server-en.png)
 
 ## Quick start
 

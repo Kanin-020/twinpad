@@ -149,8 +149,3 @@ Each fork has its own README:
 - Which test covers which SPEC: [`docs/testing/traceability.md`](../testing/traceability.md).
 - Rules for AI agents: [`AGENTS.md`](../../AGENTS.md).
 - How a commit is made: [`.agents/skills/commit/SKILL.md`](../../.agents/skills/commit/SKILL.md).
-
-## Missing screenshots and documents
-
-The list of pending screenshots, with file names and what each one must show, is
-in [`docs/assets/screenshots`](../assets/screenshots/README.md).

@@ -12,29 +12,23 @@ hace escaneando un QR. El teléfono muestra la segunda pantalla del juego y
 funciona como control: botones, sticks, toque, giroscopio, vibración, micrófono,
 cámara y NFC, según lo que pida el juego.
 
-> **Estado (v0.13.0).** El servidor, la app Android y el mando virtual DualSense
+> **Estado (v0.14.0).** El servidor, la app Android y el mando virtual DualSense
 > funcionan de punta a punta en Linux x86_64. Las integraciones con juegos son
 > experimentales: cada una vive en su repositorio y avanza a su ritmo.
 
 ## Capturas
 
-Todavía no hay capturas en el repositorio. Los archivos que faltan, con el
-nombre exacto que usan los README, están en
-[`docs/assets/screenshots`](docs/assets/screenshots/README.md).
+Cemu con Wind Waker en el monitor y la segunda pantalla del GamePad en el
+teléfono. Los botones blancos son los controles táctiles de Twinpad.
 
-| Captura | Qué muestra |
+| Monitor del PC | Teléfono |
 |---|---|
-| `qr-panel.png` | Página local del servidor con el QR de vinculación |
-| `android-screen.png` | Segunda pantalla en el teléfono con los controles táctiles |
-| `decky-panel.png` | Panel Twinpad en el menú de acceso rápido de Steam |
-| `cemu-gamepad.png` | Cemu con el GamePad en el teléfono |
-| `retroarch-layout.png` | RetroArch con el layout Twinpad |
+| ![Cemu con Wind Waker en el monitor y los botones táctiles de Twinpad encima](docs/assets/screenshots/cemu-tv-screen.png) | ![La segunda pantalla del GamePad en el teléfono, con los controles táctiles](docs/assets/screenshots/cemu-gamepad.jpg) |
 
-Cuando existan, se muestran así:
+El panel del servidor en el PC, con el QR de vinculación y el estado. El selector
+de arriba a la derecha cambia entre español e inglés:
 
-```markdown
-![Panel con el QR de vinculación](docs/assets/screenshots/qr-panel.png)
-```
+![Panel del servidor con el QR de vinculación](docs/assets/screenshots/server-es.png)
 
 ## Empieza rápido
 

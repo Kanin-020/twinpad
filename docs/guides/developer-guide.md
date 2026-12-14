@@ -149,8 +149,3 @@ Cada fork lleva su propio README con los pasos:
 - Qué prueba cubre qué: [`docs/testing/traceability.md`](../testing/traceability.md).
 - Reglas para agentes de IA: [`AGENTS.md`](../../AGENTS.md).
 - Cómo se hace un commit: [`.agents/skills/commit/SKILL.md`](../../.agents/skills/commit/SKILL.md).
-
-## Capturas y documentos que faltan
-
-La lista de capturas pendientes, con nombres de archivo y qué debe mostrar cada
-una, está en [`docs/assets/screenshots`](../assets/screenshots/README.md).
