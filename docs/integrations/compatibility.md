@@ -10,30 +10,33 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.4 |
+| Versión | 0.2.5 |
 | Estado | Referencia (no normativa) |
 | Última actualización | 2026-12-14 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
 
 ## Matriz
 
-| Función | Cemu (Wii U) | Dusklight (Wii/GC) | Eden Duo (Switch) | RetroArch (DS) | RetroArch (3DS) |
-|---|:---:|:---:|:---:|:---:|:---:|
-| **Táctil** | 🟢 | 🟢 | 🟡 | 🟡 | 🔴 |
-| Cambio de resolución | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
-| Escalado en pantalla | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
-| Sonido de gamepad | 🟢 | ❌ | ❌ | ❌ | ❌ |
-| NFC | 🟡 | ❌ | 🔴 | ❌ | 🔴 |
-| Micrófono | 🟢 | ❌ | ❌ | 🟡 | 🟡 |
-| Cámara | 🟢 | ❌ | ❌ | 🔴 | 🔴 |
-| Gyro | 🟢 | 🔴 | 🟢 | 🟡 | 🔴 |
-| Teclado | 🟢 | ❌ | ❌ | ❌ | ❌ |
-| **Multigamepad** | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 |
+| Función | Cemu (Wii U) | RetroArch (Wii U) | Dusklight (Wii/GC) | Eden Duo (Switch) | RetroArch (DS) | RetroArch (3DS) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Táctil** | 🟢 | 🟡 | 🟢 | 🟡 | 🟡 | 🔴 |
+| Cambio de resolución | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
+| Escalado en pantalla | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
+| Sonido de gamepad | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
+| NFC | 🟡 | 🔴 | ❌ | 🔴 | ❌ | 🔴 |
+| Micrófono | 🟢 | 🔴 | ❌ | ❌ | 🟡 | 🟡 |
+| Cámara | 🟢 | 🔴 | ❌ | ❌ | ❌ | 🔴 |
+| Gyro | 🟢 | 🔴 | 🔴 | 🟢 | 🟡 | 🔴 |
+| Teclado | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Multigamepad** | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 |
 
-Cada columna es un host y la plataforma que emula: **Cemu** es el host de
-**Wii U** (GamePad y Segunda pantalla), **Dusklight** el de Wii y GameCube,
-**Eden Duo** el de Switch y **RetroArch** el de DS y 3DS. No hay host de Wii U
-en RetroArch: no existe core de Wii U para libretro.
+Cada columna es un host y la plataforma que emula: **Cemu** es el Cemu de
+escritorio, el host de **Wii U** con GamePad y Segunda pantalla; **RetroArch
+(Wii U)** es la misma plataforma dentro de RetroArch, con el core **Cemu**
+(`cemu_libretro`, un port aparte del mismo emulador); **Dusklight** es el host de
+Wii y GameCube; **Eden Duo** el de Switch y **RetroArch** el de DS y 3DS.
+Las dos primeras columnas son la misma plataforma con dos hosts distintos: lo
+que cambia es el adaptador, no el juego.
 
 ## Multigamepad
 
@@ -99,15 +102,15 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - **NFC:** lectura Amiibo del teléfono (`amiibo_tag`) y tag virtual en el host.
 - **Micrófono:** envío bajo demanda del teléfono al juego (`mic_request`/`mic_chunk`); en RetroArch entra por `retro_microphone_interface_t`. **El core debe implementar esa interfaz**: `melonDS DS` la usa; DeSmuME/DeSmuME 2015 solo generan ruido interno/aleatorio y no leen un micrófono físico, así que no piden la interfaz y el teléfono no puede alimentarlos. En melonDS DS hay que poner `Core Options → Audio → Microphone Input Mode = Microphone` y `Microphone Button Mode = Always` (o mantener pulsado el botón «Microphone»), porque con el valor por defecto `Hold` el core no pide captura hasta que se pulsa ese botón.
 - **Cámara:** envío bajo demanda del teléfono al juego (`camera_request`/`camera_frame`). Hoy solo Cemu la pide, desde su HLE `camera`. En RetroArch **ningún core de DS o 3DS la pide**, así que el teléfono no tiene a quién entregarla. La cámara de DS solo existe en la **DSi** (dos lentes: exterior e interior); la DS y la DS Lite no llevan ninguna.
-- **Gyro:** `motion` del `input_report` aplicado al mando virtual (Cemu, Eden Duo) o entregado al core por la interfaz de sensores de libretro (`RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE`, CR-197).
+- **Gyro:** `motion` del `input_report` aplicado al mando virtual (Cemu, Eden Duo) o entregado al core por la interfaz de sensores de libretro (`RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE`, CR-197). El core pide la interfaz, habilita acelerómetro y giroscopio con `set_sensor_state` y después lee con `get_sensor_input`; el plugin de Twinpad da el lado de lectura, pero **todavía no hay `set_sensor_state`**, así que un core que exige que la habilitación devuelva `true` (el core Cemu de Wii U) se queda sin inercia aunque el teléfono la envíe.
 - **Teclado:** IME del teléfono sobre el teclado del juego (`keyboard_request` /
   `keyboard_input`).
 
 ## Notas de estado
 
 - **Prueba Wii U (2026-12-14):** Cemu con *Nintendo Land* (EUR, `00050000-10102100`, `.wux`) y el teléfono conectado: el juego arranca, el GamePad se publica a ~40 fps (`frame_queued` ≈ 200 por ventana de 5 s), el teléfono muestra la pantalla del juego con los controles y la inercia llega a Cemu. Sin audio: este PC no tiene dispositivo de sonido, así que el sonido de gamepad no se pudo probar.
-- **Táctil:** Cemu y Dusklight están en verde; Eden Duo y RetroArch DS en
-  amarillo; RetroArch 3DS en rojo.
+- **Táctil:** Cemu y Dusklight están en verde; Eden Duo, RetroArch DS y
+  RetroArch Wii U en amarillo; RetroArch 3DS en rojo.
 - **Cemu NFC** sigue en amarillo: el canal y el tag virtual están implementados,
   pero TEST-0223 y la prueba real de montaje/desmontaje en `nn::nfp` siguen
   pendientes. Ver [`traceability.md`](../testing/traceability.md).
@@ -118,6 +121,14 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   un juego que use el giro. Necesita el ajuste `Input → Sensors` activo en
   RetroArch. **RetroArch 3DS gyro** sigue en rojo: el host puede darlo, pero no
   se comprobó que el core de 3DS pida la interfaz.
+- **RetroArch Wii U (columna nueva):** el host es el core **Cemu** para
+  libretro (`cemu_libretro`, port aparte del Cemu de escritorio). El core pide
+  `RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE` y habilita acelerómetro y giroscopio
+  con `set_sensor_state(0, …, 200)` en el puerto 1; si esa habilitación no
+  devuelve `true`, escribe «GamePad Motion: unavailable» y no lee nada. El
+  plugin de Twinpad solo cubre la lectura (`get_sensor_input`), así que hoy el
+  giro queda en rojo. El core tampoco pide cámara, micrófono ni el teclado del
+  juego. No se probó con el juego: no hay build de RetroArch con el plugin aquí.
 - **Dusklight gyro** está en rojo porque acepta y valida `motion` en el
   `input_report`, pero no lo aplica a ningún mando.
 - **Táctil y mando virtual:** con cualquier integración seleccionada el toque solo va a la pantalla táctil del juego; el Servidor no publica el touchpad (punto ni click de `extra_2`) en el DualSense virtual para que el SO no lo use como cursor. Sin Plugin seleccionado el touchpad sigue reflejando el toque.
