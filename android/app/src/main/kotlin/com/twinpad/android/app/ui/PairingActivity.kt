@@ -704,6 +704,7 @@ class PairingActivity : TwinpadActivity() {
             stats = viewModel.streamStats,
             stageStats = { viewModel.videoStageStats.value },
             routes = { hudRoutes(viewModel) },
+            hostMetrics = { viewModel.hostMetrics.value },
         )
     }
 

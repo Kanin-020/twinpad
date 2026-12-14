@@ -41,6 +41,7 @@
     <string name="metrics_vram">VRAM</string>
     <string name="metrics_fps">FPS</string>
     <string name="settings_metrics_slider">Show metrics slider</string>
+    <string name="settings_metrics_text">Show metrics as text</string>
     <string name="settings_title">Streaming settings</string>
     <string name="settings_transport">Transport</string>
     <string name="settings_transport_auto">Auto</string>

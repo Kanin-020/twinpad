@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 import com.twinpad.android.app.R
 import com.twinpad.android.app.stream.StreamStats
+import com.twinpad.android.app.wire.HostMetrics
 import com.twinpad.android.app.wire.StreamRoutes
 import com.twinpad.android.app.wire.VideoStageStatsCodec
 import com.twinpad.android.app.wire.VideoStageStatsMessage
@@ -22,7 +23,11 @@ internal class SessionHudRenderer(
     private val stats: StreamStats,
     private val stageStats: () -> VideoStageStatsMessage?,
     private val routes: () -> StreamRoutes,
+    private val hostMetrics: () -> HostMetrics?,
 ) {
+    /** CR-198: el ajuste del drawer se lee en cada tick, como el chip. */
+    private val settings = AndroidSettingsStore(context)
+
     fun render(
         hudVisible: Boolean,
         advancedVisible: Boolean,
@@ -30,6 +35,20 @@ internal class SessionHudRenderer(
         renderChip(hudVisible)
         renderStageLines(advancedVisible)
         renderStageDetails(advancedVisible)
+        renderMetricsText()
+    }
+
+    /** CR-198: los datos del panel visual (CR-076 v2) como líneas de texto,
+     * con el aspecto del chip de fps. Solo usa `host_metrics`, igual que el
+     * panel: la fuente es la PC, no el teléfono (CR-079 v2). */
+    private fun renderMetricsText() {
+        val block = findView(R.id.hud_metrics_text) as TextView
+        if (!settings.load().metricsTextOverStream) {
+            block.isVisible = false
+            return
+        }
+        block.text = MetricsText.lines(hostMetrics()).joinToString("\n")
+        block.isVisible = true
     }
 
     private fun renderChip(hudVisible: Boolean) {

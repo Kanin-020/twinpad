@@ -134,6 +134,9 @@ internal class SettingsDrawerController(
         // CR-079: el switch gobierna el slider de gauges en sesión.
         activity.findViewById<SwitchMaterial>(R.id.switch_metrics_slider).isChecked =
             settings.metricsSliderOverStream
+        // CR-198: métricas en texto; el tick del HUD re-consulta el ajuste.
+        activity.findViewById<SwitchMaterial>(R.id.switch_metrics_text).isChecked =
+            settings.metricsTextOverStream
         // CR-090: el interruptor del micrófono se marca aquí; el host lee la
         // preferencia persistida al evaluar la demanda (CR-079: sin función
         // nueva en la interfaz del drawer, detekt TooManyFunctions).
@@ -311,6 +314,12 @@ internal class SettingsDrawerController(
         activity.findViewById<SwitchMaterial>(R.id.switch_metrics_slider)
             .setOnCheckedChangeListener { _, checked ->
                 updateStreamSettings { it.copy(metricsSliderOverStream = checked) }
+            }
+        // CR-198: el bloque de texto se pinta en el mismo tick del HUD, que
+        // re-consulta el ajuste; alcanza con persistirlo.
+        activity.findViewById<SwitchMaterial>(R.id.switch_metrics_text)
+            .setOnCheckedChangeListener { _, checked ->
+                updateStreamSettings { it.copy(metricsTextOverStream = checked) }
             }
         // CR-137: el envío NFC persiste y el lector lo observa; apagarlo
         // desmonta el tag vigente (CR-126). CR-165: sin adaptador no se enciende.

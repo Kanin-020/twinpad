@@ -326,6 +326,15 @@
             android:layout_height="wrap_content"
             android:text="@string/settings_metrics_slider" />
 
+        <!-- CR-198 (pedido del owner): los datos del panel visual como texto
+             sobre el vídeo, con el aspecto del chip de fps. -->
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            style="@style/Widget.Twinpad.Switch"
+            android:id="@+id/switch_metrics_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_metrics_text" />
+
         <!-- CR-075: instrumentación de diagnóstico al final del drawer. -->
         <TextView
             android:layout_width="wrap_content"
