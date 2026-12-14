@@ -10,14 +10,14 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.1 |
+| Versión | 0.2.4 |
 | Estado | Referencia (no normativa) |
-| Última actualización | 2026-12-09 |
+| Última actualización | 2026-12-14 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
 
 ## Matriz
 
-| Función | Cemu | Dusklight | Eden Duo | RetroArch (DS) | RetroArch (3DS) |
+| Función | Cemu (Wii U) | Dusklight (Wii/GC) | Eden Duo (Switch) | RetroArch (DS) | RetroArch (3DS) |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Táctil** | 🟢 | 🟢 | 🟡 | 🟡 | 🔴 |
 | Cambio de resolución | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
@@ -26,9 +26,14 @@
 | NFC | 🟡 | ❌ | 🔴 | ❌ | 🔴 |
 | Micrófono | 🟢 | ❌ | ❌ | 🟡 | 🟡 |
 | Cámara | 🟢 | ❌ | ❌ | 🔴 | 🔴 |
-| Gyro | 🟢 | 🔴 | 🟢 | ❌ | 🔴 |
+| Gyro | 🟢 | 🔴 | 🟢 | 🟡 | 🔴 |
 | Teclado | 🟢 | ❌ | ❌ | ❌ | ❌ |
 | **Multigamepad** | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 |
+
+Cada columna es un host y la plataforma que emula: **Cemu** es el host de
+**Wii U** (GamePad y Segunda pantalla), **Dusklight** el de Wii y GameCube,
+**Eden Duo** el de Switch y **RetroArch** el de DS y 3DS. No hay host de Wii U
+en RetroArch: no existe core de Wii U para libretro.
 
 ## Multigamepad
 
@@ -92,20 +97,29 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - **Sonido de gamepad:** audio del GamePad/Segunda pantalla por `game_audio_*`,
   no el volumen local del teléfono.
 - **NFC:** lectura Amiibo del teléfono (`amiibo_tag`) y tag virtual en el host.
-- **Micrófono / Cámara:** envío bajo demanda del teléfono al juego; el micrófono reutiliza `mic_request`/`mic_chunk` y en RetroArch entra por `retro_microphone_interface_t`. **El core debe implementar esa interfaz**: `melonDS DS` la usa; DeSmuME/DeSmuME 2015 solo generan ruido interno/aleatorio y no leen un micrófono físico, así que no piden la interfaz y el teléfono no puede alimentarlos. En melonDS DS hay que poner `Core Options → Audio → Microphone Input Mode = Microphone` y `Microphone Button Mode = Always` (o mantener pulsado el botón «Microphone»), porque con el valor por defecto `Hold` el core no pide captura hasta que se pulsa ese botón.
-- **Gyro:** `motion` del `input_report` aplicado al mando virtual.
+- **Micrófono:** envío bajo demanda del teléfono al juego (`mic_request`/`mic_chunk`); en RetroArch entra por `retro_microphone_interface_t`. **El core debe implementar esa interfaz**: `melonDS DS` la usa; DeSmuME/DeSmuME 2015 solo generan ruido interno/aleatorio y no leen un micrófono físico, así que no piden la interfaz y el teléfono no puede alimentarlos. En melonDS DS hay que poner `Core Options → Audio → Microphone Input Mode = Microphone` y `Microphone Button Mode = Always` (o mantener pulsado el botón «Microphone»), porque con el valor por defecto `Hold` el core no pide captura hasta que se pulsa ese botón.
+- **Cámara:** envío bajo demanda del teléfono al juego (`camera_request`/`camera_frame`). Hoy solo Cemu la pide, desde su HLE `camera`. En RetroArch **ningún core de DS o 3DS la pide**, así que el teléfono no tiene a quién entregarla. La cámara de DS solo existe en la **DSi** (dos lentes: exterior e interior); la DS y la DS Lite no llevan ninguna.
+- **Gyro:** `motion` del `input_report` aplicado al mando virtual (Cemu, Eden Duo) o entregado al core por la interfaz de sensores de libretro (`RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE`, CR-197).
 - **Teclado:** IME del teléfono sobre el teclado del juego (`keyboard_request` /
   `keyboard_input`).
 
 ## Notas de estado
 
+- **Prueba Wii U (2026-12-14):** Cemu con *Nintendo Land* (EUR, `00050000-10102100`, `.wux`) y el teléfono conectado: el juego arranca, el GamePad se publica a ~40 fps (`frame_queued` ≈ 200 por ventana de 5 s), el teléfono muestra la pantalla del juego con los controles y la inercia llega a Cemu. Sin audio: este PC no tiene dispositivo de sonido, así que el sonido de gamepad no se pudo probar.
 - **Táctil:** Cemu y Dusklight están en verde; Eden Duo y RetroArch DS en
   amarillo; RetroArch 3DS en rojo.
 - **Cemu NFC** sigue en amarillo: el canal y el tag virtual están implementados,
   pero TEST-0223 y la prueba real de montaje/desmontaje en `nn::nfp` siguen
   pendientes. Ver [`traceability.md`](../testing/traceability.md).
-- **Dusklight y RetroArch (DS/3DS) gyro** están en rojo porque aceptan y validan
-  `motion` en el `input_report`, pero no lo aplican a ningún mando.
+- **RetroArch DS/DSi cámara** sigue en rojo por el core, no por Twinpad: `melonDS DS` sí tiene modo DSi (y desde v1.4.0 «Console Mode = Auto» usa DSi para los juegos que lo piden), pero todavía no integra la cámara DSi. Su README lo deja escrito: «DSi Camera Support: Standalone melonDS supports emulating the DSi's cameras. Support in melonDS DS is planned, but has not yet been integrated», y la tabla de funciones del core marca `Camera ✕`. El melonDS de escritorio sí la emula con la cámara del PC o con una imagen fija. Cuando el core pida `RETRO_ENVIRONMENT_GET_CAMERA_INTERFACE`, el plugin de RetroArch puede pedir la cámara del teléfono igual que hoy pide el micrófono.
+- **RetroArch DS gyro** queda en amarillo: el host ya lo entrega al core por la
+  interfaz de sensores (`get_sensor_input`, acelerómetro en g y giroscopio en
+  rad/s; CR-197) y `melonDS DS` declara soporte de sensores, pero no se probó con
+  un juego que use el giro. Necesita el ajuste `Input → Sensors` activo en
+  RetroArch. **RetroArch 3DS gyro** sigue en rojo: el host puede darlo, pero no
+  se comprobó que el core de 3DS pida la interfaz.
+- **Dusklight gyro** está en rojo porque acepta y valida `motion` en el
+  `input_report`, pero no lo aplica a ningún mando.
 - **Táctil y mando virtual:** con cualquier integración seleccionada el toque solo va a la pantalla táctil del juego; el Servidor no publica el touchpad (punto ni click de `extra_2`) en el DualSense virtual para que el SO no lo use como cursor. Sin Plugin seleccionado el touchpad sigue reflejando el toque.
 - **RetroArch DS y 3DS** comparten host y plugin; el micrófono está implementado por la interfaz de libretro (cola drop-old y resampling a la tasa del core). Probado en vivo el 2026-12-10 con melonDS DS + Servidor + teléfono: `microphone open rate=47605` → `state=1` → `first read=1536 samples`. Sigue en amarillo (experimental). Las diferencias de estado
   vienen de la plataforma/core, no de dos adaptadores distintos.
@@ -122,6 +136,10 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - [`SPEC-003`](../specs/SPEC-003-video-stream.md): `video_config` y stream.
 - [`SPEC-006`](../specs/SPEC-006-plugin-sdk-detection.md): hosts, capabilities e
   inputs.
+- [melonDS DS — README](https://github.com/JesseTG/melonds-ds): funciones
+  ausentes del core, entre ellas la cámara DSi.
+- [melonDS DS — docs de Libretro](https://docs.libretro.com/library/melonds_ds):
+  tabla de funciones del core (`Camera ✕`) y modo DSi.
 - [`DES-004`](../design/DES-004-cemu-adapter.md): adaptador Cemu.
 - [`README de Dusklight`](../../integrations/dusklight/src/dusk/twinpad/README.md):
   límites y estado del adaptador.
