@@ -11,7 +11,6 @@ extern "C"
 {
 #include <libavcodec/avcodec.h>
 #include <libavcodec/bsf.h>
-#include <libavcodec/defs.h>
 #include <libavcodec/packet.h>
 #include <libavutil/avutil.h>
 #include <libavutil/hwcontext.h>
@@ -21,6 +20,17 @@ extern "C"
 #include <wels/codec_api.h>
 
 #include <unistd.h>
+
+// FFmpeg 4.4 (el de Ubuntu 22.04, base del AppImage) no tiene los nombres
+// AV_PROFILE_* ni AVFrame::flags: allí son FF_PROFILE_* y `key_frame`. El
+// Flatpak y los equipos modernos usan 6.x. Los alias quedan vacíos donde ya
+// existen, así el mismo fuente compila con los dos.
+#ifndef AV_PROFILE_UNKNOWN
+#define AV_PROFILE_UNKNOWN FF_PROFILE_UNKNOWN
+#define AV_PROFILE_H264_CONSTRAINED_BASELINE FF_PROFILE_H264_CONSTRAINED_BASELINE
+#define AV_PROFILE_H264_BASELINE FF_PROFILE_H264_BASELINE
+#define AV_PROFILE_H264_MAIN FF_PROFILE_H264_MAIN
+#endif
 
 // Plataforma: el fuente venía de un fork que usaba los macros de Boost del
 // emulador; la librería los resuelve con lo que da el compilador.
@@ -73,6 +83,22 @@ bool ContainsH264Nal(const uint8_t* bytes, size_t size, uint8_t nalType)
 		prefixSize = nextPrefixSize;
 	}
 	return false;
+}
+
+// Marca un frame como key: FFmpeg 5.1+ usa AVFrame::flags (AV_FRAME_FLAG_KEY) y
+// antes el campo `key_frame`. Ubuntu 22.04 (AppImage, FFmpeg 4.4) todavía trae
+// el campo, y `libavcodec/defs.h` no existe allí: por eso este ayudante y no
+// los macros directos (el Flatpak 6.x sí los tiene).
+void MarkKeyFrame(AVFrame* frame, bool key)
+{
+#if LIBAVUTIL_VERSION_INT >= AV_VERSION_INT(57, 28, 100)
+	if (key)
+		frame->flags |= AV_FRAME_FLAG_KEY;
+	else
+		frame->flags &= ~AV_FRAME_FLAG_KEY;
+#else
+	frame->key_frame = key ? 1 : 0;
+#endif
 }
 
 // CR-040 verificacion: payload del primer NAL del tipo pedido (sin start code),
@@ -253,10 +279,7 @@ bool TwinpadHardwareEncoder::Impl::Encode(const uint8_t* planeY, const uint8_t* 
 	}
 	softwareFrame->pts = frameIndex;
 	softwareFrame->pict_type = forceIdr ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
-	if (forceIdr)
-		softwareFrame->flags |= AV_FRAME_FLAG_KEY;
-	else
-		softwareFrame->flags &= ~AV_FRAME_FLAG_KEY;
+	MarkKeyFrame(softwareFrame, forceIdr);
 	softwareFrame->color_range = AVCOL_RANGE_MPEG;
 
 	AVFrame* frameToEncode = softwareFrame;
@@ -271,10 +294,7 @@ bool TwinpadHardwareEncoder::Impl::Encode(const uint8_t* planeY, const uint8_t* 
 		}
 		frame->pts = frameIndex;
 		frame->pict_type = softwareFrame->pict_type;
-		if (forceIdr)
-			frame->flags |= AV_FRAME_FLAG_KEY;
-		else
-			frame->flags &= ~AV_FRAME_FLAG_KEY;
+		MarkKeyFrame(frame, forceIdr);
 		frameToEncode = frame;
 	}
 	else if (softwareFrame->format != context->pix_fmt)
