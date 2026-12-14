@@ -10,6 +10,7 @@
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-197 | Giroscopio del teléfono en el host de RetroArch por la interfaz de sensores de libretro | SPEC-006 (§7), TEST-0302 | Approved (2026-12-14) | Owner + Buffy (agente) | [CR-197-giro-retroarch-sensores.md](CR-197-giro-retroarch-sensores.md) |
 | CR-196 | Lista de distribuciones de fábrica (Twinpad, XBOX, PlayStation, Nintendo) en lugar del switch «Distribución Nintendo» | SPEC-002 (§11/R19), SPEC-008 (§11/R5), TEST-0301 | Approved (2026-12-14) | Owner + Buffy (agente) | [CR-196-distribuciones-de-mandos.md](CR-196-distribuciones-de-mandos.md) |
 | CR-195 | Interfaz del Servidor PC y de la app Android en español e inglés | SPEC-010 (§4/§5), SPEC-002 (§9/R4), DES-005 (§1), TEST-0299 | Open (2026-12-13) | Owner + Buffy (agente) | [CR-195-interfaz-bilingue-servidor-android.md](CR-195-interfaz-bilingue-servidor-android.md) |
 | CR-194 | La CI del fork de RetroArch compila solo Linux: el resto de plataformas queda desactivado | `integrations/retroarch` (.github/workflows), sin cambio de producto | Applied (2026-12-12) | Owner + Buffy (agente) | [CR-194-ci-retroarch-solo-linux.md](CR-194-ci-retroarch-solo-linux.md) |
