@@ -44,7 +44,9 @@ la página muestra «Mando virtual (DualSense): Activado/Desactivado»
 ```text
 la página sale servida en español (texto canónico, el que leen los tests y el panel
 de Decky) y, con JavaScript, se muestra en el idioma del navegador: español si su
-idioma empieza por «es», inglés en el resto. Sin JavaScript la página queda en español.
+idioma empieza por «es», inglés en el resto. Un selector en el encabezado fija el
+idioma a mano; la elección se guarda en el navegador y gana sobre el idioma del
+navegador. Sin JavaScript la página queda en español.
 ```
 
 **Current (SPEC-002 §9):**
@@ -83,7 +85,7 @@ SPEC-010 fija los rótulos del tray y de la página en español literal.
 | TEST-0135 | no | ancla `<textarea readonly`, «Sesiones activas: N», QR SVG y `/stop`; el HTML servido sigue en español | none |
 | TEST-0146/0147/0148 | no | endpoints y tokens sin cambios | none |
 | TEST-0299 | yes | nuevo: idioma del entorno y rótulos del tray (`server/src/i18n.rs`) | row en `testing/traceability.md` |
-| Code | yes | `server/src/i18n.rs` (nuevo), `server/src/tray.rs`, `server/ui/index.html` (diccionario `I18N`), `res/values-en/strings.xml` (nuevo), `ui/MappedControlLabels.kt` (nuevo), `ui/GamepadMapperDialog.kt` | ~1 día, ya aplicado en el árbol de trabajo |
+| Code | yes | `server/src/i18n.rs` (nuevo), `server/src/tray.rs`, `server/ui/index.html` (diccionario `I18N` y selector de idioma), `server/ui/styles.css` (estilo del selector), `res/values-en/strings.xml` (nuevo), `ui/MappedControlLabels.kt` (nuevo), `ui/GamepadMapperDialog.kt` | ~1 día, ya aplicado en el árbol de trabajo |
 | Data / migrations | no | — | none |
 | Integrations / contracts | no | el panel Decky sigue leyendo `GET /` y su ancla «Sesiones activas: N» en español | none |
 
@@ -113,3 +115,4 @@ SPEC-010 fija los rótulos del tray y de la página en español literal.
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1.0 | 2026-12-13 | Buffy (agente) | Opened |
+| 0.2.0 | 2026-12-14 | Buffy (agente) | A petición del owner: la página local lleva un selector de idioma manual (guardado en el navegador) además del idioma del navegador |

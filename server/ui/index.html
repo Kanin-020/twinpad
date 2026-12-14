@@ -15,7 +15,9 @@
 
   Idiomas: el HTML sale en español (canónico, es lo que leen los tests y el
   panel de Decky) y el script lo pasa al idioma del navegador con el
-  diccionario I18N; sin JavaScript la página sigue en español.
+  diccionario I18N; sin JavaScript la página sigue en español. El selector
+  del encabezado fija el idioma a mano (CR-195) y la elección se guarda en
+  el navegador.
 -->
 <html lang="es">
   <head>
@@ -32,7 +34,18 @@
           <h1 class="topbar__title" data-i18n="title">Twinpad Servidor PC</h1>
           <p class="topbar__hint" data-i18n="hint">Panel de vinculación y estado · solo en este equipo</p>
         </div>
-        <p class="topbar__status" data-i18n="active">Servidor activo</p>
+        <div class="topbar__actions">
+          <select
+            class="topbar__lang"
+            id="lang-select"
+            aria-label="Idioma"
+            data-i18n-aria="lang_label"
+          >
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+          <p class="topbar__status" data-i18n="active">Servidor activo</p>
+        </div>
       </header>
 
       <div class="dashboard">
@@ -100,6 +113,7 @@
               <button class="btn btn--ghost btn--sm" id="stop-server" type="button" data-i18n="stop_button">Detener</button>
             </div>
           </section>
+
         </div>
       </div>
     </main>
@@ -113,8 +127,9 @@
       // QR y URI JUNTOS (mismo token, W8). Fail-soft (W7): sin respuesta
       // válida se conserva lo vigente y se reintenta con cadencia fija.
       //
-      // Idioma: español si el navegador es «es», inglés en el resto. El
-      // diccionario también cubre los textos que pinta el propio script
+      // Idioma: español si el navegador es «es», inglés en el resto, salvo
+      // que el selector del encabezado fije otro (se guarda en el navegador).
+      // El diccionario también cubre los textos que pinta el propio script
       // («Activado»/«Desactivado», notas de estado y avisos de error).
       (function () {
         var I18N = {
@@ -122,6 +137,7 @@
             title: "Twinpad Servidor PC",
             hint: "Panel de vinculación y estado · solo en este equipo",
             active: "Servidor activo",
+            lang_label: "Idioma",
             link_phone: "Vincular teléfono",
             regenerate: "Regenerar QR",
             uri_label: "URI de vinculación vigente",
@@ -154,6 +170,7 @@
             title: "Twinpad PC Server",
             hint: "Pairing and status panel · this PC only",
             active: "Server running",
+            lang_label: "Language",
             link_phone: "Pair phone",
             regenerate: "Regenerate QR",
             uri_label: "Current pairing URI",
@@ -184,7 +201,26 @@
           }
         };
 
-        var LANG = (navigator.language || "es").toLowerCase().indexOf("es") === 0 ? "es" : "en";
+        // Idioma guardado por el selector (CR-195). Si no hay elección, manda
+        // el navegador: español si su idioma empieza por «es», inglés en el
+        // resto.
+        var LANG_KEY = "twinpad-lang";
+        var langSelect = document.getElementById("lang-select");
+
+        function storedLang() {
+          try {
+            var value = localStorage.getItem(LANG_KEY);
+            return value === "es" || value === "en" ? value : null;
+          } catch (error) {
+            return null;
+          }
+        }
+
+        var LANG =
+          storedLang() ||
+          ((navigator.language || "es").toLowerCase().indexOf("es") === 0
+            ? "es"
+            : "en");
         var T = I18N[LANG];
         document.documentElement.lang = LANG;
 
@@ -196,47 +232,61 @@
           return text;
         }
 
-        document.querySelectorAll("[data-i18n]").forEach(function (node) {
-          var key = node.getAttribute("data-i18n");
-          if (T[key]) {
-            node.textContent = T[key];
-          }
-        });
-        document.querySelectorAll("[data-i18n-aria]").forEach(function (node) {
-          var key = node.getAttribute("data-i18n-aria");
-          if (T[key]) {
-            node.setAttribute("aria-label", T[key]);
-          }
-        });
-
         var statSessions = document.getElementById("stat-sessions");
-        if (statSessions) {
-          statSessions.textContent = fill(T.sessions, {
-            n: statSessions.getAttribute("data-sessions") || "0"
-          });
-        }
         var statVideo = document.getElementById("stat-video");
-        if (statVideo) {
-          statVideo.textContent = fill(T.video, {
-            w: statVideo.getAttribute("data-width") || "0",
-            h: statVideo.getAttribute("data-height") || "0",
-            kbps: statVideo.getAttribute("data-kbps") || "0"
-          });
-        }
         var gamesList = document.getElementById("games-list");
-        if (gamesList && gamesList.children.length === 0) {
-          // Sin juegos: la lista vacía se pinta con el aviso del idioma.
-          var emptyItem = document.createElement("li");
-          emptyItem.textContent = T.games_empty;
-          gamesList.appendChild(emptyItem);
-        }
-        if (gamesList) {
-          Array.prototype.forEach.call(gamesList.children, function (item) {
-            if (item.textContent.indexOf("— sin juegos") !== -1) {
-              item.textContent = T.games_empty;
+
+        // Pinta los textos fijos y los datos vivos en el idioma vigente. Se
+        // repite al cambiar de idioma, así que lee de los atributos del
+        // markup y no de variables capturadas.
+        function paintStatic() {
+          document.documentElement.lang = LANG;
+          document.querySelectorAll("[data-i18n]").forEach(function (node) {
+            var key = node.getAttribute("data-i18n");
+            if (T[key]) {
+              node.textContent = T[key];
             }
           });
+          document.querySelectorAll("[data-i18n-aria]").forEach(function (node) {
+            var key = node.getAttribute("data-i18n-aria");
+            if (T[key]) {
+              node.setAttribute("aria-label", T[key]);
+            }
+          });
+
+          if (statSessions) {
+            statSessions.textContent = fill(T.sessions, {
+              n: statSessions.getAttribute("data-sessions") || "0"
+            });
+          }
+          if (statVideo) {
+            statVideo.textContent = fill(T.video, {
+              w: statVideo.getAttribute("data-width") || "0",
+              h: statVideo.getAttribute("data-height") || "0",
+              kbps: statVideo.getAttribute("data-kbps") || "0"
+            });
+          }
+          if (gamesList) {
+            if (gamesList.children.length === 0) {
+              // Sin juegos: la lista vacía se pinta con el aviso del idioma.
+              var emptyItem = document.createElement("li");
+              emptyItem.textContent = T.games_empty;
+              gamesList.appendChild(emptyItem);
+            } else {
+              Array.prototype.forEach.call(gamesList.children, function (item) {
+                var text = item.textContent;
+                if (
+                  text.indexOf("— sin juegos") !== -1 ||
+                  text.indexOf("— no compatible games") !== -1
+                ) {
+                  item.textContent = T.games_empty;
+                }
+              });
+            }
+          }
         }
+
+        paintStatic();
 
         var qrBody = document.getElementById("qr-body");
         var uriField = document.getElementById("uri-field");
@@ -315,7 +365,6 @@
         var autostartState = document.getElementById("autostart-state");
         var autostartToggle = document.getElementById("autostart-toggle");
         var autostartNote = document.getElementById("autostart-note");
-        var AUTOSTART_NOTE = T.autostart_note;
 
         function paintAutostart() {
           autostartState.textContent = autostartOn ? T.on : T.off;
@@ -342,7 +391,7 @@
                 });
               }
               autostartOn = next;
-              autostartNote.textContent = AUTOSTART_NOTE;
+              autostartNote.textContent = T.autostart_note;
               paintAutostart();
             })
             .catch(function (error) {
@@ -360,7 +409,6 @@
         var padState = document.getElementById("pad-state");
         var padToggle = document.getElementById("pad-toggle");
         var padNote = document.getElementById("pad-note");
-        var PAD_NOTE = T.pad_note;
 
         function paintPad() {
           padState.textContent = padOn ? T.on : T.off;
@@ -387,7 +435,7 @@
                 });
               }
               padOn = next;
-              padNote.textContent = PAD_NOTE;
+              padNote.textContent = T.pad_note;
               paintPad();
             })
             .catch(function (error) {
@@ -397,6 +445,34 @@
               padToggle.disabled = false;
             });
         });
+
+        // Selector manual de idioma (CR-195): la elección se guarda en el
+        // navegador y gana sobre el idioma del navegador en la próxima visita.
+        function applyLang(lang) {
+          LANG = lang;
+          T = I18N[lang];
+          paintStatic();
+          paintAutostart();
+          paintPad();
+          autostartNote.textContent = T.autostart_note;
+          padNote.textContent = T.pad_note;
+          if (langSelect) {
+            langSelect.value = lang;
+          }
+        }
+
+        if (langSelect) {
+          langSelect.value = LANG;
+          langSelect.addEventListener("change", function () {
+            var lang = langSelect.value === "es" ? "es" : "en";
+            try {
+              localStorage.setItem(LANG_KEY, lang);
+            } catch (error) {
+              // Sin almacenamiento: la elección vale solo para esta vista.
+            }
+            applyLang(lang);
+          });
+        }
 
         // Copia del URI vigente (W2b: casilla copiable). Acción 100 % local.
         document.getElementById("copy-uri").addEventListener("click", function () {
