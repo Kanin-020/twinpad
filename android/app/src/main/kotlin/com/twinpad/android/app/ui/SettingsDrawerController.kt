@@ -1,6 +1,7 @@
 package com.twinpad.android.app.ui
 
 import android.view.MotionEvent
+import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.RadioButton
 import android.widget.TextView
@@ -165,6 +166,7 @@ internal class SettingsDrawerController(
         bindVisibilitySwitches()
         bindMicrophoneStreamControl()
         bindCameraStreamControls()
+        bindLanguageButton()
         noticeJob?.cancel()
         noticeJob =
             activity.lifecycleScope.launch {
@@ -314,6 +316,12 @@ internal class SettingsDrawerController(
                 nfcSend.value = checked
                 persist { it.copy(nfcSend = checked) }
             }
+    }
+
+    /** CR-195: «Cambiar idioma» abre el diálogo con español e inglés. */
+    private fun bindLanguageButton() {
+        activity.findViewById<Button>(R.id.btn_change_language)
+            .setOnClickListener { LanguagePreference.showPicker(activity) }
     }
 
     /** CR-034: toggle + lente; el host decide arrancar/parar/reiniciar. */

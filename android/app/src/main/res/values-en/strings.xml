@@ -144,4 +144,9 @@
     <string name="session_notification_title">Twinpad active</string>
     <string name="session_notification_text">Second screen and controls connected to the PC</string>
     <string name="session_notification_text_streaming">Streaming the second screen to the phone</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_action">Change language</string>
+    <string name="language_dialog_title">Choose language</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
 </resources>

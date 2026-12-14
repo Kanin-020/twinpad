@@ -22,7 +22,6 @@ import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -62,7 +61,7 @@ private const val PROFILE_UNLOADED = "\u0000unloaded"
  * UI fuera del código). Observa el mismo [PairingViewModel] (la lógica no
  * cambió: DES-002 §4). El drawer lateral alterna el HUD y los controles.
  */
-class PairingActivity : AppCompatActivity() {
+class PairingActivity : TwinpadActivity() {
     private lateinit var viewModel: PairingViewModel
     private lateinit var panelFragment: PairingFragment
     private lateinit var sessionFragment: SessionFragment

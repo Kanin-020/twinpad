@@ -334,6 +334,24 @@
             android:layout_height="wrap_content"
             android:text="@string/settings_show_gyro_monitor" />
 
+        <!-- CR-195: idioma de la app elegido a mano; sin elección manda el
+             idioma del teléfono. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_language"
+            android:textColor="@color/design_cloud_white"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <Button
+            android:id="@+id/btn_change_language"
+            style="@style/Widget.Twinpad.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_language_action" />
+
         <Button
             android:id="@+id/btn_close_drawer"
             style="@style/Widget.Twinpad.Button.Filled"

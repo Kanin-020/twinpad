@@ -1,9 +1,18 @@
 package com.twinpad.android.app
 
+import android.app.Application
+import android.content.Context
+import com.twinpad.android.app.ui.LanguagePreference
+
 /**
- * Clase de aplicación de Twinpad (solo para registrar el módulo).
+ * Clase de aplicación de Twinpad.
  *
- * La UI de Pairing y el registro del servicio llegan con su SPEC `Approved`
- * (workflow §2: sin comportamiento aprobado no hay implementación).
+ * CR-195: el idioma elegido a mano en el cajón de ajustes se aplica al
+ * contexto desde que arranca el proceso. La actividad lo vuelve a aplicar en
+ * su propio `attachBaseContext`.
  */
-class App
+class App : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LanguagePreference.wrap(base))
+    }
+}

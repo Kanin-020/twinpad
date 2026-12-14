@@ -61,7 +61,17 @@ Texto canónico de las cadenas de la app, en `res/values/strings.xml`.
 Texto canónico de las cadenas de la app, en `res/values/strings.xml` (español). El
 inglés vive en `res/values-en/strings.xml` con las mismas claves y marcadores; las
 etiquetas de las entradas del mando físico («Stick izquierdo», «Gatillo LT»,
-«Cruceta ↑»…) pasan de constante de código a recurso (R4).
+«Cruceta ↑»…) pasan de constante de código a recurso (R4). Sin elección del
+usuario manda el idioma del teléfono. En el cajón de ajustes, «Cambiar idioma»
+abre un popup con español e inglés; la elección se guarda en la app y se aplica
+con la configuración del contexto en `attachBaseContext` (`App` y
+`TwinpadActivity`), y la actividad se recrea al elegir. Se evita
+`setApplicationLocales` porque Android 16 lo ignora sin `localeConfig`. El popup sigue DESIGN.md (`res/layout/dialog_language.xml`):
+Floating Product Panel en Charcoal Panel con radio 16 y borde Slate Edge, etiqueta
+en Signal Violet, título Inter 22/500 Cloud White, filas de opción con radio 16
+y borde violeta en la elegida, y Cancelar como Outlined Dark Button. El panel
+siempre mide 16:9: `sizeWindow` toma el 62 % del ancho (máximo 80 % del alto)
+para alto, y las dos opciones van en una fila.
 ```
 
 ## 3. Motivation
@@ -85,7 +95,8 @@ SPEC-010 fija los rótulos del tray y de la página en español literal.
 | TEST-0135 | no | ancla `<textarea readonly`, «Sesiones activas: N», QR SVG y `/stop`; el HTML servido sigue en español | none |
 | TEST-0146/0147/0148 | no | endpoints y tokens sin cambios | none |
 | TEST-0299 | yes | nuevo: idioma del entorno y rótulos del tray (`server/src/i18n.rs`) | row en `testing/traceability.md` |
-| Code | yes | `server/src/i18n.rs` (nuevo), `server/src/tray.rs`, `server/ui/index.html` (diccionario `I18N` y selector de idioma), `server/ui/styles.css` (estilo del selector), `res/values-en/strings.xml` (nuevo), `ui/MappedControlLabels.kt` (nuevo), `ui/GamepadMapperDialog.kt` | ~1 día, ya aplicado en el árbol de trabajo |
+| TEST-0300 | yes | nuevo: idioma guardado a mano en la app (`LanguagePreference`) | row en `testing/traceability.md` |
+| Code | yes | `server/src/i18n.rs` (nuevo), `server/src/tray.rs`, `server/ui/index.html` (diccionario `I18N` y selector de idioma), `server/ui/styles.css` (estilo del selector), `res/values-en/strings.xml` (nuevo), `ui/MappedControlLabels.kt` (nuevo), `ui/GamepadMapperDialog.kt`, `ui/LanguagePreference.kt` (nuevo), `App.kt` (nuevo `Application`), `ui/TwinpadActivity.kt` (nuevo, base de la actividad), `ui/PairingActivity.kt`, `ui/SettingsDrawerController.kt`, `res/layout/drawer_settings.xml`, `res/layout/dialog_language.xml` (nuevo), `res/drawable/bg_language_option.xml` (nuevo), `res/color/language_option_text.xml` y `res/color/language_option_button.xml` (nuevos), `res/values/themes.xml` (estilo del popup) | ~1 día, ya aplicado en el árbol de trabajo |
 | Data / migrations | no | — | none |
 | Integrations / contracts | no | el panel Decky sigue leyendo `GET /` y su ancla «Sesiones activas: N» en español | none |
 
@@ -116,3 +127,6 @@ SPEC-010 fija los rótulos del tray y de la página en español literal.
 |---|---|---|---|
 | 0.1.0 | 2026-12-13 | Buffy (agente) | Opened |
 | 0.2.0 | 2026-12-14 | Buffy (agente) | A petición del owner: la página local lleva un selector de idioma manual (guardado en el navegador) además del idioma del navegador |
+| 0.3.0 | 2026-12-14 | Buffy (agente) | A petición del owner: la app Android gana «Cambiar idioma» en el cajón de ajustes; la elección se guarda y se aplica al arrancar (TEST-0300) |
+| 0.4.0 | 2026-12-14 | Buffy (agente) | A petición del owner: el popup de idioma usa las reglas de DESIGN.md (panel flotante, filas de opción y Outlined Dark Button) en vez del diálogo del sistema; TEST-0300 suma el caso del popup |
+| 0.5.0 | 2026-12-14 | Buffy (agente) | A petición del owner: el popup mantiene una relación de aspecto 16:9 (ventana medida 1708×960 px en el teléfono), con las opciones en una fila y Cancelar abajo |

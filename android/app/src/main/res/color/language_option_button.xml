@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Círculo del selector de idioma: Signal Violet solo en la opción elegida
+     (DESIGN.md, Signal Violet = estado seleccionado); Quiet Slate en reposo. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/design_signal_violet" android:state_checked="true" />
+    <item android:color="@color/design_quiet_slate" />
+</selector>

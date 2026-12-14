@@ -169,4 +169,12 @@
     <string name="session_notification_text">Segunda pantalla y controles conectados al PC</string>
     <!-- CR-121: la notificación indica que hay transmisión en curso. -->
     <string name="session_notification_text_streaming">Transmitiendo la Segunda pantalla al teléfono</string>
+
+    <!-- CR-195: idioma de la app elegido a mano. Cada idioma se nombra en su
+         propio idioma, igual en las dos traducciones. -->
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_action">Cambiar idioma</string>
+    <string name="language_dialog_title">Elegir idioma</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
 </resources>
