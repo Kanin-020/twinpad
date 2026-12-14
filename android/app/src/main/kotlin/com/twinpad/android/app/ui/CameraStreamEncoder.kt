@@ -43,6 +43,13 @@ class CameraStreamEncoder(
         running = true
         created.start()
         worker = Thread({ drain(created) }, "camera-encoder").apply { start() }
+        // Pide un keyframe de inmediato: el primer frame que llega a Cemu ya
+        // trae SPS/PPS, sin esperar hasta 1 s al keyframe periódico.
+        runCatching {
+            created.setParameters(
+                android.os.Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) },
+            )
+        }
         // Diagnóstico CR-034: identificar el codificador de la plataforma
         // (un codec del fabricante que no arranca produce cámaras "muertas").
         android.util.Log.i("PairingCamera", "encoder H.264 ${created.codecInfo.name} listo")
@@ -66,10 +73,32 @@ class CameraStreamEncoder(
         val info = MediaCodec.BufferInfo()
         while (running) {
             val index = encoder.dequeueOutputBuffer(info, CAMERA_DEQUEUE_TIMEOUT_US)
-            if (index >= 0) {
+            if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                readCodecConfig(encoder.outputFormat)
+            } else if (index >= 0) {
                 emitOutput(encoder, index, info)
             }
         }
+    }
+
+    /**
+     * SPS/PPS del propio codificador (`csd-0`/`csd-1`). Algunos teléfonos no
+     * los entregan como buffer CODEC_CONFIG; sin ellos el decodificador de
+     * Cemu no puede abrir ningún frame y el juego queda en verde.
+     */
+    private fun readCodecConfig(format: MediaFormat) {
+        val slices = ArrayList<java.nio.ByteBuffer>(2)
+        format.getByteBuffer("csd-0")?.let { slices.add(it) }
+        format.getByteBuffer("csd-1")?.let { slices.add(it) }
+        if (slices.isEmpty()) return
+        var joined = ByteArray(0)
+        for (slice in slices) {
+            val bytes = ByteArray(slice.remaining())
+            slice.duplicate().get(bytes)
+            joined += bytes
+        }
+        config = joined
+        android.util.Log.i("PairingCamera", "SPS/PPS del codificador (${config.size} B) formato=$format")
     }
 
     private fun emitOutput(
@@ -78,10 +107,14 @@ class CameraStreamEncoder(
         info: MediaCodec.BufferInfo,
     ) {
         val buffer = encoder.getOutputBuffer(index)
+        if (buffer == null) {
+            encoder.releaseOutputBuffer(index, false)
+            return
+        }
         val bytes = ByteArray(info.size)
-        buffer?.position(info.offset)
-        buffer?.limit(info.offset + info.size)
-        buffer?.get(bytes)
+        buffer.position(info.offset)
+        buffer.limit(info.offset + info.size)
+        buffer.get(bytes)
         encoder.releaseOutputBuffer(index, false)
         if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
             config = bytes
