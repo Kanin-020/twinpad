@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-203 |
+| CR | CR-204 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-203 | Los builds de RetroArch en CI fallan con PipeWire 0.3.48 y sin los protocolos Wayland incluidos | `integrations/retroarch` (driver PipeWire y manifiesto Flatpak), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-203-build-retroarch-pipewire-y-wayland.md](CR-203-build-retroarch-pipewire-y-wayland.md) |
 | CR-202 | RetroArch con render GPU (Azahar/3DS): el layout Twinpad muestra solo la pantalla superior en el PC y el FBO completo alimenta el recorte del teléfono | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, host de RetroArch, TEST-0310 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-202-retroarch-layout-twinpad-render-gpu.md](CR-202-retroarch-layout-twinpad-render-gpu.md) |
 | CR-201 | Selección automática de `Screen Layout = Twinpad` al conectar Twinpad y vuelta a Vertical al desconectar | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, host de RetroArch, TEST-0309 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-201-seleccion-automatica-layout-twinpad.md](CR-201-seleccion-automatica-layout-twinpad.md) |
 | CR-200 | RetroArch 3DS: recorte de pantalla y táctil, habilitación de sensores, puente NFC con parche de Azahar y lector NFC Android | SPEC-006 (§4/§7/§9/§11 R19/§12/§16), `compatibility.md`, plugin/pegamento de RetroArch, core Azahar, manifiesto, Android, TEST-0305/0306/0307/0308 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-200-retroarch-3ds-pantalla-tactil-gyro-nfc.md](CR-200-retroarch-3ds-pantalla-tactil-gyro-nfc.md) |
