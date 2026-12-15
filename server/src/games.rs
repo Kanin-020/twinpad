@@ -1122,7 +1122,12 @@ fn decode_frame_data(
 
 fn read_line_with_timeout(reader: &mut BufReader<TcpStream>, timeout: Duration) -> Option<String> {
     reader.get_ref().set_read_timeout(Some(timeout)).ok()?;
-    read_line(reader)
+    let line = read_line(reader);
+    // SPEC-006 §5 R2: el timeout solo cubre la espera del anuncio. La conexión
+    // viva debe quedar sin deadline: un Plugin puede no escribir más líneas por
+    // el canal primario y seguir enviando vídeo por el canal media.
+    let _ = reader.get_ref().set_read_timeout(None);
+    line
 }
 
 fn read_line(reader: &mut BufReader<TcpStream>) -> Option<String> {
@@ -1154,6 +1159,36 @@ mod tests {
             game_name: format!("Juego {id}"),
             capabilities: vec!["second_screen".into()],
         }
+    }
+
+    // TEST-0316 — verifies SPEC-006 §5 R2: leer el anuncio con timeout deja
+    // la conexión viva sin ese timeout, para que un Plugin que no escribe más
+    // líneas por el canal primario no se desregistre a los 10 s.
+    #[test]
+    fn announce_read_clears_socket_timeout() {
+        use std::io::Write;
+
+        let (server_side, mut client_side) = loopback_pair();
+        client_side
+            .write_all(b"{\"type\":\"game_announce\"}\n")
+            .unwrap();
+
+        let mut reader = BufReader::new(server_side);
+        let line = read_line_with_timeout(&mut reader, Duration::from_millis(100));
+        assert_eq!(line.as_deref(), Some("{\"type\":\"game_announce\"}"));
+        assert_eq!(
+            reader.get_ref().read_timeout().unwrap(),
+            None,
+            "el timeout del anuncio no debe quedar fijado en la conexión viva"
+        );
+
+        client_side
+            .write_all(b"{\"type\":\"input_reset\"}\n")
+            .unwrap();
+        assert_eq!(
+            read_line(&mut reader).as_deref(),
+            Some("{\"type\":\"input_reset\"}")
+        );
     }
 
     // TEST-033 — verifies SPEC-006: preferred-source snapshots share frame bytes without copying.

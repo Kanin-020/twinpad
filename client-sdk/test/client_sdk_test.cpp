@@ -7,6 +7,7 @@
 #include "twinpad_client.h"
 
 #include "twinpad/sdk/Core/TwinpadProtocol.h"
+#include "twinpad/sdk/Core/TwinpadSocket.h"
 #include "twinpad/sdk/Video/TwinpadConvert.h"
 #include "twinpad/sdk/Video/TwinpadH264.h"
 #include "twinpad/sdk/Video/TwinpadScale.h"
@@ -19,6 +20,14 @@
 #include <thread>
 #include <tuple>
 #include <vector>
+
+#ifndef _WIN32
+#include <arpa/inet.h>
+#include <csignal>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -463,6 +472,73 @@ void test_frame_conversion_matches_reference() {
 // decodificador del teléfono descartan toda AU con `ts_capture_us` no
 // creciente, así que un ts que volvía a cero congelaba la imagen para el resto
 // de la sesión en los cuatro hosts.
+// TEST-0317 — verifies SPEC-006 §5 R2/§12: un peer que cerró no convierte el
+// send del SDK en SIGPIPE (el proceso sigue vivo y send devuelve Error).
+#ifndef _WIN32
+volatile std::sig_atomic_t sSigPipeCount = 0;
+
+extern "C" void countSigPipe(int) {
+    sSigPipeCount = 1;
+}
+#endif
+
+void test_send_does_not_raise_sigpipe() {
+#ifndef _WIN32
+    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    expect(listener >= 0, "servidor loopback del test SIGPIPE");
+    if (listener < 0) {
+        return;
+    }
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = 0;
+    const bool bound = ::bind(listener, reinterpret_cast<sockaddr*>(&address),
+                         sizeof(address)) == 0;
+    socklen_t length = sizeof(address);
+    const bool named = bound && ::getsockname(listener,
+                            reinterpret_cast<sockaddr*>(&address), &length) == 0;
+    expect(named && ::listen(listener, 1) == 0, "listener efímero listo");
+    if (!named) {
+        ::close(listener);
+        return;
+    }
+
+    twinpad::sdk::Socket socket;
+    const bool connected = socket.connectLoopback(ntohs(address.sin_port));
+    const int peer = connected ? ::accept(listener, nullptr, nullptr) : -1;
+    expect(connected && peer >= 0, "socket del SDK conecta al listener");
+    if (peer >= 0) {
+        struct sigaction handler {};
+        handler.sa_handler = countSigPipe;
+        sigemptyset(&handler.sa_mask);
+        struct sigaction previous {};
+        sigaction(SIGPIPE, &handler, &previous);
+
+        ::close(peer);
+        ::close(listener);
+        twinpad::sdk::IoStatus status = twinpad::sdk::IoStatus::Ok;
+        size_t sent = 0;
+        const char byte = 'x';
+        for (int attempt = 0; attempt < 200 &&
+             (status == twinpad::sdk::IoStatus::Ok ||
+                 status == twinpad::sdk::IoStatus::WouldBlock);
+             ++attempt) {
+            status = socket.send(&byte, 1, sent);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        expect(status == twinpad::sdk::IoStatus::Error,
+            "send devuelve Error tras cerrar el peer");
+        expect(sSigPipeCount == 0, "send no dispara SIGPIPE");
+        sigaction(SIGPIPE, &previous, nullptr);
+    } else {
+        ::close(listener);
+    }
+#else
+    expect(true, "SIGPIPE no existe en Windows");
+#endif
+}
+
 void test_h264_encoder_timestamps_survive_resolution_change() {
     twinpad::sdk::H264Encoder encoder;
     encoder.setHardwareEnabled(false);
@@ -660,6 +736,7 @@ int main() {
     test_host_lines();
     test_device_channels();
     test_h264_encoder();
+    test_send_does_not_raise_sigpipe();
     test_h264_encoder_timestamps_survive_resolution_change();
     test_frame_conversion_matches_reference();
     test_touch_maps_back_to_content();

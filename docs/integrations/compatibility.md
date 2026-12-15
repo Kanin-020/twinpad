@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.12 |
+| Versión | 0.2.13 |
 | Estado | Referencia (no normativa) |
 | Última actualización | 2026-12-15 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
@@ -169,6 +169,15 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   plugin recorte la pantalla inferior del teléfono. La lectura se confirmó en
   vivo (TEST-0310); no se capturó la ventana del PC ni la pantalla del
   teléfono en banco físico.
+- **Métricas avanzadas en RetroArch (CR-217):** el plugin emite
+  `video_stage_stats` con la etapa `pixel_convert` de su conversión/recorte
+  RGBA y la geometría E/S del frame publicado cada ≤1 s, con ventana de 5 s
+  (SPEC-002 R26/R26a); `events` viaja vacío. El HUD avanzado del teléfono
+  muestra así las etapas y `HW`/`E`/`S` con RetroArch; `Audio: —` sigue siendo
+  lo esperado porque el manifiesto de RetroArch no declara `gamepad_audio`.
+  Verificado con TEST-0318 y en vivo el 2026-12-15 con RetroArch y el
+  teléfono: el HUD mostró `pix 181 µs (394 µs)` y
+  `HW: sí · E: 320×240 · S: 320×240`.
 - **Segundo layout de DS en RetroArch (CR-208):** con `Screen Layout = Twinpad`,
   el segundo layout de melonDS DS (`Left/Right`, cuadro 512×192) invierte el
   reparto: el PC muestra la mitad derecha (pantalla inferior) y el teléfono la

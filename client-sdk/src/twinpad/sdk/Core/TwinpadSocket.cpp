@@ -106,6 +106,12 @@ bool Socket::connectLoopback(uint16_t port) {
     const int noDelay = 1;
     setsockopt(handle, IPPROTO_TCP, TCP_NODELAY,
         reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+#ifdef SO_NOSIGPIPE
+    // Darwin no tiene MSG_NOSIGNAL: el equivalente es la opción del socket.
+    const int noSigPipe = 1;
+    setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE,
+        reinterpret_cast<const char*>(&noSigPipe), sizeof(noSigPipe));
+#endif
 
     sockaddr_in address{};
     address.sin_family = AF_INET;
@@ -181,8 +187,14 @@ IoStatus Socket::send(const char* data, size_t size, size_t& sent) {
     if (!valid() || size == 0) {
         return IoStatus::WouldBlock;
     }
-    const auto result =
-        ::send(static_cast<NativeSocket>(mHandle), data, static_cast<int>(size), 0);
+#ifdef MSG_NOSIGNAL
+    // Un peer que cerró no debe levantar SIGPIPE y matar al juego.
+    constexpr int kSendFlags = MSG_NOSIGNAL;
+#else
+    constexpr int kSendFlags = 0;
+#endif
+    const auto result = ::send(
+        static_cast<NativeSocket>(mHandle), data, static_cast<int>(size), kSendFlags);
     if (result > 0) {
         sent = static_cast<size_t>(result);
         return IoStatus::Ok;

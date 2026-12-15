@@ -4,12 +4,15 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-209 |
+| CR | CR-218 |
+| TEST | TEST-0319 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-217 | RetroArch emite `video_stage_stats` con la etapa `pixel_convert` | SPEC-002 (§11 R26/R26a), `compatibility.md`, plugin RetroArch, README, TEST-0318 | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-217-retroarch-video-stage-stats.md](CR-217-retroarch-video-stage-stats.md) |
+| CR-216 | Servidor y SDK: limpiar el timeout del anuncio y evitar SIGPIPE al cerrar el peer | SPEC-006 (§5 R2/§9), `server/src/games.rs`, `client-sdk` (`TwinpadSocket`), TEST-0316/0317 | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-216-timeout-anuncio-y-sigpipe.md](CR-216-timeout-anuncio-y-sigpipe.md) |
 | CR-208 | RetroArch DS con layout Twinpad: el segundo layout intercambia pantallas (superior al teléfono, inferior al PC) | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, plugin/pegamento de RetroArch, TEST-0311 | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-208-ds-segundo-layout-intercambia-pantallas.md](CR-208-ds-segundo-layout-intercambia-pantallas.md) |
 | CR-207 | Tabla de compatibilidad: micrófono en verde para RetroArch DS | `docs/integrations/compatibility.md` (matriz y notas de estado), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-207-microfono-retroarch-ds-verde.md](CR-207-microfono-retroarch-ds-verde.md) |
 | CR-206 | El Flatpak de RetroArch usa el app-id original `com.libretro.RetroArch` | `integrations/retroarch` (manifiesto Flatpak y workflow), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-206-flatpak-retroarch-app-id-original.md](CR-206-flatpak-retroarch-app-id-original.md) |
