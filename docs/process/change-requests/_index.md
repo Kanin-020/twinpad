@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-206 |
+| CR | CR-207 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-206 | El Flatpak de RetroArch usa el app-id original `com.libretro.RetroArch` | `integrations/retroarch` (manifiesto Flatpak y workflow), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-206-flatpak-retroarch-app-id-original.md](CR-206-flatpak-retroarch-app-id-original.md) |
 | CR-205 | Android: sin opciones de resolución ni de escalado; resolución nativa fija | SPEC-002 (§5, R12/R13/R17/R25/R29), DES-002, `compatibility.md`, manifiesto del Servidor, Android, TEST-061/069/086/0151/0152/0183 | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-205-sin-resolucion-ni-escalado-android.md](CR-205-sin-resolucion-ni-escalado-android.md) |
 | CR-204 | RetroArch publica sus paquetes como pre-release de GitHub desde un workflow manual | `integrations/retroarch` (.github/workflows), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-204-retroarch-pre-release-workflow.md](CR-204-retroarch-pre-release-workflow.md) |
 | CR-203 | Los builds de RetroArch en CI fallan con PipeWire 0.3.48 y sin los protocolos Wayland incluidos | `integrations/retroarch` (driver PipeWire y manifiesto Flatpak), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-203-build-retroarch-pipewire-y-wayland.md](CR-203-build-retroarch-pipewire-y-wayland.md) |
