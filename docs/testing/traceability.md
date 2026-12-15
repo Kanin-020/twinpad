@@ -7,7 +7,7 @@
 
 | Type | Next |
 |---|---|
-| TEST | TEST-0304 |
+| TEST | TEST-0305 |
 
 > 💡 TEST IDs are reserved here and defined physically in the test code (see test-strategy.md §4).
 
@@ -43,6 +43,7 @@
 | REQ-006 | SPEC-006 | `-` | TEST-038 | Draft | Adaptador Cemu CR-004 histórico; supersedido por CR-010 hasta 60 fps y luego por CR-029 (sin límite: fps solo como metadata); relay seleccionado |
 | REQ-005 | SPEC-005 | `-` | TEST-039 | Draft | Rechazo de PCM sin juego/capability, fuente duplicada y forwarding PCM por TCP loopback (`server/tests/sdk_audio_integration.rs`) |
 | REQ-005 | SPEC-005 | `-` | TEST-040 | Draft | Writer de sesión: cada mensaje de video precede audio pendiente en el límite de mensaje (CR-003), `server` binario test `session_writer_sends_video_before_queued_audio` |
+| REQ-002 | SPEC-006 §4 | DES-001 (servidor) | TEST-0304 | Passed (cargo, 2026-12-14) | CR-199: el teclado abierto a mano sin demanda del juego escribe en la PC — tests `pc_keyboard` del Servidor: combinaciones `us+altgr-intl` de letras, dígitos, símbolos con Shift y acentos con AltGr (mayúscula acentuada = AltGr+Shift), caracteres sin tecla segura rechazados, diferencia de texto (añadir, borrar, cambiar el final, vaciar) y línea `keyboard_input` inválida no aplicada. En esta máquina el test crea el teclado virtual de verdad (`/dev/uinput` accesible). La inyección en una ventana no se probó: escribiría en la ventana con foco del usuario |
 | REQ-002 | SPEC-002 §5 R33 | DES-002 (app) | TEST-0303 | Passed (Android, 2026-12-14) | CR-198: bloque de métricas en texto sobre el vídeo — `MetricsTextTest` comprueba el formateador puro: datos completos del `host_metrics` (CPU/GPU %, RAM GB, VRAM MB, FPS y temperaturas), «—» en cada dato que el host no reporta y «—» en todas las líneas sin `host_metrics`. El bloque en la vista de sesión no se vio en el teléfono: el dispositivo no estaba conectado por adb al terminar el cambio |
 | REQ-006 | SPEC-006 §7 | DES-004 (host) | TEST-0302 | Passed (host build, 2026-12-14) | CR-197: giro en el host de RetroArch por `RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE` — `twinpad_core_test` comprueba `sensorValue`: acelerómetro del wire en m/s² convertido a g (9.80665 m/s² → 1.0), giroscopio en rad/s sin cambio de ejes (X/Y/Z del marco landscape), un id que no es de sensor no toca el destino y un reporte sin `motion` no devuelve muestra. El plugin (`libtwinpad.so`, ABI 4) y su test compilan; el pegamento `twinpad_host_sensor` de `input_core_get_sensor_state_inst` no se compiló aquí (no hay build de RetroArch) ni se probó con core y teléfono |
 | REQ-001 | SPEC-010 | DES-005 | TEST-0299 | Passed (host build, 2026-12-13) | i18n es/en de las caras nativas del servidor: `server/src/i18n.rs` elige idioma por entorno (`TWINPAD_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG`, prefijo es/en/C/posix, resto ignorado) y da los rótulos del menú de la bandeja; la página local sale en español y el script la traduce con el diccionario `I18N` (`server/ui/index.html`), con selector de idioma manual que guarda la elección en el navegador (CR-195 0.2.0) |

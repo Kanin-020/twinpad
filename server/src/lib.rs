@@ -21,6 +21,7 @@ pub mod integrations;
 pub mod mdns;
 pub mod media;
 pub mod media_udp;
+pub mod pc_keyboard;
 pub mod players;
 pub mod qr;
 pub mod qr_render;

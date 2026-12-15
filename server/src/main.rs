@@ -989,14 +989,31 @@ fn main() {
                                         continue;
                                     }
                                     if trimmed.starts_with("{\"type\":\"keyboard_input\"") {
-                                        relay_to_plugin(
-                                            trimmed,
-                                            "keyboard_input",
-                                            relay_target.as_deref(),
-                                            |game_id, wire| {
-                                                games_ref.send_keyboard_input(game_id, wire);
-                                            },
-                                        );
+                                        // CR-199: sin demanda `keyboard_request`
+                                        // vigente el texto no es para el form del
+                                        // juego (apertura manual del drawer): se
+                                        // teclea en la PC con el teclado virtual.
+                                        let demand_open =
+                                            relay_target.as_deref().is_some_and(|game_id| {
+                                                games_ref
+                                                    .keyboard_request(game_id)
+                                                    .is_some_and(|demand| demand.on)
+                                            });
+                                        if demand_open {
+                                            relay_to_plugin(
+                                                trimmed,
+                                                "keyboard_input",
+                                                relay_target.as_deref(),
+                                                |game_id, wire| {
+                                                    games_ref.send_keyboard_input(game_id, wire);
+                                                },
+                                            );
+                                        } else {
+                                            // Sin demanda del juego el wire no
+                                            // se cambia: el teclado virtual
+                                            // escribe; sin uinput se descarta.
+                                            twinpad_server::pc_keyboard::apply_line(trimmed);
+                                        }
                                         continue;
                                     }
                                     // CR-126: lectura Amiibo del NFC del teléfono. El
