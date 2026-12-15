@@ -17,8 +17,8 @@ android {
         applicationId = "com.twinpad.android.app"
         // Versión visible de la app: la muestra el sistema (Ajustes › Apps).
         // versionCode sigue major*10000 + minor*100 + patch.
-        versionCode = 1400
-        versionName = "0.14.0"
+        versionCode = 1500
+        versionName = "0.15.0"
         minSdk = 31
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
