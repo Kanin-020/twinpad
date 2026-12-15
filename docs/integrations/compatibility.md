@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.10 |
+| Versión | 0.2.11 |
 | Estado | Referencia (no normativa) |
 | Última actualización | 2026-12-15 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
@@ -23,7 +23,7 @@
 | Transmisión de vídeo | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
 | Sonido de gamepad | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
 | NFC | 🟡 | 🔴 | ❌ | 🔴 | ❌ | 🟡 |
-| Micrófono | 🟡 | 🔴 | ❌ | ❌ | 🟡 | 🟡 |
+| Micrófono | 🟡 | 🔴 | ❌ | ❌ | 🟢 | 🟡 |
 | Cámara | 🟡 | 🔴 | ❌ | ❌ | ❌ | 🔴 |
 | Gyro | 🟢 | 🟡 | 🔴 | 🟡 | ❌ | 🟡 |
 | Teclado | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -147,7 +147,7 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - **Dusklight gyro** está en rojo porque acepta y valida `motion` en el
   `input_report`, pero no lo aplica a ningún mando.
 - **Táctil y mando virtual:** con cualquier integración seleccionada el toque solo va a la pantalla táctil del juego; el Servidor no publica el touchpad (punto ni click de `extra_2`) en el DualSense virtual para que el SO no lo use como cursor. Sin Plugin seleccionado el touchpad sigue reflejando el toque.
-- **RetroArch DS y 3DS** comparten host y plugin; el micrófono está implementado por la interfaz de libretro (cola drop-old y resampling a la tasa del core). Probado en vivo el 2026-12-10 con melonDS DS + Servidor + teléfono: `microphone open rate=47605` → `state=1` → `first read=1536 samples`. Sigue en amarillo (experimental). Las diferencias de estado
+- **RetroArch DS y 3DS** comparten host y plugin; el micrófono está implementado por la interfaz de libretro (cola drop-old y resampling a la tasa del core). Probado en vivo el 2026-12-10 con melonDS DS + Servidor + teléfono: `microphone open rate=47605` → `state=1` → `first read=1536 samples`. RetroArch DS queda en verde; RetroArch 3DS sigue en amarillo (experimental). Las diferencias de estado
   vienen de la plataforma/core, no de dos adaptadores distintos.
 - En RetroArch DS, el táctil depende de la opción del core
   (`desmume_pointer_type=touch`, `melonds_touch_mode=Touch`); por eso queda en
