@@ -4,12 +4,13 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-204 |
+| CR | CR-205 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-204 | RetroArch publica sus paquetes como pre-release de GitHub desde un workflow manual | `integrations/retroarch` (.github/workflows), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-204-retroarch-pre-release-workflow.md](CR-204-retroarch-pre-release-workflow.md) |
 | CR-203 | Los builds de RetroArch en CI fallan con PipeWire 0.3.48 y sin los protocolos Wayland incluidos | `integrations/retroarch` (driver PipeWire y manifiesto Flatpak), sin cambio de producto | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-203-build-retroarch-pipewire-y-wayland.md](CR-203-build-retroarch-pipewire-y-wayland.md) |
 | CR-202 | RetroArch con render GPU (Azahar/3DS): el layout Twinpad muestra solo la pantalla superior en el PC y el FBO completo alimenta el recorte del teléfono | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, host de RetroArch, TEST-0310 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-202-retroarch-layout-twinpad-render-gpu.md](CR-202-retroarch-layout-twinpad-render-gpu.md) |
 | CR-201 | Selección automática de `Screen Layout = Twinpad` al conectar Twinpad y vuelta a Vertical al desconectar | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, host de RetroArch, TEST-0309 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-201-seleccion-automatica-layout-twinpad.md](CR-201-seleccion-automatica-layout-twinpad.md) |
