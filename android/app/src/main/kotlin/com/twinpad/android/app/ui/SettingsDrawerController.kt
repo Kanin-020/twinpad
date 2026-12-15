@@ -37,11 +37,11 @@ internal interface SettingsDrawerHost {
 
     fun updateAudioVolume(volume: Float)
 
-    /** Interruptor show_hud: además vuelve a renderizar el chip. */
-    fun onHudToggled(visible: Boolean)
+    /** CR-213: restauración inicial (onCreate): solo el nivel, sin render. */
+    fun onMetricsLevelRestored(level: MetricsLevel)
 
-    /** Restauración inicial (onCreate): solo el flag, sin efectos colaterales. */
-    fun onHudRestored(visible: Boolean)
+    /** CR-213: cambio de usuario: el HUD se repinta en caliente. */
+    fun onMetricsLevelChanged(level: MetricsLevel)
 
     fun onGyroMonitorToggled(visible: Boolean)
 
@@ -50,9 +50,6 @@ internal interface SettingsDrawerHost {
     /** CR-196: distribución de mando elegida. Restauración inicial y cambio
      * de usuario comparten esta notificación. */
     fun onDistributionChanged(distribution: ControlDistribution)
-
-    /** CR-054: bloque «Métricas avanzadas» del HUD activado/desactivado. */
-    fun onAdvancedMetricsToggled(enabled: Boolean)
 
     /** CR-034: stream de cámara (on/off) con la lente vigente. Restauración
      * inicial y cambio de usuario comparten esta notificación; el host
@@ -68,7 +65,9 @@ internal interface SettingsDrawerHost {
  * valores persistidos ([applyPersistedSettings]), cablea sus listeners
  * ([bind]) y centraliza toda la E/S de [AndroidSettings] en una única
  * instancia de [AndroidSettingsStore]. CR-142: incluye la sección
- * «Transporte» del gamepad y el aviso de canal no operativo.
+ * «Transporte» del gamepad y el aviso de canal no operativo. CR-212: la
+ * sección «Ajustes de transmisión» queda debajo de HUD. CR-213: un único
+ * slider de cuatro niveles gobierna las métricas del HUD.
  */
 internal class SettingsDrawerController(
     private val activity: AppCompatActivity,
@@ -98,24 +97,20 @@ internal class SettingsDrawerController(
         val settings = store.load()
         host.updateAudioVolume(settings.audioVolumePercent / AUDIO_VOLUME_PERCENT_MAX.toFloat())
         activity.findViewById<Slider>(R.id.audio_volume_seek).value = settings.audioVolumePercent.toFloat()
-        activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).isChecked = settings.showHud
+        activity.findViewById<Slider>(R.id.metrics_level_seek).value = settings.metricsLevel.sliderValue.toFloat()
+        renderMetricsLevelValue(settings.metricsLevel)
+        host.onMetricsLevelRestored(settings.metricsLevel)
         activity.findViewById<SwitchMaterial>(R.id.switch_show_controls).isChecked = settings.showControls
         activity.findViewById<RadioButton>(DISTRIBUTION_OPTIONS.getValue(settings.distribution)).isChecked = true
-        host.onHudRestored(settings.showHud)
         host.onControlsToggled(settings.showControls)
         host.onDistributionChanged(settings.distribution)
         host.onGyroMonitorToggled(settings.showGyroMonitor)
         activity.findViewById<SwitchMaterial>(R.id.switch_show_gyro_monitor).isChecked = settings.showGyroMonitor
-        activity.findViewById<SwitchMaterial>(R.id.switch_advanced_metrics).isChecked = settings.showAdvancedMetrics
-        host.onAdvancedMetricsToggled(settings.showAdvancedMetrics)
         // CR-077: el interruptor solo se marca; la restauración del origen
         // vive en la Activity (host.onStreamSettingsChanged no corre aquí).
         // CR-079: el switch gobierna el slider de gauges en sesión.
         activity.findViewById<SwitchMaterial>(R.id.switch_metrics_slider).isChecked =
             settings.metricsSliderOverStream
-        // CR-198: métricas en texto; el tick del HUD re-consulta el ajuste.
-        activity.findViewById<SwitchMaterial>(R.id.switch_metrics_text).isChecked =
-            settings.metricsTextOverStream
         // CR-090: el interruptor del micrófono se marca aquí; el host lee la
         // preferencia persistida al evaluar la demanda (CR-079: sin función
         // nueva en la interfaz del drawer, detekt TooManyFunctions).
@@ -125,10 +120,6 @@ internal class SettingsDrawerController(
         val lensCheckedId =
             if (settings.cameraLens == CameraLens.FRONT) R.id.camera_lens_front else R.id.camera_lens_back
         activity.findViewById<RadioButton>(lensCheckedId).isChecked = true
-        activity.findViewById<SwitchMaterial>(R.id.switch_camera_stream).isChecked = settings.cameraStream
-        val lensButtonId =
-            if (settings.cameraLens == CameraLens.FRONT) R.id.camera_lens_front else R.id.camera_lens_back
-        activity.findViewById<RadioButton>(lensButtonId).isChecked = true
         host.onCameraStreamToggled(settings.cameraStream, settings.cameraLens)
         // CR-137: interruptor del envío NFC debajo de la cámara.
         activity.findViewById<SwitchMaterial>(R.id.switch_nfc_send).isChecked = settings.nfcSend
@@ -149,6 +140,7 @@ internal class SettingsDrawerController(
         bindTransportButtons()
         bindAudioVolumeSeek()
         bindVisibilitySwitches()
+        bindMetricsLevelSlider()
         bindDistributionButtons()
         bindMicrophoneStreamControl()
         bindCameraStreamControls()
@@ -215,19 +207,40 @@ internal class SettingsDrawerController(
             }
     }
 
+    /** CR-213/CR-214: slider de 4 niveles excluyentes (0 sin métricas,
+     * 1 FPS, 2 métricas en texto, 3 métricas avanzadas). Persiste y repinta
+     * el HUD en caliente. */
+    private fun bindMetricsLevelSlider() {
+        val slider = activity.findViewById<Slider>(R.id.metrics_level_seek)
+        isolateSliderDrag(slider)
+        slider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val level = MetricsLevel.fromSliderValue(value.roundToInt())
+            renderMetricsLevelValue(level)
+            host.onMetricsLevelChanged(level)
+            persist { it.copy(metricsLevel = level) }
+        }
+    }
+
+    private fun renderMetricsLevelValue(level: MetricsLevel) {
+        val label = activity.findViewById<TextView>(R.id.metrics_level_value)
+        val messageRes =
+            when (level) {
+                MetricsLevel.OFF -> R.string.settings_metrics_level_off
+                MetricsLevel.FPS -> R.string.settings_metrics_level_fps
+                MetricsLevel.TEXT -> R.string.settings_metrics_level_text
+                MetricsLevel.ADVANCED -> R.string.settings_metrics_level_advanced
+            }
+        label.setText(messageRes)
+    }
+
     /** CR-001: el volumen del drawer persiste sin notificar al ViewModel.
      * El arrastre del slider se aísla del scroll del drawer y del gesto del
      * `DrawerLayout` para que el pulgar siga al dedo en todo su recorrido. */
     private fun bindAudioVolumeSeek() {
         val audioVolume = activity.findViewById<Slider>(R.id.audio_volume_seek)
         audioVolume.value = store.load().audioVolumePercent.toFloat()
-        audioVolume.setOnTouchListener { view, event ->
-            val dragging =
-                event.actionMasked != MotionEvent.ACTION_UP &&
-                    event.actionMasked != MotionEvent.ACTION_CANCEL
-            view.parent?.requestDisallowInterceptTouchEvent(dragging)
-            false
-        }
+        isolateSliderDrag(audioVolume)
         audioVolume.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
                 val percent = value.roundToInt().coerceIn(0, AUDIO_VOLUME_PERCENT_MAX)
@@ -237,14 +250,19 @@ internal class SettingsDrawerController(
         }
     }
 
-    /** Interruptores de visualización: HUD, giroscopio, controles,
-     * distribución Nintendo (CR-032), métricas avanzadas (CR-054) y origen
-     * de los gauges de espera (CR-077). */
-    private fun bindVisibilitySwitches() {
-        activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).setOnCheckedChangeListener { _, checked ->
-            host.onHudToggled(checked)
-            persist { it.copy(showHud = checked) }
+    private fun isolateSliderDrag(slider: Slider) {
+        slider.setOnTouchListener { view, event ->
+            val dragging =
+                event.actionMasked != MotionEvent.ACTION_UP &&
+                    event.actionMasked != MotionEvent.ACTION_CANCEL
+            view.parent?.requestDisallowInterceptTouchEvent(dragging)
+            false
         }
+    }
+
+    /** Interruptores de visualización: giroscopio, controles, hoja de gauges
+     * (CR-079), envío NFC (CR-137) y origen de los gauges (CR-077). */
+    private fun bindVisibilitySwitches() {
         activity.findViewById<SwitchMaterial>(R.id.switch_show_gyro_monitor).setOnCheckedChangeListener { _, checked ->
             host.onGyroMonitorToggled(checked)
             persist { it.copy(showGyroMonitor = checked) }
@@ -253,12 +271,6 @@ internal class SettingsDrawerController(
             host.onControlsToggled(checked)
             persist { it.copy(showControls = checked) }
         }
-        // CR-054: métricas por etapa del Plugin; el host re-renderiza el HUD.
-        activity.findViewById<SwitchMaterial>(R.id.switch_advanced_metrics)
-            .setOnCheckedChangeListener { _, checked ->
-                host.onAdvancedMetricsToggled(checked)
-                persist { it.copy(showAdvancedMetrics = checked) }
-            }
         // CR-079: «Mostrar slider de métricas» — muestra/oculta la hoja de
         // gauges durante el stream; viaja por la ruta de ajustes existente
         // (sin función nueva de interfaz: detekt TooManyFunctions) y aplica
@@ -266,12 +278,6 @@ internal class SettingsDrawerController(
         activity.findViewById<SwitchMaterial>(R.id.switch_metrics_slider)
             .setOnCheckedChangeListener { _, checked ->
                 updateStreamSettings { it.copy(metricsSliderOverStream = checked) }
-            }
-        // CR-198: el bloque de texto se pinta en el mismo tick del HUD, que
-        // re-consulta el ajuste; alcanza con persistirlo.
-        activity.findViewById<SwitchMaterial>(R.id.switch_metrics_text)
-            .setOnCheckedChangeListener { _, checked ->
-                updateStreamSettings { it.copy(metricsTextOverStream = checked) }
             }
         // CR-137: el envío NFC persiste y el lector lo observa; apagarlo
         // desmonta el tag vigente (CR-126). CR-165: sin adaptador no se enciende.

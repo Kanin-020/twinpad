@@ -143,7 +143,7 @@ object VideoStageStatsCodec {
      * `HW` es el backend del encoder activo del Plugin, `E` la entrada al
      * encoder (pre-escala) y `S` la salida del stream. */
     fun formatDetails(
-        metrics: VideoStageStatsMessage,
+        metrics: VideoStageStatsMessage?,
         routes: StreamRoutes = StreamRoutes(),
     ): String? {
         val parts =
@@ -151,9 +151,9 @@ object VideoStageStatsCodec {
                 add("Vídeo: ${routes.video ?: NO_ROUTE}")
                 add("Audio: ${routes.audio ?: NO_ROUTE}")
                 add("Inputs: ${routes.inputs ?: NO_ROUTE}")
-                metrics.hardwareEncoder?.let { add("HW: ${if (it) "sí" else "no"}") }
-                dimsText(metrics.inputWidth, metrics.inputHeight)?.let { add("E: $it") }
-                dimsText(metrics.outputWidth, metrics.outputHeight)?.let { add("S: $it") }
+                metrics?.hardwareEncoder?.let { add("HW: ${if (it) "sí" else "no"}") }
+                dimsText(metrics?.inputWidth, metrics?.inputHeight)?.let { add("E: $it") }
+                dimsText(metrics?.outputWidth, metrics?.outputHeight)?.let { add("S: $it") }
             }
         return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
     }

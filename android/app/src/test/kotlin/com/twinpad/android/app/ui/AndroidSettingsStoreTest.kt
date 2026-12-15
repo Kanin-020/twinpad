@@ -9,12 +9,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** TEST-069/TEST-089/TEST-0301 — local drawer settings preserve stream
- * configuration values and wire output (CR-027 bitrate; CR-029 sin fps;
- * CR-196 la distribución de mando arranca en Twinpad, no altera el wire y
- * migra el interruptor Nintendo de CR-032; CR-090 el micrófono arranca
- * enviándose y su interruptor tampoco toca el wire; CR-156/CR-205 resolución
- * nativa fija y FPS oculto por defecto). */
+/** TEST-069/TEST-089/TEST-0301/TEST-0314 — local drawer settings preserve
+ * stream configuration values and wire output (CR-027 bitrate; CR-029 sin
+ * fps; CR-196 la distribución de mando arranca en Twinpad, no altera el wire
+ * y migra el interruptor Nintendo de CR-032; CR-090 el micrófono arranca
+ * enviándose y su interruptor tampoco toca el wire; CR-205 resolución nativa
+ * fija; CR-213 nivel de métricas del HUD sin métricas por defecto, persistente
+ * y migrado desde los interruptores FPS/texto/avanzadas). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31])
 class AndroidSettingsStoreTest {
@@ -25,7 +26,7 @@ class AndroidSettingsStoreTest {
         val settings =
             AndroidSettings(
                 audioVolumePercent = 35,
-                showHud = false,
+                metricsLevel = MetricsLevel.FPS,
                 showControls = false,
             )
 
@@ -37,11 +38,11 @@ class AndroidSettingsStoreTest {
             settings.videoConfigLine(),
         )
         assertEquals(35, settings.audioVolumePercent)
-        assertEquals(false, settings.showHud)
+        assertEquals(MetricsLevel.FPS, settings.metricsLevel)
         assertEquals(false, settings.showControls)
-        // CR-054: la preferencia es local (no altera ningún wire).
-        val advanced = settings.copy(showAdvancedMetrics = true)
-        assertEquals(true, advanced.showAdvancedMetrics)
+        // CR-213: el nivel de métricas es local (no altera ningún wire).
+        val advanced = settings.copy(metricsLevel = MetricsLevel.ADVANCED)
+        assertEquals(MetricsLevel.ADVANCED, advanced.metricsLevel)
         assertEquals(settings.videoConfigLine(), advanced.videoConfigLine())
         // CR-077: el origen de los gauges de espera también es local.
         val gamepadSource = settings.copy(metricsSourceHost = false)
@@ -79,12 +80,11 @@ class AndroidSettingsStoreTest {
         )
         assertEquals(10_000, defaults.videoBitrateKbps)
         assertEquals(AndroidSettings.DEFAULT_AUDIO_VOLUME_PERCENT, defaults.audioVolumePercent)
-        assertEquals(false, defaults.showHud)
+        // CR-213: el slider de métricas nace en el nivel 0 (sin métricas).
+        assertEquals(MetricsLevel.OFF, defaults.metricsLevel)
         assertEquals(true, defaults.showControls)
         // CR-196: la distribución arranca en Twinpad (la de fábrica).
         assertEquals(ControlDistribution.TWINPAD, defaults.distribution)
-        // CR-054: las métricas avanzadas arrancan apagadas (opt-in).
-        assertEquals(false, defaults.showAdvancedMetrics)
         // CR-077: el alternador arranca mostrando la PC (CR-076 v2).
         assertEquals(true, defaults.metricsSourceHost)
         // CR-079 (TEST-0160): el slider nace activo (hoja abierta al entrar
@@ -156,5 +156,51 @@ class AndroidSettingsStoreTest {
         store.save(store.load())
         assertEquals(ControlDistribution.NINTENDO, store.load().distribution)
         assertEquals(false, preferences.contains("nintendo_distribution"))
+    }
+
+    @Test
+    fun `el nivel de metricas se guarda y migra los interruptores antiguos`() {
+        // CR-213: los cuatro niveles del slider se guardan por nombre; la
+        // instalación nueva arranca en OFF y los interruptores retirados se
+        // migran al nivel más alto activo y se limpian al guardar.
+        val preferences =
+            context.getSharedPreferences("twinpad_user_settings", Context.MODE_PRIVATE)
+        val store = AndroidSettingsStore(context)
+        try {
+            MetricsLevel.entries.forEach { level ->
+                store.save(AndroidSettings(metricsLevel = level))
+                assertEquals(level, store.load().metricsLevel)
+            }
+
+            val legacyCases =
+                listOf(
+                    Triple("show_hud", MetricsLevel.FPS, true),
+                    Triple("metrics_text_over_stream", MetricsLevel.TEXT, true),
+                    Triple("show_advanced_metrics", MetricsLevel.ADVANCED, true),
+                    Triple("sin claves antiguas", MetricsLevel.OFF, false),
+                )
+            legacyCases.forEach { (key, expected, write) ->
+                preferences.edit().clear().commit()
+                if (write) preferences.edit().putBoolean(key, true).commit()
+                assertEquals(expected, store.load().metricsLevel)
+                store.save(store.load())
+                assertEquals(expected, store.load().metricsLevel)
+                assertEquals(expected.name, preferences.getString("metrics_level", null))
+                assertEquals(false, preferences.contains("show_hud"))
+                assertEquals(false, preferences.contains("metrics_text_over_stream"))
+                assertEquals(false, preferences.contains("show_advanced_metrics"))
+            }
+
+            // Varios interruptores antiguos activos: gana el nivel más alto.
+            preferences.edit()
+                .clear()
+                .putBoolean("show_hud", true)
+                .putBoolean("metrics_text_over_stream", true)
+                .putBoolean("show_advanced_metrics", true)
+                .commit()
+            assertEquals(MetricsLevel.ADVANCED, store.load().metricsLevel)
+        } finally {
+            preferences.edit().clear().commit()
+        }
     }
 }

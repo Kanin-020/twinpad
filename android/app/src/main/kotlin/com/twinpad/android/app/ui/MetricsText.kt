@@ -5,15 +5,14 @@ import com.twinpad.android.app.wire.HostMetrics
 /** Sin dato: misma marca que los gauges (el texto nunca inventa números). */
 private const val NO_DATA = "—"
 
-/** Separador de la línea de encabezado (porcentajes). */
+/** Separador de la línea única de métricas. */
 private const val SEP = " · "
 
 /**
- * CR-198: bloque de **métricas en texto** del HUD. Pinta los mismos datos que
- * el panel visual (CR-076 v2: CPU, GPU, RAM, VRAM, FPS del juego y
- * temperaturas del host) pero como líneas de texto, con el mismo aspecto del
- * chip de fps (CR-112). Función pura: el formato se prueba sin Android y el
- * render solo la escribe en la `TextView`.
+ * CR-198/CR-213: **métricas en texto** del HUD. Pinta los mismos datos que el
+ * panel visual (CR-076 v2: CPU, GPU, RAM, VRAM, FPS del juego y temperaturas
+ * del host) en una sola línea delgada en la parte superior. Función pura: el
+ * formato se prueba sin Android y el render solo la escribe en la `TextView`.
  */
 internal object MetricsText {
     private const val MB_PER_GB = 1024.0
@@ -22,15 +21,17 @@ internal object MetricsText {
     private const val FPS_FORMAT = "%.1f"
     private const val TEMP_FORMAT = "%.0f °C"
 
-    /** Líneas del bloque; `null` (sin `host_metrics` aún) deja todo en «—». */
-    fun lines(metrics: HostMetrics?): List<String> =
+    /** Línea única; `null` (sin `host_metrics` aún) deja todo en «—». */
+    fun line(metrics: HostMetrics?): String =
         listOf(
-            "CPU " + percent(metrics?.cpuPercent) + SEP + "GPU " + percent(metrics?.gpuPercent),
+            "CPU " + percent(metrics?.cpuPercent),
+            "GPU " + percent(metrics?.gpuPercent),
             "RAM " + ram(metrics),
             "VRAM " + vram(metrics?.vramUsedMb, metrics?.vramTotalMb),
             "FPS " + metrics?.gameFps?.let { FPS_FORMAT.format(it) }.orNoData(),
-            "Temp CPU " + temp(metrics?.cpuTempC) + SEP + "GPU " + temp(metrics?.gpuTempC),
-        )
+            "Temp CPU " + temp(metrics?.cpuTempC),
+            "GPU " + temp(metrics?.gpuTempC),
+        ).joinToString(SEP)
 
     private fun percent(value: Int?): String = value?.let { PERCENT_FORMAT.format(it.toDouble()) }.orNoData()
 

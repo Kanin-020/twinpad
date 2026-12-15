@@ -24,12 +24,13 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 /**
- * TEST-0219 — verifies CR-102/SPEC-001 §8.3 en un dispositivo real:
- * la app empareja contra el Servidor PC de la LAN, «Desconectar» —en el mismo
- * tick del `pair_ack`— envía `pair_revoke`, borra la vinculación local y un
- * `pair_resume` posterior con la misma `session_id`/`session_key` recibe E3.
- * También cubre que el stop de `SessionForegroundService` no adelante al
- * `startForeground` pendiente (evita `ForegroundServiceDidNotStartInTime`).
+ * TEST-0219 — verifies CR-209/CR-102/SPEC-001 §8.3 en un dispositivo real:
+ * la app empareja contra el Servidor PC de la LAN; «Desconectar» cierra la
+ * sesión y conserva la vinculación guardada; «Olvidar» envía `pair_revoke`,
+ * borra la vinculación local y un `pair_resume` posterior con la misma
+ * `session_id`/`session_key` recibe E3. También cubre que el stop de
+ * `SessionForegroundService` no adelante al `startForeground` pendiente
+ * (evita `ForegroundServiceDidNotStartInTime`).
  *
  * Requiere un servidor vivo y recibe el URI vigente por argumento:
  * `-e qr_uri "twinpad://v1#s=…&p=8420&t=…"`.
@@ -37,7 +38,7 @@ import java.net.Socket
 @RunWith(AndroidJUnit4::class)
 class PairingRevokeDeviceE2eTest {
     @Test(timeout = 90_000)
-    fun disconnect_revokes_the_server_registration_and_resume_is_e3() {
+    fun forget_revokes_the_server_registration_and_resume_is_e3() {
         val uri =
             requireNotNull(InstrumentationRegistry.getArguments().getString("qr_uri")) {
                 "falta el argumento -e qr_uri con el URI vigente del servidor"
@@ -81,6 +82,14 @@ class PairingRevokeDeviceE2eTest {
             awaitCondition("vuelta a Idle tras Desconectar") {
                 viewModel.uiState.value == PairingUiState.Idle
             }
+            val linkStore: PairingLinkStore = field(viewModel, "linkStore")
+            assertTrue(
+                "Desconectar debe conservar la vinculación local",
+                linkStore.loadAll().any { it.sessionId == linked.sessionId },
+            )
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                viewModel.forgetSavedLink(linked.sessionId)
+            }
             // El revoke es fire-and-forget (SPEC-002 R24): se le da margen al
             // socket nuevo antes de comprobar que la ligadura ya no reanuda.
             SystemClock.sleep(REVOKE_SETTLE_MS)
@@ -104,9 +113,8 @@ class PairingRevokeDeviceE2eTest {
                 message is HandshakeMessage.Error && message.code == "E3",
             )
 
-            val linkStore: PairingLinkStore = field(viewModel, "linkStore")
             assertTrue(
-                "Desconectar debe olvidar la vinculación local",
+                "Olvidar debe borrar la vinculación local",
                 linkStore.loadAll().isEmpty(),
             )
         } finally {

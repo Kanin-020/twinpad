@@ -47,7 +47,11 @@
     <!-- CR-079: fila del drawer que muestra u oculta la hoja de gauges sobre
          el stream; los gauges son siempre del HOST (host_metrics, CR-076). -->
     <string name="settings_metrics_slider">Mostrar slider de métricas</string>
-    <string name="settings_metrics_text">Mostrar métricas en texto</string>
+    <string name="settings_metrics_level">Métricas en pantalla</string>
+    <string name="settings_metrics_level_off">Sin métricas</string>
+    <string name="settings_metrics_level_fps">Mostrar FPS</string>
+    <string name="settings_metrics_level_text">Métricas en texto</string>
+    <string name="settings_metrics_level_advanced">Métricas avanzadas</string>
     <string name="settings_title">Ajustes de transmisión</string>
     <!-- CR-142: selector de transporte del gamepad en el drawer (SPEC-002 R25). -->
     <string name="settings_transport">Transporte</string>
@@ -68,7 +72,6 @@
     <string name="gyro_axis_roll">Roll</string>
     <string name="gyro_values">Yaw %1$d · Pitch %2$d · Roll %3$d</string>
     <string name="settings_hud">HUD</string>
-    <string name="settings_show_fps">Mostrar FPS</string>
     <string name="settings_controls">Controles</string>
     <string name="settings_gamepad">Gamepad</string>
     <string name="settings_show_controls">Mostrar botones</string>
@@ -141,7 +144,6 @@
     <string name="hud_chip_text">%1$s render · %2$s recibidos · %3$s Mbps</string>
     <!-- CR-054: bloque separado del HUD con las etapas del Plugin. -->
     <string name="hud_stage_title">Métricas avanzadas</string>
-    <string name="settings_show_advanced_metrics">Mostrar métricas avanzadas</string>
     <!-- CR-044: overlay del teclado del juego; la escritura vive en el IME. -->
     <string name="keyboard_hint">Teclado del juego…</string>
     <string name="keyboard_toggle">Abrir teclado</string>

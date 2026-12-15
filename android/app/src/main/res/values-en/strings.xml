@@ -41,7 +41,11 @@
     <string name="metrics_vram">VRAM</string>
     <string name="metrics_fps">FPS</string>
     <string name="settings_metrics_slider">Show metrics slider</string>
-    <string name="settings_metrics_text">Show metrics as text</string>
+    <string name="settings_metrics_level">On-screen metrics</string>
+    <string name="settings_metrics_level_off">No metrics</string>
+    <string name="settings_metrics_level_fps">Show FPS</string>
+    <string name="settings_metrics_level_text">Metrics as text</string>
+    <string name="settings_metrics_level_advanced">Advanced metrics</string>
     <string name="settings_title">Streaming settings</string>
     <string name="settings_transport">Transport</string>
     <string name="settings_transport_auto">Auto</string>
@@ -59,7 +63,6 @@
     <string name="gyro_axis_roll">Roll</string>
     <string name="gyro_values">Yaw %1$d · Pitch %2$d · Roll %3$d</string>
     <string name="settings_hud">HUD</string>
-    <string name="settings_show_fps">Show FPS</string>
     <string name="settings_controls">Controls</string>
     <string name="settings_gamepad">Gamepad</string>
     <string name="settings_show_controls">Show buttons</string>
@@ -124,7 +127,6 @@
     <string name="settings_audio">Volume</string>
     <string name="hud_chip_text">%1$s rendered · %2$s received · %3$s Mbps</string>
     <string name="hud_stage_title">Advanced metrics</string>
-    <string name="settings_show_advanced_metrics">Show advanced metrics</string>
     <string name="keyboard_hint">Game keyboard…</string>
     <string name="keyboard_toggle">Open keyboard</string>
     <string name="gamepad_label_left_stick">Left stick</string>

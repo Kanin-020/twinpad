@@ -237,68 +237,84 @@
         </LinearLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
-    <TextView
-        android:id="@+id/hud_chip"
-        android:layout_width="wrap_content"
+    <!-- CR-215: todas las variantes de métricas viven en un mismo
+         contenedor superior; el slider solo cambia el hijo visible. Así
+         todos los niveles comparten la misma posición y alineación derecha. -->
+    <LinearLayout
+        android:id="@+id/hud_metrics_container"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
-        android:background="@drawable/bg_hud_chip"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/design_cloud_white"
-        android:textFontWeight="500"
-        android:textSize="13sp"
+        android:orientation="vertical"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-    <!-- CR-053: etapas del pipeline de video del Plugin (HUD). -->
-    <TextView
-        android:id="@+id/hud_stage"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="8dp"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/bg_hud_chip"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/design_cloud_white"
-        android:textFontWeight="500"
-        android:textSize="13sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/hud_chip" />
+        <TextView
+            android:id="@+id/hud_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_hud_chip"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/design_cloud_white"
+            android:textFontWeight="500"
+            android:textSize="13sp" />
 
-    <!-- CR-075: detalles del HUD (HW/transporte/resoluciones). -->
-    <TextView
-        android:id="@+id/hud_stage_details"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="8dp"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/bg_hud_chip"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/design_cloud_white"
-        android:textFontWeight="500"
-        android:textSize="13sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/hud_stage" />
+        <!-- CR-213/CR-214: métricas en texto en una sola línea delgada en la
+             parte superior, con el texto alineado a la derecha; el padding
+             inicial deja libre el botón de ajustes. -->
+        <TextView
+            android:id="@+id/hud_metrics_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_metrics_line"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:gravity="end|center_vertical"
+            android:maxLines="1"
+            android:paddingStart="52dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="2dp"
+            android:textColor="@color/design_cloud_white"
+            android:textSize="11sp"
+            android:visibility="gone" />
 
-    <!-- CR-198: métricas en texto (CPU/GPU/RAM/VRAM/FPS/temps del host) con
-         el mismo aspecto del chip de fps. -->
-    <TextView
-        android:id="@+id/hud_metrics_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="8dp"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/bg_hud_chip"
-        android:fontFamily="monospace"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/design_cloud_white"
-        android:textSize="12sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/hud_stage_details" />
+        <!-- CR-053: etapas del pipeline de video del Plugin (HUD). -->
+        <TextView
+            android:id="@+id/hud_stage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginStart="52dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_hud_chip"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/design_cloud_white"
+            android:textFontWeight="500"
+            android:textSize="13sp" />
+
+        <!-- CR-075: detalles del HUD (HW/transporte/resoluciones). -->
+        <TextView
+            android:id="@+id/hud_stage_details"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginStart="52dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_hud_chip"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/design_cloud_white"
+            android:textFontWeight="500"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <!-- Declarado DESPUÉS de surface_container: el HUD queda encima
          de la superficie táctil (sin esto, el halo del trigger_l
@@ -434,7 +450,7 @@
         android:padding="8dp"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/hud_metrics_container">
 
         <TextView
             android:id="@+id/touch_edit_name"

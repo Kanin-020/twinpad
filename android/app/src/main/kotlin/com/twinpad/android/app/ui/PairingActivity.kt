@@ -83,11 +83,10 @@ class PairingActivity : TwinpadActivity() {
     private val gamepadProfiles by lazy { GamepadProfileStore(this) }
     private lateinit var physicalGamepad: PhysicalGamepadController
     private var surfaceRef: ProfileSurface? = null
-    private var hudVisible = true
-    private var controlsVisible = true
 
-    /** CR-054: bloque «Métricas avanzadas» del HUD vigente (drawer). */
-    private var advancedMetricsVisible = false
+    /** CR-213: nivel vigente del slider de métricas del HUD (drawer). */
+    private var metricsLevel = MetricsLevel.OFF
+    private var controlsVisible = true
 
     /** CR-077: panel dueño de la retícula 2×2 de gauges de espera (creado
      * en onCreate tras setContentView). */
@@ -228,19 +227,12 @@ class PairingActivity : TwinpadActivity() {
                 viewModel.setAudioVolume(volume)
             }
 
-            override fun onHudToggled(visible: Boolean) {
-                hudVisible = visible
-                renderHudChip()
+            override fun onMetricsLevelRestored(level: MetricsLevel) {
+                metricsLevel = level
             }
 
-            override fun onHudRestored(visible: Boolean) {
-                hudVisible = visible
-            }
-
-            /** CR-054: el bloque de métricas por etapa es un elemento
-             * separado delHUD («Métricas avanzadas») con su propio switch. */
-            override fun onAdvancedMetricsToggled(enabled: Boolean) {
-                advancedMetricsVisible = enabled
+            override fun onMetricsLevelChanged(level: MetricsLevel) {
+                metricsLevel = level
                 renderHudChip()
             }
 
@@ -368,6 +360,7 @@ class PairingActivity : TwinpadActivity() {
             applyVideoFrame()
         }
         drawer.applyPersistedSettings()
+        renderHudChip()
         // CR-115: el ruteo Bluetooth cambia la demanda del micrófono y la
         // salida del audio de la sesión en caliente.
         micDemand.register()
@@ -683,7 +676,7 @@ class PairingActivity : TwinpadActivity() {
         if (viewModel.uiState.value is PairingUiState.Linked) renderSavedDevicesNow()
     }
 
-    /** HUD de la sesión (CR-054/CR-075/CR-112); el renderer vive aparte. */
+    /** HUD de la sesión (CR-054/CR-075/CR-112/CR-213); el renderer vive aparte. */
     private val hudRenderer by lazy {
         SessionHudRenderer(
             context = this,
@@ -695,7 +688,7 @@ class PairingActivity : TwinpadActivity() {
         )
     }
 
-    private fun renderHudChip() = hudRenderer.render(hudVisible, advancedMetricsVisible)
+    private fun renderHudChip() = hudRenderer.render(metricsLevel)
 
     /** Superficie táctil: instanciar el editor/uso una sola vez. */
     private fun attachProfileSurface() {

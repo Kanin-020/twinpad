@@ -6,15 +6,46 @@ import com.twinpad.android.app.surface.ControlDistribution
 
 private const val MIN_AUDIO_VOLUME_PERCENT = 0
 private const val MAX_AUDIO_VOLUME_PERCENT = 100
+private const val METRICS_LEVEL_OFF = 0
+private const val METRICS_LEVEL_FPS = 1
+private const val METRICS_LEVEL_TEXT = 2
+private const val METRICS_LEVEL_ADVANCED = 3
 
 /** CR-034: lente del teléfono que alimenta la superficie CAM de Cemu. */
 enum class CameraLens { FRONT, BACK }
+
+/**
+ * CR-213/CR-214: nivel único de las métricas del HUD en el drawer (0..3).
+ * Los niveles son excluyentes: cada uno muestra solo su capa. El nivel de
+ * métricas en texto (TEXT) solo pinta la línea; el avanzado (ADVANCED) solo
+ * las líneas de etapas y detalles.
+ */
+enum class MetricsLevel(
+    val sliderValue: Int,
+) {
+    OFF(METRICS_LEVEL_OFF),
+    FPS(METRICS_LEVEL_FPS),
+    TEXT(METRICS_LEVEL_TEXT),
+    ADVANCED(METRICS_LEVEL_ADVANCED),
+    ;
+
+    fun showsFps(): Boolean = this == FPS
+
+    fun showsText(): Boolean = this == TEXT
+
+    fun showsAdvanced(): Boolean = this == ADVANCED
+
+    companion object {
+        fun fromSliderValue(value: Int): MetricsLevel = entries.firstOrNull { it.sliderValue == value } ?: OFF
+    }
+}
 
 /** Ajustes locales del drawer; nunca persiste datos de Pairing ni claves de sesión. */
 data class AndroidSettings(
     val audioVolumePercent: Int = DEFAULT_AUDIO_VOLUME_PERCENT,
     val showGyroMonitor: Boolean = false,
-    val showHud: Boolean = false,
+    /** CR-213: nivel del slider de métricas del HUD (nace sin métricas). */
+    val metricsLevel: MetricsLevel = MetricsLevel.OFF,
     val showControls: Boolean = true,
     /** CR-196: distribución de mando elegida en el drawer (vista del
      * perfil, no se persiste en el perfil); CR-032 la sustituye por el
@@ -33,9 +64,6 @@ data class AndroidSettings(
      * (opt-in, decisión del owner): sin marcar no se activa el lector ni se
      * manda `amiibo_tag`; al apagarlo con un tag montado, se desmonta. */
     val nfcSend: Boolean = false,
-    /** CR-054: bloque «Métricas avanzadas» del HUD con las etapas del
-     * pipeline del Plugin (`video_stage_stats`); opt-in del drawer. */
-    val showAdvancedMetrics: Boolean = false,
     /** CR-077: origen interno de los gauges — `true` = HOST (la PC que
      * corre el server, `host_metrics` del CR-076), `false` = el dispositivo
      * Gamepad ([DeviceMetricsSampler]). Desde CR-079 ya no tiene interruptor
@@ -46,10 +74,6 @@ data class AndroidSettings(
      * la ventana de espera aparece como hoja arrastrable sobre el video
      * (nace ABIERTA, decisión del owner); `false` = no se muestra. */
     val metricsSliderOverStream: Boolean = true,
-    /** CR-198: bloque de métricas en TEXTO sobre el vídeo — los mismos datos
-     * del panel visual (CR-076 v2) con el aspecto del chip de fps (CR-112),
-     * sin abrir la hoja de gauges. Opt-in del drawer, apagado por defecto. */
-    val metricsTextOverStream: Boolean = false,
     /** CR-142: preferencia de transporte del modal de configuraciones
      * avanzadas (SPEC-002 R25); AUTO deja la ruta en manos de la política. */
     val transportMode: TransportMode = TransportMode.AUTO,
@@ -91,7 +115,7 @@ internal class AndroidSettingsStore(context: Context) {
             audioVolumePercent =
                 preferences.getInt(KEY_AUDIO_VOLUME, AndroidSettings.DEFAULT_AUDIO_VOLUME_PERCENT),
             showGyroMonitor = preferences.getBoolean(KEY_GYRO_MONITOR, false),
-            showHud = preferences.getBoolean(KEY_HUD, false),
+            metricsLevel = storedMetricsLevel(),
             showControls = preferences.getBoolean(KEY_CONTROLS, true),
             distribution = storedDistribution(),
             microphoneStream = preferences.getBoolean(KEY_MICROPHONE_STREAM, true),
@@ -103,15 +127,10 @@ internal class AndroidSettingsStore(context: Context) {
                     CameraLens.FRONT
                 },
             nfcSend = preferences.getBoolean(KEY_NFC_SEND, false),
-            // CR-054: métricas avanzadas opt-in, off por defecto.
-            showAdvancedMetrics = preferences.getBoolean(KEY_ADVANCED_METRICS, false),
             // CR-077: los gauges muestran la PC por defecto (CR-076 v2).
             metricsSourceHost = preferences.getBoolean(KEY_METRICS_SOURCE_HOST, true),
             metricsSliderOverStream =
                 preferences.getBoolean(KEY_METRICS_SLIDER_OVER_STREAM, true),
-            // CR-198: métricas en texto opt-in, off por defecto.
-            metricsTextOverStream =
-                preferences.getBoolean(KEY_METRICS_TEXT_OVER_STREAM, false),
             // CR-142: clave ausente = AUTO (sin migración); «Bluetooth» no
             // se persiste si el valor guardado es desconocido.
             transportMode =
@@ -130,7 +149,10 @@ internal class AndroidSettingsStore(context: Context) {
                 settings.audioVolumePercent.coerceIn(MIN_AUDIO_VOLUME_PERCENT, MAX_AUDIO_VOLUME_PERCENT),
             )
             .putBoolean(KEY_GYRO_MONITOR, settings.showGyroMonitor)
-            .putBoolean(KEY_HUD, settings.showHud)
+            .putString(KEY_METRICS_LEVEL, settings.metricsLevel.name)
+            .remove(KEY_LEGACY_HUD)
+            .remove(KEY_LEGACY_METRICS_TEXT)
+            .remove(KEY_LEGACY_ADVANCED_METRICS)
             .putBoolean(KEY_CONTROLS, settings.showControls)
             .putString(KEY_DISTRIBUTION, settings.distribution.name)
             .remove(KEY_NINTENDO_DISTRIBUTION)
@@ -138,12 +160,28 @@ internal class AndroidSettingsStore(context: Context) {
             .putBoolean(KEY_CAMERA_STREAM, settings.cameraStream)
             .putString(KEY_CAMERA_LENS, settings.cameraLens.name)
             .putBoolean(KEY_NFC_SEND, settings.nfcSend)
-            .putBoolean(KEY_ADVANCED_METRICS, settings.showAdvancedMetrics)
             .putBoolean(KEY_METRICS_SOURCE_HOST, settings.metricsSourceHost)
             .putBoolean(KEY_METRICS_SLIDER_OVER_STREAM, settings.metricsSliderOverStream)
-            .putBoolean(KEY_METRICS_TEXT_OVER_STREAM, settings.metricsTextOverStream)
             .putString(KEY_TRANSPORT_MODE, settings.transportMode.name)
             .apply()
+    }
+
+    /**
+     * CR-213: nivel guardado por nombre; un nombre desconocido cae a OFF.
+     * Migración de los tres interruptores anteriores: sin la clave nueva se
+     * toma el nivel más alto que estuviera activo (avanzadas > texto > FPS).
+     */
+    private fun storedMetricsLevel(): MetricsLevel {
+        val stored = preferences.getString(KEY_METRICS_LEVEL, null)
+        if (stored != null) {
+            return MetricsLevel.entries.firstOrNull { it.name == stored } ?: MetricsLevel.OFF
+        }
+        return when {
+            preferences.getBoolean(KEY_LEGACY_ADVANCED_METRICS, false) -> MetricsLevel.ADVANCED
+            preferences.getBoolean(KEY_LEGACY_METRICS_TEXT, false) -> MetricsLevel.TEXT
+            preferences.getBoolean(KEY_LEGACY_HUD, false) -> MetricsLevel.FPS
+            else -> MetricsLevel.OFF
+        }
     }
 
     /**
@@ -170,7 +208,7 @@ internal class AndroidSettingsStore(context: Context) {
         const val KEY_DISTRIBUTION = "control_distribution"
         const val KEY_AUDIO_VOLUME = "audio_volume_percent"
         const val KEY_GYRO_MONITOR = "show_gyro_monitor"
-        const val KEY_HUD = "show_hud"
+        const val KEY_METRICS_LEVEL = "metrics_level"
         const val KEY_CONTROLS = "show_controls"
 
         /** CR-205: claves retiradas de resolución y escalado; se borran al guardar. */
@@ -178,16 +216,20 @@ internal class AndroidSettingsStore(context: Context) {
         const val KEY_LEGACY_HEIGHT = "stream_height"
         const val KEY_LEGACY_SCALE_MODE = "video_scale_mode"
 
+        /** CR-213: claves retiradas de los tres interruptores de métricas; se
+         * leen solo para migrar a [KEY_METRICS_LEVEL] y se borran al guardar. */
+        const val KEY_LEGACY_HUD = "show_hud"
+        const val KEY_LEGACY_METRICS_TEXT = "metrics_text_over_stream"
+        const val KEY_LEGACY_ADVANCED_METRICS = "show_advanced_metrics"
+
         /** CR-032: clave retirada; solo se lee para migrar a [KEY_DISTRIBUTION]. */
         const val KEY_NINTENDO_DISTRIBUTION = "nintendo_distribution"
         const val KEY_MICROPHONE_STREAM = "microphone_stream"
         const val KEY_CAMERA_STREAM = "camera_stream"
         const val KEY_CAMERA_LENS = "camera_lens"
         const val KEY_NFC_SEND = "nfc_send"
-        const val KEY_ADVANCED_METRICS = "show_advanced_metrics"
         const val KEY_METRICS_SOURCE_HOST = "metrics_source_host"
         const val KEY_METRICS_SLIDER_OVER_STREAM = "metrics_slider_over_stream"
-        const val KEY_METRICS_TEXT_OVER_STREAM = "metrics_text_over_stream"
         const val KEY_TRANSPORT_MODE = "transport_mode"
     }
 }

@@ -99,7 +99,7 @@ impl Default for PadState {
 }
 
 impl PadState {
-    fn set_from(&mut self, msg: &InputMsg, include_touch: bool) {
+    fn set_from(&mut self, msg: &InputMsg) {
         let InputMsg::InputReport {
             stick_lx,
             stick_ly,
@@ -120,19 +120,14 @@ impl PadState {
         self.stick_rx = *stick_rx;
         self.stick_ry = *stick_ry;
         self.dpad = *dpad;
-        // CR-176: con cualquier Plugin seleccionado el touchpad entero queda
-        // fuera del DualSense virtual: ni el punto de contacto (que el SO usa
-        // como cursor) ni el click de `extra_2` (que actuaría donde esté ese
-        // cursor). El Plugin sigue recibiendo ambos en su `input_report`.
-        self.buttons = if include_touch {
-            *buttons
-        } else {
-            *buttons & !(1 << 11)
-        };
+        // CR-210: el espejo completo incluye el click de `extra_2` y el punto
+        // de contacto; el llamador solo lo usa cuando ningún Plugin consume
+        // el input (si lo consume, el mando virtual queda en neutro).
+        self.buttons = *buttons;
         self.trigger_l2 = *trigger_l2;
         self.trigger_r2 = *trigger_r2;
         self.motion = motion.clone();
-        self.touch = if include_touch && *touch_pressed {
+        self.touch = if *touch_pressed {
             Some((*touch_x, *touch_y))
         } else {
             None
@@ -341,16 +336,7 @@ impl VirtualPad {
     /// Aplica la última instantánea aceptada de la Signature (SPEC-004 §4).
     pub fn update(&self, msg: &InputMsg) {
         if let Ok(mut state) = self.shared.state.lock() {
-            state.set_from(msg, true);
-        }
-    }
-
-    /// CR-176: con cualquier integración seleccionada el toque ya va a la
-    /// pantalla táctil del juego; el touchpad del DualSense se deja sin
-    /// contacto ni click para que el SO no lo trate como puntero.
-    pub fn update_without_touch(&self, msg: &InputMsg) {
-        if let Ok(mut state) = self.shared.state.lock() {
-            state.set_from(msg, false);
+            state.set_from(msg);
         }
     }
 
@@ -473,17 +459,6 @@ impl VirtualPadManager {
         if let Ok(slot) = self.pad.lock() {
             if let Some(pad) = slot.as_ref() {
                 pad.update(msg);
-            }
-        }
-    }
-
-    /// CR-176: igual que `update`, pero sin reflejar el touchpad cuando el
-    /// toque ya tiene como destino la pantalla táctil de cualquier integración
-    /// seleccionada.
-    pub fn update_without_touch(&self, msg: &InputMsg) {
-        if let Ok(slot) = self.pad.lock() {
-            if let Some(pad) = slot.as_ref() {
-                pad.update_without_touch(msg);
             }
         }
     }
@@ -846,12 +821,13 @@ mod tests {
         );
     }
 
-    // TEST-0287 — verifies SPEC-004 §8.4 (CR-176): con cualquier Plugin
-    // seleccionado el touchpad del DualSense virtual queda sin punto de
-    // contacto y sin click (el SO lo trataría como cursor); sin Plugin se
-    // conserva el touchpad completo.
+    // TEST-0287 — verifies SPEC-004 §8.4 (CR-210, sustituye el alcance de
+    // CR-176): sin un Plugin que consuma el input, el DualSense virtual
+    // espeja el reporte completo, con touchpad (punto de contacto y click de
+    // `extra_2`), para que el toque del teléfono se detecte como el pad del
+    // DS5.
     #[test]
-    fn virtual_pad_omits_touch_when_plugin_owns_the_touchscreen() {
+    fn virtual_pad_mirrors_touch_and_click_for_non_consuming_host() {
         let msg = InputMsg::InputReport {
             seq: 1,
             stick_lx: 0,
@@ -869,19 +845,11 @@ mod tests {
             player: None,
         };
 
-        let mut with_plugin = PadState::default();
-        with_plugin.set_from(&msg, false);
-        assert_eq!(None, with_plugin.touch);
-        assert_eq!(0, with_plugin.buttons & (1 << 11));
-        let report = encode_input_report(&with_plugin, 0, 0);
-        assert_eq!([0x80, 0, 0, 0], report[33..37]);
-        assert_eq!(0, report[10] & 0x02);
-
-        let mut without_plugin = PadState::default();
-        without_plugin.set_from(&msg, true);
-        assert_eq!(Some((65_535, 123)), without_plugin.touch);
-        assert_ne!(0, without_plugin.buttons & (1 << 11));
-        let report = encode_input_report(&without_plugin, 0, 0);
+        let mut state = PadState::default();
+        state.set_from(&msg);
+        assert_eq!(Some((65_535, 123)), state.touch);
+        assert_ne!(0, state.buttons & (1 << 11));
+        let report = encode_input_report(&state, 0, 0);
         assert_ne!([0x80, 0, 0, 0], report[33..37]);
         assert_ne!(0, report[10] & 0x02);
     }

@@ -615,23 +615,19 @@ internal class PairingViewModel(
         savedLinks.connect(sessionId)
     }
 
-    /** Olvida un dispositivo guardado (fila inactiva). */
+    /** Olvida un dispositivo guardado: revoca la ligadura en el servidor y
+     * quita la vinculación local (CR-209). */
     fun forgetSavedLink(sessionId: String) = savedLinks.forget(sessionId)
 
-    /** CR-094 §2.3: Desconectar (sesión activa) cierra la sesión y quita la
-     * vinculación local, para que al reabrir la app no se reanude lo que el
-     * usuario desconectó a propósito. */
+    /** CR-209: Desconectar (sesión activa) cierra solo la sesión; la
+     * vinculación guardada se conserva para reconectar sin QR. Olvidar es la
+     * acción que revoca y borra la conexión guardada. */
     fun onDisconnectRequested() {
-        val active = activeSessionId()
-        if (active != null) {
-            savedLinks.forget(active)
-        } else {
-            // CR-102/CR-149: primero la máquina sale de la sesión y después se
-            // cierra el socket (lo hace `Effect.Disconnect`). Al revés, el EOF
-            // del cierre se procesa como caída y programa un `pair_resume`
-            // espurio que el usuario no pidió.
-            feed(PairingEvent.Cancelled)
-        }
+        // CR-102/CR-149: primero la máquina sale de la sesión y después se
+        // cierra el socket (lo hace `Effect.Disconnect`). Al revés, el EOF
+        // del cierre se procesa como caída y programa un `pair_resume`
+        // espurio que el usuario no pidió.
+        feed(PairingEvent.Cancelled)
     }
 
     /** Abre BT una sola vez después de fallar LAN en AUTO y reenvía el Handshake.

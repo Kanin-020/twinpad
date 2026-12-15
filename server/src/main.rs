@@ -1192,29 +1192,25 @@ fn main() {
                                                         && assigned_player
                                                             .is_none_or(|player| player == 1)
                                                     {
-                                                        // CR-176: con cualquier integración seleccionada
-                                                        // (Cemu, Dusklight, Eden Duo, RetroArch o el perfil
-                                                        // genérico) el toque va a su pantalla táctil; el
-                                                        // touchpad del DualSense virtual no recibe punto ni
-                                                        // click (el SO lo trataría como cursor).
-                                                        // CR-177: si la integración consume inputs, su
-                                                        // Plugin ya aplica el reporte al juego; espejarlo
-                                                        // en el DualSense virtual duplicaba cada botón en
-                                                        // el SO (el mando se mapea por posición y el wire
-                                                        // por etiqueta: A llegaba también como B). El mando
-                                                        // queda en neutro.
+                                                        // CR-177/CR-210: si la integración
+                                                        // seleccionada consume inputs, su Plugin ya
+                                                        // aplica el reporte al juego (incluido el
+                                                        // táctil); espejarlo en el DualSense virtual
+                                                        // duplicaba cada botón en el SO y el mando
+                                                        // queda en neutro. En otro caso (Cemu u otro
+                                                        // host que no anuncia `input_consumption`, o
+                                                        // sin integración seleccionada) el espejo se
+                                                        // mantiene completo, incluido el touchpad: el
+                                                        // toque actúa como el pad del DS5.
                                                         let mirrored = target
                                                             .as_deref()
                                                             .is_none_or(|game_id| {
                                                                 !games_ref.consumes_input(game_id)
                                                             });
-                                                        if !mirrored {
-                                                            virtual_pad_ref.release_all();
-                                                        } else if target.is_some() {
-                                                            virtual_pad_ref
-                                                                .update_without_touch(&report);
-                                                        } else {
+                                                        if mirrored {
                                                             virtual_pad_ref.update(&report);
+                                                        } else {
+                                                            virtual_pad_ref.release_all();
                                                         }
                                                     }
                                                 }

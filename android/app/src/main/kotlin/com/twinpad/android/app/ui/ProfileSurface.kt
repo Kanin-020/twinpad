@@ -196,6 +196,8 @@ class ProfileSurface(
         distribution = value
         physicalGamepad.nintendoFaceDistribution = value.swapsFaceButtons
         profile = applyDistribution(baseProfile ?: profile, value)
+        // CR-211: el mando físico emite de nuevo con el intercambio vigente.
+        emit()
         invalidate()
     }
 

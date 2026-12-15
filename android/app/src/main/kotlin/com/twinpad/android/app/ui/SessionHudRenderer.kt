@@ -12,10 +12,9 @@ import com.twinpad.android.app.wire.VideoStageStatsCodec
 import com.twinpad.android.app.wire.VideoStageStatsMessage
 
 /**
- * HUD de la sesión: chip de fps/kbps (CR-112) y bloque «Métricas avanzadas»
- * (CR-054/CR-075). Extraído de `PairingActivity` (que superaba el umbral de
- * tamaño de detekt) sin cambiar el comportamiento: el chip sigue al interruptor
- * «Mostrar fps» y las líneas de etapas/detalles al de «Métricas avanzadas».
+ * HUD de la sesión: chip de fps/kbps (CR-112), línea de métricas en texto
+ * (CR-198/CR-213) y bloque «Métricas avanzadas» (CR-054/CR-075). CR-214: un
+ * único [MetricsLevel] excluyente decide qué capa se pinta.
  */
 internal class SessionHudRenderer(
     private val context: Context,
@@ -25,30 +24,26 @@ internal class SessionHudRenderer(
     private val routes: () -> StreamRoutes,
     private val hostMetrics: () -> HostMetrics?,
 ) {
-    /** CR-198: el ajuste del drawer se lee en cada tick, como el chip. */
-    private val settings = AndroidSettingsStore(context)
-
-    fun render(
-        hudVisible: Boolean,
-        advancedVisible: Boolean,
-    ) {
-        renderChip(hudVisible)
+    fun render(level: MetricsLevel) {
+        renderChip(level.showsFps())
+        renderMetricsText(level.showsText())
+        val advancedVisible = level.showsAdvanced()
         renderStageLines(advancedVisible)
         renderStageDetails(advancedVisible)
-        renderMetricsText()
     }
 
-    /** CR-198: los datos del panel visual (CR-076 v2) como líneas de texto,
-     * con el aspecto del chip de fps. Solo usa `host_metrics`, igual que el
-     * panel: la fuente es la PC, no el teléfono (CR-079 v2). */
-    private fun renderMetricsText() {
-        val block = findView(R.id.hud_metrics_text) as TextView
-        if (!settings.load().metricsTextOverStream) {
-            block.isVisible = false
+    /** CR-198/CR-213/CR-214: los datos del panel visual (CR-076 v2) en una
+     * sola línea delgada en la parte superior, con el texto alineado a la
+     * derecha; solo usa `host_metrics`, igual que el panel: la fuente es la PC,
+     * no el teléfono (CR-079 v2). */
+    private fun renderMetricsText(visible: Boolean) {
+        val line = findView(R.id.hud_metrics_text) as TextView
+        if (!visible) {
+            line.isVisible = false
             return
         }
-        block.text = MetricsText.lines(hostMetrics()).joinToString("\n")
-        block.isVisible = true
+        line.text = MetricsText.line(hostMetrics())
+        line.isVisible = true
     }
 
     private fun renderChip(hudVisible: Boolean) {
@@ -68,37 +63,39 @@ internal class SessionHudRenderer(
         chip.isVisible = true
     }
 
+    /** CR-214: el nivel 4 muestra siempre el bloque avanzado; sin estadísticas
+     * de etapa se pinta «—» (nunca se inventan datos). */
     private fun renderStageLines(advancedVisible: Boolean) {
         val stageLine = findView(R.id.hud_stage) as TextView
-        val formatted = stageStats()?.let(VideoStageStatsCodec::format)
-        if (!advancedVisible || formatted == null) {
+        if (!advancedVisible) {
             stageLine.isVisible = false
-        } else {
-            stageLine.text = context.getString(R.string.hud_stage_title) + "\n" + formatted
-            stageLine.isVisible = true
+            return
         }
+        val formatted = stageStats()?.let(VideoStageStatsCodec::format) ?: NO_DATA
+        stageLine.text = context.getString(R.string.hud_stage_title) + "\n" + formatted
+        stageLine.isVisible = true
     }
 
     /** CR-146 (SPEC-002 R26): transporte de cada flujo (`Vídeo`/`Audio`/
      * `Inputs`) más lo que reporta el Plugin: backend del encoder (`HW`) y las
-     * resoluciones de entrada (`E`, pre-escala) y salida (`S`). */
+     * resoluciones de entrada (`E`, pre-escala) y salida (`S`). CR-214: sin
+     * mensaje de etapa se muestran los flujos conocidos y se omiten HW/E/S. */
     private fun renderStageDetails(advancedVisible: Boolean) {
         val details = findView(R.id.hud_stage_details) as TextView
         if (!advancedVisible) {
             details.isVisible = false
             return
         }
-        val detailsText = stageStats()?.let { VideoStageStatsCodec.formatDetails(it, routes()) }
-        if (detailsText == null) {
-            details.isVisible = false
-        } else {
-            details.text = detailsText
-            details.isVisible = true
-        }
+        val detailsText = VideoStageStatsCodec.formatDetails(stageStats(), routes()) ?: NO_DATA
+        details.text = detailsText
+        details.isVisible = true
     }
 
     private companion object {
         /** CR-112: el chip muestra Mbps con un decimal. */
         const val KBPS_PER_MBPS = 1000.0
+
+        /** Dato no disponible: mismo marcador que los gauges. */
+        const val NO_DATA = "—"
     }
 }

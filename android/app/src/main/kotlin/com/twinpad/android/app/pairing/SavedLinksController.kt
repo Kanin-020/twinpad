@@ -38,14 +38,14 @@ internal class SavedLinksController(
         resumeLink(saved)
     }
 
-    /** Olvida un dispositivo guardado (fila inactiva). Si era el activo,
-     * revoca la ligadura en el servidor (CR-102, SPEC-001 §8.3) y cierra su
-     * sesión; el `pair_ack` no se espera. */
+    /** Olvida un dispositivo guardado (CR-209): revoca la ligadura en el
+     * servidor (CR-102, SPEC-001 §8.3), cierra su sesión si sigue activa y
+     * borra la vinculación local; el `pair_ack` no se espera. */
     fun forget(sessionId: String) {
         val active = (currentState() as? PairingUiState.Linked)?.sessionId
         val saved = linkStore.loadAll().firstOrNull { it.sessionId == sessionId }
+        if (saved != null) revokeLink(saved)
         if (active == sessionId) {
-            if (saved != null) revokeLink(saved)
             // CR-102: primero la máquina sale de U4 y después se cierra el
             // socket. Al revés, el EOF del cierre se procesa como caída y
             // programa un `pair_resume` espurio que el usuario no pidió.

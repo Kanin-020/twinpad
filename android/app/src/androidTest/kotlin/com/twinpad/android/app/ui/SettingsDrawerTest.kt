@@ -5,6 +5,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.material.slider.Slider
 import com.twinpad.android.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,13 +38,15 @@ class SettingsDrawerTest {
                     return activity.findViewById<android.widget.TextView>(viewId).text.toString()
                 }
 
-                // CR-205: sin secciones de Resolución ni Escalado.
+                // CR-212/CR-213: sin secciones de Resolución ni Escalado;
+                // «Ajustes de transmisión» queda debajo de HUD y el slider
+                // de 4 niveles sustituye a los tres interruptores retirados.
                 val sectionTitles =
                     listOf(
-                        R.string.settings_transport,
                         R.string.settings_gamepad,
                         R.string.settings_controls,
                         R.string.settings_hud,
+                        R.string.settings_title,
                         R.string.settings_debug,
                     )
                 val titlePositions =
@@ -56,7 +59,7 @@ class SettingsDrawerTest {
                         } ?: error("Missing drawer section: $title")
                     }
                 assertTrue(
-                    "Sections should be ordered Transport, Gamepad, Controls, HUD, Debug",
+                    "Sections should be ordered Gamepad, Controls, HUD, Streaming settings, Debug",
                     titlePositions.zipWithNext().all { (first, second) -> first < second },
                 )
 
@@ -69,8 +72,8 @@ class SettingsDrawerTest {
                     ).map(::position)
                 assertTrue(
                     "Gamepad items should be Volume, NFC, Micrófono, Cámara",
-                    gamepadItems.first() > titlePositions[1] &&
-                        gamepadItems.last() < titlePositions[2] &&
+                    gamepadItems.first() > titlePositions[0] &&
+                        gamepadItems.last() < titlePositions[1] &&
                         gamepadItems.zipWithNext().all { (first, second) -> first < second },
                 )
                 assertEquals(activity.getString(R.string.settings_audio), text(R.id.audio_volume_label))
@@ -90,8 +93,8 @@ class SettingsDrawerTest {
                     ).map(::position)
                 assertTrue(
                     "Controls should be Mostrar botones, Distribución, touch remap, physical remap",
-                    controlItems.first() > titlePositions[2] &&
-                        controlItems.last() < titlePositions[3] &&
+                    controlItems.first() > titlePositions[1] &&
+                        controlItems.last() < titlePositions[2] &&
                         controlItems.zipWithNext().all { (first, second) -> first < second },
                 )
                 assertEquals(
@@ -120,15 +123,34 @@ class SettingsDrawerTest {
                     activity.findViewById<android.view.View>(R.id.btn_gamepad_mapper).isEnabled,
                 )
 
+                val hudItems =
+                    listOf(
+                        R.id.metrics_level_label,
+                        R.id.metrics_level_seek,
+                        R.id.metrics_level_value,
+                        R.id.switch_metrics_slider,
+                    ).map(::position)
                 assertTrue(
-                    "HUD should show FPS before the metrics slider",
-                    position(R.id.switch_show_fps) > titlePositions[3] &&
-                        position(R.id.switch_show_fps) < position(R.id.switch_metrics_slider) &&
-                        position(R.id.switch_metrics_slider) < titlePositions[4],
+                    "HUD should show the 4-level slider before the metrics sheet switch",
+                    hudItems.first() > titlePositions[2] &&
+                        hudItems.last() < titlePositions[3] &&
+                        hudItems.zipWithNext().all { (first, second) -> first < second },
                 )
                 assertEquals(
-                    activity.getString(R.string.settings_show_fps),
-                    text(R.id.switch_show_fps),
+                    activity.getString(R.string.settings_metrics_level),
+                    text(R.id.metrics_level_label),
+                )
+                val levelSlider = activity.findViewById<Slider>(R.id.metrics_level_seek)
+                assertEquals(0f, levelSlider.valueFrom)
+                assertEquals(3f, levelSlider.valueTo)
+                assertEquals(1f, levelSlider.stepSize)
+
+                val transportItems =
+                    listOf(R.id.transport_group, R.id.transport_warning).map(::position)
+                assertTrue(
+                    "Streaming settings should sit below HUD and before Debug",
+                    transportItems.first() > titlePositions[3] &&
+                        transportItems.last() < titlePositions[4],
                 )
 
                 val switchIds =
@@ -137,9 +159,7 @@ class SettingsDrawerTest {
                         R.id.switch_microphone_stream,
                         R.id.switch_camera_stream,
                         R.id.switch_show_controls,
-                        R.id.switch_show_fps,
                         R.id.switch_metrics_slider,
-                        R.id.switch_advanced_metrics,
                         R.id.switch_show_gyro_monitor,
                     )
                 val contentWidth =
