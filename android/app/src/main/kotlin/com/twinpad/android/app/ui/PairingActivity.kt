@@ -150,30 +150,21 @@ class PairingActivity : TwinpadActivity() {
     private lateinit var sensorManager: SensorManager
     private lateinit var motionSensors: PhoneMotionSensors
 
-    /** Último par (w, h) REAL presentado por el stream (CR-074): con
-     * «Nativa» el drawer no fija target y el marco debe salir del frame
-     * vivo, no de los 0/0 persistidos. */
+    /** Último par (w, h) REAL presentado por el stream (CR-074). */
     private var lastStreamFrame: Pair<Int, Int> = 0 to 0
 
-    /** Aplica el modo de escalado CR-025: letterbox en `contain`, relleno en `expand`. */
-    private fun applyVideoScale(settings: AndroidSettings) {
+    /** Encuadra la Segunda pantalla con su relación de aspecto (SPEC-002 R12,
+     * CR-205); la app no ofrece opciones de escalado. */
+    private fun applyVideoFrame() {
         val container = sessionView<ViewGroup>(R.id.video_surface_container)
         val video = sessionView<SurfaceView>(R.id.video_view)
         container.post {
-            val (videoWidth, videoHeight) =
-                effectiveVideoDims(
-                    lastStreamFrame.first,
-                    lastStreamFrame.second,
-                    settings.width,
-                    settings.height,
-                )
             val rect =
                 videoContentRect(
-                    settings.scaleMode,
                     container.width.toFloat(),
                     container.height.toFloat(),
-                    videoWidth,
-                    videoHeight,
+                    lastStreamFrame.first,
+                    lastStreamFrame.second,
                 )
             video.layoutParams =
                 (video.layoutParams as FrameLayout.LayoutParams).apply {
@@ -220,10 +211,6 @@ class PairingActivity : TwinpadActivity() {
     /** Efectos del drawer que exceden sus vistas: hardware y estado propio. */
     private val drawerHost =
         object : SettingsDrawerHost {
-            override fun applyVideoScale(settings: AndroidSettings) {
-                this@PairingActivity.applyVideoScale(settings)
-            }
-
             /** CR-090: el interruptor del micrófono aplica al momento (sin
              * esperar a un nuevo `mic_request`); `video_config` solo se
              * reenvía cuando cambió la tupla de video, para no reiniciar el
@@ -378,7 +365,7 @@ class PairingActivity : TwinpadActivity() {
         metricsSlider = MetricsSliderController(this) { viewModel.uiState.value is PairingUiState.Linked }
         sessionView<SurfaceView>(R.id.video_view).holder.addCallback(mediaSurfaceCallback)
         sessionView<View>(R.id.video_surface_container).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            applyVideoScale(drawer.load())
+            applyVideoFrame()
         }
         drawer.applyPersistedSettings()
         // CR-115: el ruteo Bluetooth cambia la demanda del micrófono y la
@@ -667,18 +654,18 @@ class PairingActivity : TwinpadActivity() {
         if (state is PairingUiState.Linked) viewModel.applyPlaybackRoute()
     }
 
-    /** Tick del stream: escala al frame real y el MONITOR FULL-SCREEN de
+    /** Tick del stream: encuadra el frame real y el MONITOR FULL-SCREEN de
      * espera (CR-076 v3): sin stream (INACTIVE) o sin conexión (INTERRUPTED)
      * NO queda el último frame renderizado — la retícula 2×2 de gauges
      * del HOST cubre el Framebuffer residual; la lista de juegos solo se
      * muestra en INACTIVE (CR-026). Función-propiedad para LongMethod/
      * umbral del detekt. */
     private val applyStreamState: (com.twinpad.android.app.stream.StreamUiState) -> Unit = { state ->
-        // CR-074: el marco (contener/estirar) sigue al frame REAL;
-        // se re-aplica solo cuando cambia la dimensión presentada.
+        // CR-074/CR-205: el encuadre sigue al frame REAL; se re-aplica
+        // solo cuando cambia la dimensión presentada.
         if (lastStreamFrame.first != state.width || lastStreamFrame.second != state.height) {
             lastStreamFrame = state.width to state.height
-            applyVideoScale(drawer.load())
+            applyVideoFrame()
         }
         val streaming = state.state == StreamState.STREAMING
         // CR-112/CR-127: contenedor siempre visible (tapete sin stream) y

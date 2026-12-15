@@ -13,8 +13,8 @@ import org.robolectric.annotation.Config
  * configuration values and wire output (CR-027 bitrate; CR-029 sin fps;
  * CR-196 la distribución de mando arranca en Twinpad, no altera el wire y
  * migra el interruptor Nintendo de CR-032; CR-090 el micrófono arranca
- * enviándose y su interruptor tampoco toca el wire; CR-156 nativo y FPS
- * oculto por defecto). */
+ * enviándose y su interruptor tampoco toca el wire; CR-156/CR-205 resolución
+ * nativa fija y FPS oculto por defecto). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31])
 class AndroidSettingsStoreTest {
@@ -24,17 +24,16 @@ class AndroidSettingsStoreTest {
     fun stream_settings_encode_all_adjustable_values_together() {
         val settings =
             AndroidSettings(
-                width = 960,
-                height = 540,
                 audioVolumePercent = 35,
                 showHud = false,
                 showControls = false,
             )
 
         // CR-029: `video_config` ya no lleva `fps` (emisión unlimited).
-        // CR-087: el bitrate sigue a la resolución (540p → 10 000 kbps).
+        // CR-205: la única resolución es la nativa; w/h siempre 0/0.
+        // CR-087: el bitrate provisional de la resolución nativa es 10 000 kbps.
         assertEquals(
-            "{\"type\":\"video_config\",\"w\":960,\"h\":540,\"bitrate_kbps\":10000}",
+            "{\"type\":\"video_config\",\"w\":0,\"h\":0,\"bitrate_kbps\":10000}",
             settings.videoConfigLine(),
         )
         assertEquals(35, settings.audioVolumePercent)
@@ -70,15 +69,16 @@ class AndroidSettingsStoreTest {
 
     @Test
     fun stream_settings_have_stable_defaults() {
-        // CR-156: fábrica = resolución nativa y HUD FPS apagado; los botones
-        // táctiles y el escalado «contener» mantienen su default vigente.
+        // CR-156/CR-205: fábrica = resolución nativa fija y HUD FPS apagado;
+        // los botones táctiles mantienen su default vigente.
         // CR-087: nativo usa 10 000 kbps provisional hasta conocer el frame.
         val defaults = AndroidSettings()
-        assertEquals(0, defaults.width)
-        assertEquals(0, defaults.height)
+        assertEquals(
+            "{\"type\":\"video_config\",\"w\":0,\"h\":0,\"bitrate_kbps\":10000}",
+            defaults.videoConfigLine(),
+        )
         assertEquals(10_000, defaults.videoBitrateKbps)
         assertEquals(AndroidSettings.DEFAULT_AUDIO_VOLUME_PERCENT, defaults.audioVolumePercent)
-        assertEquals(VideoScaleMode.CONTAIN, defaults.scaleMode)
         assertEquals(false, defaults.showHud)
         assertEquals(true, defaults.showControls)
         // CR-196: la distribución arranca en Twinpad (la de fábrica).
@@ -106,16 +106,35 @@ class AndroidSettingsStoreTest {
     fun `la distribucion no altera el contrato video_config`() {
         // CR-196: la preferencia es local (SPEC-002 R19); el wire no cambia.
         val settings =
-            AndroidSettings(
-                width = 1920,
-                height = 1080,
-                distribution = ControlDistribution.NINTENDO,
-            )
+            AndroidSettings(distribution = ControlDistribution.NINTENDO)
         assertEquals(
-            "{\"type\":\"video_config\",\"w\":1920,\"h\":1080,\"bitrate_kbps\":20000}",
+            "{\"type\":\"video_config\",\"w\":0,\"h\":0,\"bitrate_kbps\":10000}",
             settings.videoConfigLine(),
         )
-        assertEquals(VideoScaleMode.CONTAIN, settings.scaleMode)
+    }
+
+    @Test
+    fun `las preferencias retiradas de resolucion y escalado se ignoran y se limpian`() {
+        // CR-205: una instalación con preferencias antiguas debe seguir usando
+        // resolución nativa (0/0), sin opción de escalado.
+        val preferences =
+            context.getSharedPreferences("twinpad_user_settings", Context.MODE_PRIVATE)
+        preferences.edit()
+            .clear()
+            .putInt("stream_width", 1280)
+            .putInt("stream_height", 720)
+            .putString("video_scale_mode", "EXPAND")
+            .commit()
+        val store = AndroidSettingsStore(context)
+        val loaded = store.load()
+        assertEquals(
+            "{\"type\":\"video_config\",\"w\":0,\"h\":0,\"bitrate_kbps\":10000}",
+            loaded.videoConfigLine(),
+        )
+        store.save(loaded)
+        assertEquals(false, preferences.contains("stream_width"))
+        assertEquals(false, preferences.contains("stream_height"))
+        assertEquals(false, preferences.contains("video_scale_mode"))
     }
 
     @Test

@@ -216,10 +216,10 @@ internal class PairingViewModel(
     private val _mediaTransport = MutableStateFlow<Boolean?>(null)
     val mediaTransport: StateFlow<Boolean?> = _mediaTransport
 
-    /** CR-087: último bitrate que la app fijó para «Nativa». El drawer envía
-     * la clase 540p por defecto hasta conocer el tamaño real; sin este
-     * registro se reenviaría `video_config` en cada `stream_start` (cada
-     * reenvío reinicia el encoder y fuerza IDR). */
+    /** CR-087/CR-205: último bitrate que la app fijó para la resolución
+     * nativa. Envía la clase 540p por defecto hasta conocer el tamaño real;
+     * sin este registro se reenviaría `video_config` en cada `stream_start`
+     * (cada reenvío reinicia el encoder y fuerza IDR). */
     @Volatile private var lastNativeBitrateSentKbps: Int? = null
 
     /** Sesión cuya `media_route` ya se declaró (SPEC-003 §4.1, CR-146). */
@@ -237,13 +237,12 @@ internal class PairingViewModel(
         )
     }
 
-    /** CR-087: «Nativa» (0/0) no fija resolución propia, así que el bitrate
-     * sigue a la dimensión anunciada en `stream_start`. Función-propiedad por
-     * el umbral de funciones de detekt. */
+    /** CR-087/CR-205: la resolución es siempre la nativa (0/0), así que el
+     * bitrate sigue a la dimensión anunciada en `stream_start`. Función-
+     * propiedad por el umbral de funciones de detekt. */
     private val adjustNativeBitrate: (Int, Int) -> Unit = { width, height ->
-        val settings = AndroidSettingsStore(getApplication()).load()
         val target = bitrateForResolution(width, height)
-        if ((settings.width == 0 && settings.height == 0) && target != lastNativeBitrateSentKbps) {
+        if (target != lastNativeBitrateSentKbps) {
             lastNativeBitrateSentKbps = target
             sendVideoConfig(target)
         }

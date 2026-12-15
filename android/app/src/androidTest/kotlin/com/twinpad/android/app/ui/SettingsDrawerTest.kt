@@ -37,11 +37,10 @@ class SettingsDrawerTest {
                     return activity.findViewById<android.widget.TextView>(viewId).text.toString()
                 }
 
+                // CR-205: sin secciones de Resolución ni Escalado.
                 val sectionTitles =
                     listOf(
-                        R.string.settings_resolution,
                         R.string.settings_transport,
-                        R.string.settings_scale,
                         R.string.settings_gamepad,
                         R.string.settings_controls,
                         R.string.settings_hud,
@@ -57,7 +56,7 @@ class SettingsDrawerTest {
                         } ?: error("Missing drawer section: $title")
                     }
                 assertTrue(
-                    "Sections should be ordered Resolution, Transport, Scale, Gamepad, Controls, HUD, Debug",
+                    "Sections should be ordered Transport, Gamepad, Controls, HUD, Debug",
                     titlePositions.zipWithNext().all { (first, second) -> first < second },
                 )
 
@@ -70,8 +69,8 @@ class SettingsDrawerTest {
                     ).map(::position)
                 assertTrue(
                     "Gamepad items should be Volume, NFC, Micrófono, Cámara",
-                    gamepadItems.first() > titlePositions[3] &&
-                        gamepadItems.last() < titlePositions[4] &&
+                    gamepadItems.first() > titlePositions[1] &&
+                        gamepadItems.last() < titlePositions[2] &&
                         gamepadItems.zipWithNext().all { (first, second) -> first < second },
                 )
                 assertEquals(activity.getString(R.string.settings_audio), text(R.id.audio_volume_label))
@@ -91,8 +90,8 @@ class SettingsDrawerTest {
                     ).map(::position)
                 assertTrue(
                     "Controls should be Mostrar botones, Distribución, touch remap, physical remap",
-                    controlItems.first() > titlePositions[4] &&
-                        controlItems.last() < titlePositions[5] &&
+                    controlItems.first() > titlePositions[2] &&
+                        controlItems.last() < titlePositions[3] &&
                         controlItems.zipWithNext().all { (first, second) -> first < second },
                 )
                 assertEquals(
@@ -123,9 +122,9 @@ class SettingsDrawerTest {
 
                 assertTrue(
                     "HUD should show FPS before the metrics slider",
-                    position(R.id.switch_show_fps) > titlePositions[5] &&
+                    position(R.id.switch_show_fps) > titlePositions[3] &&
                         position(R.id.switch_show_fps) < position(R.id.switch_metrics_slider) &&
-                        position(R.id.switch_metrics_slider) < titlePositions[6],
+                        position(R.id.switch_metrics_slider) < titlePositions[4],
                 )
                 assertEquals(
                     activity.getString(R.string.settings_show_fps),
@@ -163,9 +162,9 @@ class SettingsDrawerTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = AndroidSettingsStore(context)
         val original = store.load()
-        // El bitrate ya no se persiste (valor fijo desde CR-064); el test
-        // cubre lo que el store aún conserva (resolución, volumen, HUD…).
-        val updated = original.copy(width = 960, height = 540, audioVolumePercent = 42)
+        // CR-205: resolución y escalado ya no se persisten; el test cubre lo
+        // que el store aún conserva (volumen, HUD…).
+        val updated = original.copy(audioVolumePercent = 42)
         try {
             store.save(updated)
             assertEquals(updated, store.load())

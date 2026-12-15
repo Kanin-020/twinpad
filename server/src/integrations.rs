@@ -17,10 +17,9 @@ pub const MANIFEST_JSON: &str = include_str!("../integrations.json");
 const MANIFEST_VERSION: u32 = 1;
 
 /// Funciones que la tabla de compatibilidad puede describir.
-pub const FEATURE_NAMES: [&str; 9] = [
+pub const FEATURE_NAMES: [&str; 8] = [
     "touch",
     "resolution",
-    "screen_scaling",
     "gamepad_audio",
     "nfc",
     "microphone",

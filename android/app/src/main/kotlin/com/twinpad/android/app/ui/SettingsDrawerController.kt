@@ -20,16 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Resoluciones seleccionables (16:9, CR-001). */
-private const val RES_W_960 = 960
-private const val RES_W_NATIVE = 0
-private const val RES_H_NATIVE = 0
-private const val RES_H_540 = 540
-private const val RES_W_1280 = 1280
-private const val RES_H_720 = 720
-private const val RES_W_1920 = 1920
-private const val RES_H_1080 = 1080
-
 private const val AUDIO_VOLUME_PERCENT_MAX = 100
 
 /** CR-196: distribuciones de fábrica del drawer y su radio (SPEC-002 R19). */
@@ -43,8 +33,6 @@ private val DISTRIBUTION_OPTIONS: Map<ControlDistribution, Int> =
 
 /** Efectos que exceden al drawer y ejecuta el host (PairingActivity). */
 internal interface SettingsDrawerHost {
-    fun applyVideoScale(settings: AndroidSettings)
-
     fun onStreamSettingsChanged(settings: AndroidSettings)
 
     fun updateAudioVolume(volume: Float)
@@ -109,15 +97,6 @@ internal class SettingsDrawerController(
     fun applyPersistedSettings() {
         val settings = store.load()
         host.updateAudioVolume(settings.audioVolumePercent / AUDIO_VOLUME_PERCENT_MAX.toFloat())
-        resolutionButtons().forEach { (button, dims) ->
-            if (dims.first == settings.width && dims.second == settings.height) button.isChecked = true
-        }
-        val knownResolution =
-            resolutionButtons().values.any { dims -> dims.first == settings.width && dims.second == settings.height }
-        if (!knownResolution) {
-            // CR-156: sin resolución guardada, el default del drawer es nativo.
-            activity.findViewById<RadioButton>(R.id.resolution_native).isChecked = true
-        }
         activity.findViewById<Slider>(R.id.audio_volume_seek).value = settings.audioVolumePercent.toFloat()
         activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).isChecked = settings.showHud
         activity.findViewById<SwitchMaterial>(R.id.switch_show_controls).isChecked = settings.showControls
@@ -146,9 +125,6 @@ internal class SettingsDrawerController(
         val lensCheckedId =
             if (settings.cameraLens == CameraLens.FRONT) R.id.camera_lens_front else R.id.camera_lens_back
         activity.findViewById<RadioButton>(lensCheckedId).isChecked = true
-        val scaleButtonId =
-            if (settings.scaleMode == VideoScaleMode.CONTAIN) R.id.scale_contain else R.id.scale_expand
-        activity.findViewById<RadioButton>(scaleButtonId).isChecked = true
         activity.findViewById<SwitchMaterial>(R.id.switch_camera_stream).isChecked = settings.cameraStream
         val lensButtonId =
             if (settings.cameraLens == CameraLens.FRONT) R.id.camera_lens_front else R.id.camera_lens_back
@@ -165,15 +141,12 @@ internal class SettingsDrawerController(
                 TransportMode.LAN -> R.id.transport_lan
             }
         activity.findViewById<RadioButton>(transportButtonId).isChecked = true
-        host.applyVideoScale(settings)
     }
 
     /** Cablea cada control del drawer a su efecto y mantiene al día el aviso
      * de transporte con el estado de los canales. */
     fun bind(transportAvailability: StateFlow<TransportAvailability>) {
         bindTransportButtons()
-        bindResolutionButtons()
-        bindScaleButtons()
         bindAudioVolumeSeek()
         bindVisibilitySwitches()
         bindDistributionButtons()
@@ -240,27 +213,6 @@ internal class SettingsDrawerController(
                 if (!allowDeviceSend(DeviceSend.MICROPHONE, button, checked)) return@setOnCheckedChangeListener
                 updateStreamSettings { it.copy(microphoneStream = checked) }
             }
-    }
-
-    private fun bindResolutionButtons() {
-        resolutionButtons().forEach { (button, dims) ->
-            button.setOnCheckedChangeListener { _, checked ->
-                if (checked) {
-                    updateStreamSettings {
-                        it.copy(width = dims.first, height = dims.second)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun bindScaleButtons() {
-        activity.findViewById<RadioButton>(R.id.scale_contain).setOnCheckedChangeListener { _, checked ->
-            if (checked) updateStreamSettings { it.copy(scaleMode = VideoScaleMode.CONTAIN) }
-        }
-        activity.findViewById<RadioButton>(R.id.scale_expand).setOnCheckedChangeListener { _, checked ->
-            if (checked) updateStreamSettings { it.copy(scaleMode = VideoScaleMode.EXPAND) }
-        }
     }
 
     /** CR-001: el volumen del drawer persiste sin notificar al ViewModel.
@@ -412,14 +364,5 @@ internal class SettingsDrawerController(
         val updated = transform(store.load())
         store.save(updated)
         host.onStreamSettingsChanged(updated)
-        host.applyVideoScale(updated)
     }
-
-    private fun resolutionButtons(): Map<RadioButton, Pair<Int, Int>> =
-        mapOf(
-            activity.findViewById<RadioButton>(R.id.resolution_native) to (RES_W_NATIVE to RES_H_NATIVE),
-            activity.findViewById<RadioButton>(R.id.resolution_960x540) to (RES_W_960 to RES_H_540),
-            activity.findViewById<RadioButton>(R.id.resolution_1280x720) to (RES_W_1280 to RES_H_720),
-            activity.findViewById<RadioButton>(R.id.resolution_1920x1080) to (RES_W_1920 to RES_H_1080),
-        )
 }

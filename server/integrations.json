@@ -9,7 +9,6 @@
       "features": {
         "touch": "experimental",
         "resolution": "experimental",
-        "screen_scaling": "experimental",
         "gamepad_audio": "experimental",
         "nfc": "experimental",
         "microphone": "experimental",
@@ -36,7 +35,6 @@
       "features": {
         "touch": "implemented",
         "resolution": "implemented",
-        "screen_scaling": "implemented",
         "gamepad_audio": "implemented",
         "nfc": "experimental",
         "microphone": "experimental",
@@ -69,7 +67,6 @@
       "features": {
         "touch": "implemented",
         "resolution": "implemented",
-        "screen_scaling": "implemented",
         "gamepad_audio": "not_compatible",
         "nfc": "not_compatible",
         "microphone": "not_compatible",
@@ -93,7 +90,6 @@
       "features": {
         "touch": "experimental",
         "resolution": "implemented",
-        "screen_scaling": "implemented",
         "gamepad_audio": "not_compatible",
         "nfc": "not_implemented",
         "microphone": "not_compatible",
@@ -117,7 +113,6 @@
       "features": {
         "touch": "implemented",
         "resolution": "implemented",
-        "screen_scaling": "implemented",
         "gamepad_audio": "not_compatible",
         "nfc": "experimental",
         "microphone": "experimental",

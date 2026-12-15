@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawer de ajustes del stream (CR-001, CR-027; CR-029: sin selector
-     de fps porque la emisión ya no se limita): resolución, bitrate,
-     bitrate de video, HUD y controles táctiles; editable en Android Studio.
+<!-- Drawer de ajustes del stream: sin selector de fps (CR-029), sin
+     selector de resolución ni de escalado (CR-205). Transporte, HUD y
+     controles táctiles; editable en Android Studio.
      CR-077: superficie Charcoal Panel con títulos Cloud White y etiquetas
      Misted Slate de DESIGN.md; nuevo origen de los gauges de espera. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -27,51 +27,11 @@
             android:textColor="@color/design_cloud_white"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
+        <!-- CR-142/CR-205: Transporte es la primera sección (SPEC-002 R29). -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/settings_resolution"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <RadioGroup
-            android:id="@+id/resolution_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <!-- CR-074: «Nativa» envía w/h = 0/0 (el Plugin publica el DRC tal cual). -->
-            <RadioButton
-                android:id="@+id/resolution_native"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Nativa" />
-
-            <RadioButton
-                android:id="@+id/resolution_960x540"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="960×540" />
-
-            <RadioButton
-                android:id="@+id/resolution_1280x720"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="1280×720" />
-
-            <RadioButton
-                android:id="@+id/resolution_1920x1080"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="1920×1080" />
-        </RadioGroup>
-
-        <!-- CR-142: Transporte va antes del escalado (CR-160 / SPEC-002 R29). -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:text="@string/settings_transport"
             android:textColor="@color/design_misted_slate"
             android:textAppearance="?attr/textAppearanceLabelLarge" />
@@ -110,33 +70,6 @@
             android:textColor="@color/design_signal_violet"
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:visibility="gone" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_scale"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <RadioGroup
-            android:id="@+id/scale_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/scale_contain"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_scale_contain" />
-
-            <RadioButton
-                android:id="@+id/scale_expand"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_scale_expand" />
-        </RadioGroup>
 
         <!-- Gamepad: volumen local seguido por los controles de dispositivos. -->
         <TextView

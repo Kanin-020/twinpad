@@ -51,7 +51,6 @@
     <string name="settings_transport_warning_lan">No LAN session: controls go over Bluetooth.</string>
     <string name="settings_transport_warning_none">No route available: neither Bluetooth nor the LAN session is working.</string>
     <string name="settings_transport_warning_bt_session">Cemu gets input over the session: pair over Bluetooth to send it on that channel.</string>
-    <string name="settings_resolution">Resolution</string>
     <string name="settings_gyro">Gyroscope</string>
     <string name="settings_show_gyro_monitor">Show orientation monitor</string>
     <string name="gyro_monitor_title">Android · orientation sent</string>
@@ -65,9 +64,6 @@
     <string name="settings_gamepad">Gamepad</string>
     <string name="settings_show_controls">Show buttons</string>
     <string name="settings_close">Close</string>
-    <string name="settings_scale">Screen scaling</string>
-    <string name="settings_scale_contain">Contain</string>
-    <string name="settings_scale_expand">Stretch</string>
     <string name="settings_distribution">Layout</string>
     <string name="settings_distribution_twinpad">Twinpad</string>
     <string name="settings_distribution_xbox">XBOX</string>

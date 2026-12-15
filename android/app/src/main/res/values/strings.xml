@@ -60,7 +60,6 @@
     <string name="settings_transport_warning_none">Sin ruta disponible: ni Bluetooth ni la sesión LAN están operativos.</string>
     <!-- CR-150: Cemu sólo consume los inputs de la sesión; el HID no le llega. -->
     <string name="settings_transport_warning_bt_session">Cemu recibe los inputs por la sesión: vincula por Bluetooth para enviarlos por ese canal.</string>
-    <string name="settings_resolution">Resolución</string>
     <string name="settings_gyro">Giroscopio</string>
     <string name="settings_show_gyro_monitor">Mostrar monitor de orientación</string>
     <string name="gyro_monitor_title">Android · orientación enviada</string>
@@ -74,9 +73,6 @@
     <string name="settings_gamepad">Gamepad</string>
     <string name="settings_show_controls">Mostrar botones</string>
     <string name="settings_close">Cerrar</string>
-    <string name="settings_scale">Escalado de pantalla</string>
-    <string name="settings_scale_contain">Contener</string>
-    <string name="settings_scale_expand">Estirar</string>
     <!-- CR-196: lista de distribuciones de fábrica del mando. -->
     <string name="settings_distribution">Distribución</string>
     <string name="settings_distribution_twinpad">Twinpad</string>

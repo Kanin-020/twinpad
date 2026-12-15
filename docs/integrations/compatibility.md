@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.8 |
+| Versión | 0.2.10 |
 | Estado | Referencia (no normativa) |
 | Última actualización | 2026-12-15 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
@@ -20,8 +20,7 @@
 | Función | Cemu (Wii U) | RetroArch (Wii U) | Dusklight (Wii/GC) | Eden Duo (Switch) | RetroArch (DS) | RetroArch (3DS) |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Táctil** | 🟢 | 🟡 | 🟢 | 🟡 | 🟢 | 🟢 |
-| Cambio de resolución | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
-| Escalado en pantalla | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
+| Transmisión de vídeo | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
 | Sonido de gamepad | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
 | NFC | 🟡 | 🔴 | ❌ | 🔴 | ❌ | 🟡 |
 | Micrófono | 🟡 | 🔴 | ❌ | ❌ | 🟡 | 🟡 |
@@ -91,12 +90,11 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 
 - **Táctil:** `touch_x`/`touch_y`/`touch_pressed` del `input_report` aplicados a
   la pantalla táctil o al puntero del host.
-- **Cambio de resolución:** opción del drawer que viaja como `video_config`
-  (`w`/`h`, con `0/0` = nativa). `w`×`h` es el marco de emisión (presupuesto de
-  calidad): el adaptador encuadra el contenido con su relación de aspecto,
-  centrado con barras negras, y nunca lo deforma (CR-179).
-- **Escalado en pantalla:** modo local `contain`/`expand` del cliente Android;
-  es común a todas las integraciones.
+- **Transmisión de vídeo:** envío de la pantalla del juego desde el host al
+  teléfono. La app envía siempre `video_config` con `w`/`h` = `0/0` (resolución
+  nativa, CR-205) y no tiene selector de resolución. El adaptador publica el
+  contenido en su tamaño nativo y lo encuadra con su relación de aspecto,
+  centrado con barras negras, sin deformarlo (CR-179).
 - **Sonido de gamepad:** audio del GamePad/Segunda pantalla por `game_audio_*`,
   no el volumen local del teléfono.
 - **NFC:** lectura Amiibo del teléfono (`amiibo_tag`) y tag virtual en el host.

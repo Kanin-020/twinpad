@@ -4,10 +4,6 @@ import android.content.Context
 import com.twinpad.android.app.hid.TransportMode
 import com.twinpad.android.app.surface.ControlDistribution
 
-private const val MIN_STREAM_WIDTH = 960
-private const val MAX_STREAM_WIDTH = 1920
-private const val MIN_STREAM_HEIGHT = 540
-private const val MAX_STREAM_HEIGHT = 1080
 private const val MIN_AUDIO_VOLUME_PERCENT = 0
 private const val MAX_AUDIO_VOLUME_PERCENT = 100
 
@@ -16,13 +12,10 @@ enum class CameraLens { FRONT, BACK }
 
 /** Ajustes locales del drawer; nunca persiste datos de Pairing ni claves de sesión. */
 data class AndroidSettings(
-    val width: Int = DEFAULT_WIDTH,
-    val height: Int = DEFAULT_HEIGHT,
     val audioVolumePercent: Int = DEFAULT_AUDIO_VOLUME_PERCENT,
     val showGyroMonitor: Boolean = false,
     val showHud: Boolean = false,
     val showControls: Boolean = true,
-    val scaleMode: VideoScaleMode = VideoScaleMode.CONTAIN,
     /** CR-196: distribución de mando elegida en el drawer (vista del
      * perfil, no se persiste en el perfil); CR-032 la sustituye por el
      * interruptor Nintendo, que se migra en el store. */
@@ -61,22 +54,20 @@ data class AndroidSettings(
      * avanzadas (SPEC-002 R25); AUTO deja la ruta en manos de la política. */
     val transportMode: TransportMode = TransportMode.AUTO,
 ) {
-    /** CR-087: bitrate derivado de la resolución elegida (540p 10 Mbps,
-     * 720p 15 Mbps, 1080p 20 Mbps), sin control de usuario en el drawer
-     * (CR-064 lo retiró). Derivado y no almacenado para que cualquier cambio
-     * de resolución lo actualice aunque se haga con `copy`. */
+    /** CR-087/CR-205: bitrate provisional de la resolución nativa (clase 540p)
+     * hasta conocer la dimensión real anunciada por `stream_start`. */
     val videoBitrateKbps: Int
-        get() = bitrateForResolution(width, height)
+        get() = bitrateForResolution(NATIVE_WIDTH, NATIVE_HEIGHT)
 
-    /** Línea `video_config` de la sesión. [bitrateKbps] permite fijar el
-     * bitrate cuando la clase de resolución se conoce fuera del drawer
-     * (CR-087: «Nativa» con las dimensiones del `stream_start`). */
+    /** Línea `video_config` de la sesión (SPEC-003 §4.1). CR-205: la única
+     * resolución es la nativa, siempre `w=0` y `h=0`. [bitrateKbps] permite
+     * fijar el bitrate con la dimensión real del `stream_start` (CR-087). */
     fun videoConfigLine(bitrateKbps: Int = videoBitrateKbps): String =
         buildString {
             append("{\"type\":\"video_config\",\"w\":")
-            append(width)
+            append(NATIVE_WIDTH)
             append(",\"h\":")
-            append(height)
+            append(NATIVE_HEIGHT)
             // CR-029: sin fps; emisión sin tope de tasa (SPEC-003 §4.1).
             append(",\"bitrate_kbps\":")
             append(bitrateKbps)
@@ -84,10 +75,9 @@ data class AndroidSettings(
         }
 
     companion object {
-        // CR-156: defaults de fábrica nativo y HUD FPS apagado. El bitrate
-        // inicial nativo usa la clase 540p hasta conocer el frame real (CR-087).
-        const val DEFAULT_WIDTH = 0
-        const val DEFAULT_HEIGHT = 0
+        // CR-205: resolución nativa fija; no hay selector ni preferencia.
+        const val NATIVE_WIDTH = 0
+        const val NATIVE_HEIGHT = 0
         const val DEFAULT_AUDIO_VOLUME_PERCENT = 100
     }
 }
@@ -98,20 +88,11 @@ internal class AndroidSettingsStore(context: Context) {
 
     fun load(): AndroidSettings =
         AndroidSettings(
-            width = preferences.getInt(KEY_WIDTH, AndroidSettings.DEFAULT_WIDTH),
-            height = preferences.getInt(KEY_HEIGHT, AndroidSettings.DEFAULT_HEIGHT),
             audioVolumePercent =
                 preferences.getInt(KEY_AUDIO_VOLUME, AndroidSettings.DEFAULT_AUDIO_VOLUME_PERCENT),
             showGyroMonitor = preferences.getBoolean(KEY_GYRO_MONITOR, false),
             showHud = preferences.getBoolean(KEY_HUD, false),
             showControls = preferences.getBoolean(KEY_CONTROLS, true),
-            // CR-031: el default pasa a CONTAIN; EXPAND solo si quedó persistido.
-            scaleMode =
-                if (preferences.getString(KEY_SCALE_MODE, null) == VideoScaleMode.EXPAND.name) {
-                    VideoScaleMode.EXPAND
-                } else {
-                    VideoScaleMode.CONTAIN
-                },
             distribution = storedDistribution(),
             microphoneStream = preferences.getBoolean(KEY_MICROPHONE_STREAM, true),
             cameraStream = preferences.getBoolean(KEY_CAMERA_STREAM, false),
@@ -140,18 +121,10 @@ internal class AndroidSettingsStore(context: Context) {
         )
 
     fun save(settings: AndroidSettings) {
-        // CR-074: «Nativa» persiste 0/0 sin clamp; cualquier otro par baja
-        // al rango 960×540–1920×1080 del drawer.
-        val isNative = settings.width == 0 && settings.height == 0
         preferences.edit()
-            .putInt(
-                KEY_WIDTH,
-                if (isNative) 0 else settings.width.coerceIn(MIN_STREAM_WIDTH, MAX_STREAM_WIDTH),
-            )
-            .putInt(
-                KEY_HEIGHT,
-                if (isNative) 0 else settings.height.coerceIn(MIN_STREAM_HEIGHT, MAX_STREAM_HEIGHT),
-            )
+            .remove(KEY_LEGACY_WIDTH)
+            .remove(KEY_LEGACY_HEIGHT)
+            .remove(KEY_LEGACY_SCALE_MODE)
             .putInt(
                 KEY_AUDIO_VOLUME,
                 settings.audioVolumePercent.coerceIn(MIN_AUDIO_VOLUME_PERCENT, MAX_AUDIO_VOLUME_PERCENT),
@@ -159,7 +132,6 @@ internal class AndroidSettingsStore(context: Context) {
             .putBoolean(KEY_GYRO_MONITOR, settings.showGyroMonitor)
             .putBoolean(KEY_HUD, settings.showHud)
             .putBoolean(KEY_CONTROLS, settings.showControls)
-            .putString(KEY_SCALE_MODE, settings.scaleMode.name)
             .putString(KEY_DISTRIBUTION, settings.distribution.name)
             .remove(KEY_NINTENDO_DISTRIBUTION)
             .putBoolean(KEY_MICROPHONE_STREAM, settings.microphoneStream)
@@ -196,13 +168,15 @@ internal class AndroidSettingsStore(context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "twinpad_user_settings"
         const val KEY_DISTRIBUTION = "control_distribution"
-        const val KEY_WIDTH = "stream_width"
-        const val KEY_HEIGHT = "stream_height"
         const val KEY_AUDIO_VOLUME = "audio_volume_percent"
         const val KEY_GYRO_MONITOR = "show_gyro_monitor"
         const val KEY_HUD = "show_hud"
         const val KEY_CONTROLS = "show_controls"
-        const val KEY_SCALE_MODE = "video_scale_mode"
+
+        /** CR-205: claves retiradas de resolución y escalado; se borran al guardar. */
+        const val KEY_LEGACY_WIDTH = "stream_width"
+        const val KEY_LEGACY_HEIGHT = "stream_height"
+        const val KEY_LEGACY_SCALE_MODE = "video_scale_mode"
 
         /** CR-032: clave retirada; solo se lee para migrar a [KEY_DISTRIBUTION]. */
         const val KEY_NINTENDO_DISTRIBUTION = "nintendo_distribution"
