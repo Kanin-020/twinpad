@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.11 |
+| Versión | 0.2.12 |
 | Estado | Referencia (no normativa) |
 | Última actualización | 2026-12-15 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
@@ -169,6 +169,12 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   plugin recorte la pantalla inferior del teléfono. La lectura se confirmó en
   vivo (TEST-0310); no se capturó la ventana del PC ni la pantalla del
   teléfono en banco físico.
+- **Segundo layout de DS en RetroArch (CR-208):** con `Screen Layout = Twinpad`,
+  el segundo layout de melonDS DS (`Left/Right`, cuadro 512×192) invierte el
+  reparto: el PC muestra la mitad derecha (pantalla inferior) y el teléfono la
+  mitad izquierda (pantalla superior); el toque del teléfono sigue apuntando a
+  la pantalla táctil. Verificado con TEST-0311 (host build, 2026-12-15); no se
+  probó en vivo con melonDS DS ni en el teléfono.
 
 ## Referencias
 
