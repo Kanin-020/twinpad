@@ -4,12 +4,15 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-197 |
+| CR | CR-203 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-202 | RetroArch con render GPU (Azahar/3DS): el layout Twinpad muestra solo la pantalla superior en el PC y el FBO completo alimenta el recorte del teléfono | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, host de RetroArch, TEST-0310 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-202-retroarch-layout-twinpad-render-gpu.md](CR-202-retroarch-layout-twinpad-render-gpu.md) |
+| CR-201 | Selección automática de `Screen Layout = Twinpad` al conectar Twinpad y vuelta a Vertical al desconectar | SPEC-006 (§7/§11 R19/§16), `compatibility.md`, host de RetroArch, TEST-0309 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-201-seleccion-automatica-layout-twinpad.md](CR-201-seleccion-automatica-layout-twinpad.md) |
+| CR-200 | RetroArch 3DS: recorte de pantalla y táctil, habilitación de sensores, puente NFC con parche de Azahar y lector NFC Android | SPEC-006 (§4/§7/§9/§11 R19/§12/§16), `compatibility.md`, plugin/pegamento de RetroArch, core Azahar, manifiesto, Android, TEST-0305/0306/0307/0308 | Approved (2026-12-15) | Owner + Buffy (agente) | [CR-200-retroarch-3ds-pantalla-tactil-gyro-nfc.md](CR-200-retroarch-3ds-pantalla-tactil-gyro-nfc.md) |
 | CR-197 | Giroscopio del teléfono en el host de RetroArch por la interfaz de sensores de libretro | SPEC-006 (§7), TEST-0302 | Approved (2026-12-14) | Owner + Buffy (agente) | [CR-197-giro-retroarch-sensores.md](CR-197-giro-retroarch-sensores.md) |
 | CR-196 | Lista de distribuciones de fábrica (Twinpad, XBOX, PlayStation, Nintendo) en lugar del switch «Distribución Nintendo» | SPEC-002 (§11/R19), SPEC-008 (§11/R5), TEST-0301 | Approved (2026-12-14) | Owner + Buffy (agente) | [CR-196-distribuciones-de-mandos.md](CR-196-distribuciones-de-mandos.md) |
 | CR-195 | Interfaz del Servidor PC y de la app Android en español e inglés | SPEC-010 (§4/§5), SPEC-002 (§9/R4), DES-005 (§1), TEST-0299 | Open (2026-12-13) | Owner + Buffy (agente) | [CR-195-interfaz-bilingue-servidor-android.md](CR-195-interfaz-bilingue-servidor-android.md) |

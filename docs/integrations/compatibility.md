@@ -10,23 +10,23 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.5 |
+| Versión | 0.2.8 |
 | Estado | Referencia (no normativa) |
-| Última actualización | 2026-12-14 |
+| Última actualización | 2026-12-15 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
 
 ## Matriz
 
 | Función | Cemu (Wii U) | RetroArch (Wii U) | Dusklight (Wii/GC) | Eden Duo (Switch) | RetroArch (DS) | RetroArch (3DS) |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Táctil** | 🟢 | 🟡 | 🟢 | 🟡 | 🟡 | 🔴 |
+| **Táctil** | 🟢 | 🟡 | 🟢 | 🟡 | 🟢 | 🟢 |
 | Cambio de resolución | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
 | Escalado en pantalla | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
 | Sonido de gamepad | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
-| NFC | 🟡 | 🔴 | ❌ | 🔴 | ❌ | 🔴 |
-| Micrófono | 🟢 | 🔴 | ❌ | ❌ | 🟡 | 🟡 |
-| Cámara | 🟢 | 🔴 | ❌ | ❌ | ❌ | 🔴 |
-| Gyro | 🟢 | 🔴 | 🔴 | 🟢 | 🟡 | 🔴 |
+| NFC | 🟡 | 🔴 | ❌ | 🔴 | ❌ | 🟡 |
+| Micrófono | 🟡 | 🔴 | ❌ | ❌ | 🟡 | 🟡 |
+| Cámara | 🟡 | 🔴 | ❌ | ❌ | ❌ | 🔴 |
+| Gyro | 🟢 | 🟡 | 🔴 | 🟡 | ❌ | 🟡 |
 | Teclado | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Multigamepad** | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 |
 
@@ -102,33 +102,50 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - **NFC:** lectura Amiibo del teléfono (`amiibo_tag`) y tag virtual en el host.
 - **Micrófono:** envío bajo demanda del teléfono al juego (`mic_request`/`mic_chunk`); en RetroArch entra por `retro_microphone_interface_t`. **El core debe implementar esa interfaz**: `melonDS DS` la usa; DeSmuME/DeSmuME 2015 solo generan ruido interno/aleatorio y no leen un micrófono físico, así que no piden la interfaz y el teléfono no puede alimentarlos. En melonDS DS hay que poner `Core Options → Audio → Microphone Input Mode = Microphone` y `Microphone Button Mode = Always` (o mantener pulsado el botón «Microphone»), porque con el valor por defecto `Hold` el core no pide captura hasta que se pulsa ese botón.
 - **Cámara:** envío bajo demanda del teléfono al juego (`camera_request`/`camera_frame`). Hoy solo Cemu la pide, desde su HLE `camera`. En RetroArch **ningún core de DS o 3DS la pide**, así que el teléfono no tiene a quién entregarla. La cámara de DS solo existe en la **DSi** (dos lentes: exterior e interior); la DS y la DS Lite no llevan ninguna.
-- **Gyro:** `motion` del `input_report` aplicado al mando virtual (Cemu, Eden Duo) o entregado al core por la interfaz de sensores de libretro (`RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE`, CR-197). El core pide la interfaz, habilita acelerómetro y giroscopio con `set_sensor_state` y después lee con `get_sensor_input`; el plugin de Twinpad da el lado de lectura, pero **todavía no hay `set_sensor_state`**, así que un core que exige que la habilitación devuelva `true` (el core Cemu de Wii U) se queda sin inercia aunque el teléfono la envíe.
+- **Gyro:** `motion` del `input_report` aplicado al mando virtual (Cemu, Eden Duo) o entregado al core por la interfaz de sensores de libretro (`RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE`, CR-197). El core pide la interfaz, habilita acelerómetro y giroscopio con `set_sensor_state` y después lee con `get_sensor_input`. CR-200: con el plugin Twinpad cargado, el host acepta `set_sensor_state` (ENABLE/DISABLE) aunque el driver nativo no tenga sensores, para que el core pida los ejes que entrega el plugin.
 - **Teclado:** IME del teléfono sobre el teclado del juego (`keyboard_request` /
   `keyboard_input`).
 
 ## Notas de estado
 
 - **Prueba Wii U (2026-12-14):** Cemu con *Nintendo Land* (EUR, `00050000-10102100`, `.wux`) y el teléfono conectado: el juego arranca, el GamePad se publica a ~40 fps (`frame_queued` ≈ 200 por ventana de 5 s), el teléfono muestra la pantalla del juego con los controles y la inercia llega a Cemu. Sin audio: este PC no tiene dispositivo de sonido, así que el sonido de gamepad no se pudo probar.
-- **Táctil:** Cemu y Dusklight están en verde; Eden Duo, RetroArch DS y
-  RetroArch Wii U en amarillo; RetroArch 3DS en rojo.
+- **Táctil:** Cemu, Dusklight y RetroArch DS están en verde; Eden Duo,
+  RetroArch Wii U y RetroArch 3DS en amarillo (el recorte 3DS ya está
+  implementado; falta validar el toque en pantalla con el teléfono).
 - **Cemu NFC** sigue en amarillo: el canal y el tag virtual están implementados,
   pero TEST-0223 y la prueba real de montaje/desmontaje en `nn::nfp` siguen
   pendientes. Ver [`traceability.md`](../testing/traceability.md).
+- **RetroArch 3DS NFC** queda en amarillo (CR-200): el manifiesto admite
+  `amiibo_tag`, Android abre el lector NFC también para `retroarch` y el plugin
+  escribe el puente local de 540 B (`TWINPAD_NFC_FILE` o
+  `$XDG_RUNTIME_DIR/twinpad-nfc.bin`). El core Azahar de fábrica no tiene
+  interfaz NFC: el montaje en el juego necesita el core parcheado con
+  `integrations/retroarch/twinpad/patches/azahar-nfc.patch` (TEST-0307); la
+  prueba con un Amiibo físico y un juego que busque NFC sigue pendiente.
 - **RetroArch DS/DSi cámara** sigue en rojo por el core, no por Twinpad: `melonDS DS` sí tiene modo DSi (y desde v1.4.0 «Console Mode = Auto» usa DSi para los juegos que lo piden), pero todavía no integra la cámara DSi. Su README lo deja escrito: «DSi Camera Support: Standalone melonDS supports emulating the DSi's cameras. Support in melonDS DS is planned, but has not yet been integrated», y la tabla de funciones del core marca `Camera ✕`. El melonDS de escritorio sí la emula con la cámara del PC o con una imagen fija. Cuando el core pida `RETRO_ENVIRONMENT_GET_CAMERA_INTERFACE`, el plugin de RetroArch puede pedir la cámara del teléfono igual que hoy pide el micrófono.
 - **RetroArch DS gyro** queda en amarillo: el host ya lo entrega al core por la
   interfaz de sensores (`get_sensor_input`, acelerómetro en g y giroscopio en
   rad/s; CR-197) y `melonDS DS` declara soporte de sensores, pero no se probó con
   un juego que use el giro. Necesita el ajuste `Input → Sensors` activo en
-  RetroArch. **RetroArch 3DS gyro** sigue en rojo: el host puede darlo, pero no
-  se comprobó que el core de 3DS pida la interfaz.
-- **RetroArch Wii U (columna nueva):** el host es el core **Cemu** para
-  libretro (`cemu_libretro`, port aparte del Cemu de escritorio). El core pide
+  RetroArch. **RetroArch 3DS gyro** también queda en amarillo (CR-200): en vivo
+  con Azahar y *Super Mario 3D Land* el core pidió la interfaz y el plugin dejó
+  `[Twinpad] sensor interface in use (port 0).`; falta probar el movimiento real
+  desde el teléfono con un juego que use el giro.
+- **RetroArch Wii U:** el host es el core **Cemu** para libretro (`cemu_libretro`,
+  port aparte del Cemu de escritorio). El core pide
   `RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE` y habilita acelerómetro y giroscopio
-  con `set_sensor_state(0, …, 200)` en el puerto 1; si esa habilitación no
-  devuelve `true`, escribe «GamePad Motion: unavailable» y no lee nada. El
-  plugin de Twinpad solo cubre la lectura (`get_sensor_input`), así que hoy el
-  giro queda en rojo. El core tampoco pide cámara, micrófono ni el teclado del
-  juego. No se probó con el juego: no hay build de RetroArch con el plugin aquí.
+  con `set_sensor_state(0, …, 200)` en el puerto 1; CR-200 hace que el host
+  acepte esa habilitación cuando el plugin Twinpad está cargado, pero no se
+  probó con el core Cemu ni con un juego, así que sigue en amarillo. El core
+  tampoco pide cámara, micrófono ni el teclado del juego.
+- **Prueba RetroArch 3DS (2026-12-15):** *Super Mario 3D Land* (EUR,
+  `0004000000053F00`) con RetroArch del repo, plugin Twinpad y core Azahar: el
+  log confirma `plugin loaded; Screen Layout=3; Twinpad=1`, `phone frame on
+  (900x1080)`, `sensor interface in use (port 0)`, `microphone interface
+  exposed to core`, `microphone open rate=48000`, `state=1` y `first read=128
+  samples`. No se observó la pantalla del teléfono ni se movió el teléfono: la
+  recepción real de vídeo, el toque y el giro desde el teléfono no están
+  verificados en banco físico.
 - **Dusklight gyro** está en rojo porque acepta y valida `motion` en el
   `input_report`, pero no lo aplica a ningún mando.
 - **Táctil y mando virtual:** con cualquier integración seleccionada el toque solo va a la pantalla táctil del juego; el Servidor no publica el touchpad (punto ni click de `extra_2`) en el DualSense virtual para que el SO no lo use como cursor. Sin Plugin seleccionado el touchpad sigue reflejando el toque.
@@ -137,8 +154,23 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 - En RetroArch DS, el táctil depende de la opción del core
   (`desmume_pointer_type=touch`, `melonds_touch_mode=Touch`); por eso queda en
   amarillo.
-- La tabla no tiene pruebas nuevas de hardware; `TEST-0280` valida el
-  manifiesto embebido y `TEST-0281` valida que el registro aplique sus rutas.
+- CR-200 añade `TEST-0305` (geometría 3DS), `TEST-0306` (prueba viva de
+  RetroArch + Azahar), `TEST-0307` (puente NFC) y `TEST-0308` (lector NFC
+  Android); `TEST-0280` valida el manifiesto embebido con `amiibo_tag` y
+  `TEST-0281` valida que el registro aplique sus rutas.
+- **Layout automático en RetroArch (CR-201):** `Settings > Video > Game Screens >
+  Screen Layout` con la opción `Twinpad` es global y aparece también con cores
+  de 3DS como Azahar. Con el plugin cargado, el host selecciona `Twinpad` al
+  conectar Twinpad y vuelve a `Vertical` (valor por defecto) al desconectarse;
+  en vivo con Azahar se observó `Screen Layout auto -> Vertical (default)` /
+  `auto -> Twinpad` y `phone frame on (900x1080)` (TEST-0309).
+- **Layout Twinpad con render GPU en RetroArch 3DS (CR-202):** con Azahar y
+  *Super Mario 3D Land* el PC usa una vista de 400×240 sobre el cuadro de
+  400×480 (solo la pantalla superior) y el host lee el FBO completo del core
+  (400×480, con la pantalla superior arriba y la inferior abajo) para que el
+  plugin recorte la pantalla inferior del teléfono. La lectura se confirmó en
+  vivo (TEST-0310); no se capturó la ventana del PC ni la pantalla del
+  teléfono en banco físico.
 
 ## Referencias
 
