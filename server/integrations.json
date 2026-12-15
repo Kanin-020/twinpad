@@ -39,8 +39,8 @@
         "screen_scaling": "implemented",
         "gamepad_audio": "implemented",
         "nfc": "experimental",
-        "microphone": "implemented",
-        "camera": "implemented",
+        "microphone": "experimental",
+        "camera": "experimental",
         "gyro": "implemented",
         "keyboard": "implemented"
       },
@@ -60,7 +60,7 @@
         "video_stage_stats",
         "audio"
       ],
-      "notes": "NFC experimental: TEST-0223 y el montaje real en nn::nfp siguen pendientes."
+      "notes": "NFC, micrófono y cámara experimentales: quedan pruebas y validación pendientes."
     },
     "dusklight": {
       "display_name": "Dusklight",
@@ -98,7 +98,7 @@
         "nfc": "not_implemented",
         "microphone": "not_compatible",
         "camera": "not_compatible",
-        "gyro": "implemented",
+        "gyro": "experimental",
         "keyboard": "not_compatible"
       },
       "messages": [
@@ -108,33 +108,34 @@
         "rumble",
         "video_stage_stats"
       ],
-      "notes": "Táctil experimental; NFC no implementado; sin audio, cámara, micrófono ni teclado."
+      "notes": "Táctil y gyro experimentales; NFC no implementado; sin audio, cámara, micrófono ni teclado."
     },
     "retroarch": {
       "display_name": "RetroArch",
       "multigamepad": false,
       "capabilities": ["second_screen", "input_consumption"],
       "features": {
-        "touch": "experimental",
+        "touch": "implemented",
         "resolution": "implemented",
         "screen_scaling": "implemented",
         "gamepad_audio": "not_compatible",
-        "nfc": "not_implemented",
+        "nfc": "experimental",
         "microphone": "experimental",
         "camera": "not_implemented",
-        "gyro": "not_implemented",
+        "gyro": "experimental",
         "keyboard": "not_compatible"
       },
       "messages": [
         "video_config",
         "input_report",
         "video_force_idr",
+        "amiibo_tag",
         "mic_chunk",
         "rumble",
         "mic_request",
         "video_stage_stats"
       ],
-      "notes": "Un solo host para DS y 3DS: el estado de táctil y NFC varía por plataforma; micrófono experimental por la interfaz de libretro; el relay no cambia."
+      "notes": "Un solo host para DS y 3DS: el estado de táctil y NFC varía por plataforma; micrófono, giro y NFC (puente a Azahar) experimentales; el relay no cambia."
     }
   }
 }

@@ -275,6 +275,8 @@ mod tests {
         assert!(generic.supports_message(MessageKind::MicChunk));
         assert!(generic.supports_message(MessageKind::MicRequest));
         assert_eq!(cemu.feature("nfc"), FeatureState::Experimental);
+        assert_eq!(cemu.feature("microphone"), FeatureState::Experimental);
+        assert_eq!(cemu.feature("camera"), FeatureState::Experimental);
         assert!(!cemu.multigamepad);
 
         let dusklight = catalog.for_game("dusklight");
@@ -287,15 +289,18 @@ mod tests {
         assert!(eden.supports_message(MessageKind::VideoConfig));
         assert!(!eden.supports_message(MessageKind::AmiiboTag));
         assert_eq!(eden.feature("touch"), FeatureState::Experimental);
-        assert_eq!(eden.feature("gyro"), FeatureState::Implemented);
+        assert_eq!(eden.feature("gyro"), FeatureState::Experimental);
         assert!(!eden.multigamepad);
 
         let retroarch = catalog.for_game("retroarch");
         assert!(retroarch.supports_message(MessageKind::VideoConfig));
         assert!(retroarch.supports_message(MessageKind::MicChunk));
         assert!(retroarch.supports_message(MessageKind::MicRequest));
+        assert!(retroarch.supports_message(MessageKind::AmiiboTag));
         assert_eq!(retroarch.feature("microphone"), FeatureState::Experimental);
-        assert_eq!(retroarch.feature("touch"), FeatureState::Experimental);
+        assert_eq!(retroarch.feature("touch"), FeatureState::Implemented);
+        assert_eq!(retroarch.feature("gyro"), FeatureState::Experimental);
+        assert_eq!(retroarch.feature("nfc"), FeatureState::Experimental);
         assert!(!retroarch.multigamepad);
 
         let unknown = catalog.for_game("host-sin-entrada");
