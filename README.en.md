@@ -12,7 +12,7 @@ by scanning a QR code. The phone shows the game's second screen and works as a
 controller: buttons, sticks, touch, gyro, vibration, microphone, camera and NFC,
 as the game asks for them.
 
-> **Status (v0.15.0).** The server, the Android app and the virtual DualSense
+> **Status (v0.16.0).** The server, the Android app and the virtual DualSense
 > controller work end to end on Linux x86_64. Game integrations are
 > experimental: each one lives in its own repository and moves at its own pace.
 

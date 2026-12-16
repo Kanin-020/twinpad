@@ -12,7 +12,7 @@ hace escaneando un QR. El teléfono muestra la segunda pantalla del juego y
 funciona como control: botones, sticks, toque, giroscopio, vibración, micrófono,
 cámara y NFC, según lo que pida el juego.
 
-> **Estado (v0.15.0).** El servidor, la app Android y el mando virtual DualSense
+> **Estado (v0.16.0).** El servidor, la app Android y el mando virtual DualSense
 > funcionan de punta a punta en Linux x86_64. Las integraciones con juegos son
 > experimentales: cada una vive en su repositorio y avanza a su ritmo.
 
