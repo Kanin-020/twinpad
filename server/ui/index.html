@@ -119,10 +119,11 @@
     </main>
 
     <script>
-      // Continuidad del QR sin recargar (SPEC-010 W9, CR-073 0.2.0): el
-      // contador muestra los ms restantes (init server-side, token
-      // __TTL_MS__); al vencer consulta /qr (frescura por consulta, W8) y
-      // «Regenerar QR» consulta /qr/rotate: ROTA el token (invalida el
+      // Continuidad del QR sin recargar (SPEC-010 W9, CR-073 0.2.0; CR-219):
+      // el contador muestra los ms restantes (init server-side, token
+      // __TTL_MS__); al vencer consulta /qr (frescura por consulta, W8),
+      // visible consulta /qr cada 2 s para recibir el token nuevo tras una
+      // vinculación (sin rotar) y «Regenerar QR» consulta /qr/rotate: ROTA el token (invalida el
       // vigente y emite uno nuevo) SIN recargar. En ambos casos sustituye
       // QR y URI JUNTOS (mismo token, W8). Fail-soft (W7): sin respuesta
       // válida se conserva lo vigente y se reintenta con cadencia fija.
@@ -294,6 +295,8 @@
         var deadline = Date.now() + __TTL_MS__;
         var inFlight = false;
         var RETRY_MS = 15000;
+        var POLL_MS = 2000;
+        var nextPoll = Date.now() + POLL_MS;
 
         function paintTtl(ms) {
           var seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -323,8 +326,10 @@
             ) {
               throw new Error("vencimiento incompleto");
             }
-            qrBody.innerHTML = data.svg;
-            uriField.value = data.uri;
+            if (data.uri !== uriField.value) {
+              qrBody.innerHTML = data.svg;
+              uriField.value = data.uri;
+            }
             if (typeof data.autostart === "boolean") {
               // Estado real del desktop entry: refleja cambios hechos desde el
               // tray o el QAM sin recargar (mismo sondeo que el QR).
@@ -332,9 +337,11 @@
               paintAutostart();
             }
             deadline = Date.now() + data.ttl_ms;
+            nextPoll = Date.now() + POLL_MS;
             paintTtl(data.ttl_ms);
           } catch (error) {
             deadline = Date.now() + RETRY_MS;
+            nextPoll = Date.now() + RETRY_MS;
             paintTtl(RETRY_MS);
           } finally {
             inFlight = false;
@@ -480,11 +487,17 @@
         });
 
         setInterval(function () {
-          var remaining = deadline - Date.now();
+          var now = Date.now();
+          var remaining = deadline - now;
           if (remaining <= 0) {
             qrTime.textContent = "00:00";
-            refreshQr("/qr");
+            if (!document.hidden) {
+              refreshQr("/qr");
+            }
             return;
+          }
+          if (!document.hidden && now >= nextPoll) {
+            refreshQr("/qr");
           }
           paintTtl(remaining);
         }, 500);

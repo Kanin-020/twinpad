@@ -9,13 +9,13 @@
 |---|---|
 | ID | SPEC-010 |
 | Title | Interfaz local de gestión del Servidor PC |
-| Version | 0.7.0 |
+| Version | 0.8.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-001 (AC-1, AC-2) y operación/detención de CR-061 |
 | Realized by | DES-005 |
-| Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205 |
-| Last updated | 2026-11-28 |
+| Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205, TEST-0323 |
+| Last updated | 2026-12-16 |
 
 ## 1. Purpose
 
@@ -119,7 +119,12 @@ usuario y parada con gracia (CR-061).
   «Regenerar QR» ROTA el token (CR-073 0.2.0): consulta `GET /qr/rotate`,
   que invalida el token vigente NO consumido y emite uno nuevo de
   inmediato — los reintentos con el URI anterior quedan fuera (E2/E3).
-  Fail-soft (W7): sin respuesta
+  Mientras la página está visible también consulta `GET /qr` con cadencia
+  acotada (2 s) para reflejar de inmediato el consumo del token por una
+  vinculación (CR-219): recibe el token nuevo vigente y sustituye QR y URI
+  juntos, sin rotar (R7/R2 intactos) y sin esperar al contador. Con la
+  pestaña oculta no consulta; al volver a ser visible actualiza. Fail-soft
+  (W7): sin respuesta
   válida (incluido 503 cuando el SVG no es renderizable), la página
   conserva el QR y el URI vigentes y reintenta con cadencia fija (15 s;
   el reintento SOLO consulta, no rota).
@@ -199,13 +204,15 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 - AC-4: dado el toggle de autoarranque activado, la entrada de autoarranque existe; desactivado, ausente; repetir no duplica (W5).
 - AC-5: dado el server activo, `GET /qr` desde loopback responde 200 con JSON que contiene el uri vigente, ttl_ms ∈ (0; 300 000] y el svg del MISMO token (W8); desincronizar QR y casilla es imposible por diseño (misma respuesta, única consulta). TEST-0146. La cadencia del contador y el swap visual sin recarga son verificación manual (owner).
 - AC-6: dado el server activo, `GET /qr/rotate` desde loopback invalida el token vigente no consumido, emite uno nuevo (distinto por llamada) y es idempotente en la condescendencia (sin vigente: emite); el URI anterior queda fuera (E2/E3 via `lookup`). TEST-0147/0148.
+- AC-9 (CR-219): dado el server activo con un QR consumido por una vinculación, `GET /qr` emite y sirve un token nuevo no consumido (distinto del consumido) y las consultas siguientes devuelven el mismo token nuevo sin rotarlo; la página visible actualiza QR y URI con ese token en un máximo de 2 s (el refresco visual queda en verificación manual). TEST-0323.
 
 ## 10. Non-functional concerns
 
-- NFR-003 (bajo consumo): la página es estática en su carga; el sondeo
-  queda limitado al ciclo de vida del token: UNA consulta `GET /qr` por
-  vencimiento (o por regeneración manual — W9). Sin polling de estado de
-  sesiones ni del server; el tray no sondea.
+- NFR-003 (bajo consumo): la página es estática en su carga; consulta
+  `GET /qr` como máximo cada 2 s mientras está visible (para reflejar el
+  consumo del token, CR-219), al vencer el contador y por regeneración
+  manual (W9); con la pestaña oculta no consulta. Sin polling de estado de
+  sesiones, juegos ni del server; el tray no sondea.
 - NFR-004: loopback-only (W6).
 
 ## 11. Related docs
@@ -217,6 +224,7 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 0.8.0 | 2026-12-16 | Owner + Buffy (agente) (CR-219) | W9/NFR-003/AC-9: la página consulta `GET /qr` cada 2 s visible para mostrar el QR nuevo tras consumirse el token (segundo dispositivo/multigamepad); sin rotar; TEST-0323 |
 | 0.1.0 | 2026-11-01 | Buffy (agente) | Initial (CR-061) |
 | 0.2.0 | 2026-11-02 | Buffy (agente) | `Approved` — W3 abre en ventana web del sistema (modo `--app` de navegador Blink, fallback navegador normal); CR-063; TEST-0141 |
 | 0.3.0 | 2026-11-02 | Buffy (agente) | `Approved` — W3 abre en el WEBVIEW del sistema (WebKitGTK del host vía flatpak-spawn+PyGObject); navegadores bajan a fallback (0.2.0 CR-063); TEST-0141/0142 |

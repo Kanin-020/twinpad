@@ -7,7 +7,7 @@
 
 | Type | Next |
 |---|---|
-| TEST | TEST-0323 |
+| TEST | TEST-0324 |
 
 > 💡 TEST IDs are reserved here and defined physically in the test code (see test-strategy.md §4).
 
@@ -125,6 +125,7 @@
 | REQ-001 | SPEC-010 | DES-005 | TEST-0147 | Passed (2026-11-04, host) | CR-073 0.2.0: test `qr_rotate_endpoint_serves_a_new_token_per_call` (`server/src/webui.rs`) — `GET /qr/rotate` en loopback responde 200 `application/json` con un token DISTINTO por llamada («Regenerar QR» rota, W9 manual); la invalidación real del vigente la cubre TEST-0148 |
 | REQ-001 | SPEC-001/010 | DES-005 | TEST-0148 | Passed (2026-11-04, host) | CR-073 0.2.0: test `rotate_qr_invalidates_current_consuming_token_and_issues_new` (`server/src/tokens.rs`) — `rotate_qr()` invalida el token vigente no consumido (reutiliza SPEC-001 §8.3: `lookup` → E2/E3), emite uno nuevo con ttl ∈ (0; 300 000] y funciona sin QR vigente; el vencimiento automático NO rota (R7/TEST-009 intacto) |
 | REQ-001 | SPEC-010 | DES-005 | TEST-0146 | Passed (2026-11-04, host) | CR-073: test de integración `qr_renewal_endpoint_serves_fresh_uri_ttl_and_same_token_svg` (`server/src/webui.rs`) — `GET /qr` en loopback responde 200 `application/json` con el URI vigente, `ttl_ms` del token y el SVG del MISMO token (W8/W9, CR-073); fail-soft 503 sin SVG (W7) |
+| REQ-001 | SPEC-010 | DES-005 | TEST-0323 | Passed (cargo, 2026-12-16) | CR-219: `consumed_token_is_replaced_by_a_fresh_one_for_the_next_device` en `server/src/tokens.rs` — tras consumir el token de una vinculación, `ensure_fresh_qr` (base de `GET /qr`) emite un token nuevo no consumido distinto y las consultas repetidas devuelven el mismo sin rotarlo; la página visible consulta `/qr` cada 2 s para mostrar el QR vigente antes de vincular un segundo dispositivo |
 | REQ-001 | SPEC-010 | DES-005 | TEST-0137 | Passed (2026-11-01, host) | CR-061: Tests de `autostart` (`server/src/autostart.rs`) — `install()` escribe el desktop entry, es idempotente (W5), `remove()` lo elimina y quitar sin entrada previa es no-op; hereda `XDG_CONFIG_HOME` con fallback `~/.config/autostart` |
 | REQ-001 | SPEC-010 | DES-005 | TEST-0141 | Passed (2026-11-02, host) | CR-063: Tests de ventana web del sistema (`server/src/tray.rs`) — `build_app_window_command` produce exactamente programa candidato + `--app=URL` (fallback navegador, W3) y la canasta `APP_MODE_BROWSERS` son motores Blink con modo app (sin Firefox, que pasa a la cascada de aperturas genéricas) |
 | REQ-001 | SPEC-010 | DES-005 | TEST-0193 | Passed (2026-11-23, host) | Autoarranque en la página (`server/src/webui.rs`, `server/ui/index.html`) — `POST /autostart` exige `X-Twinpad-Action` (403 sin ella, sin efecto), 204 con `enabled=1/0` conmuta `autostart::install/remove` y la página refleja «Activado/Desactivado» + botón y flag de JS, sin tokens de plantilla sin sustituir |
@@ -377,6 +378,7 @@
 
 | CR | Changes | Date | Status |
 |---|---|---|---|
+| CR-219 | SPEC-010 0.8.0 (§5 W9, §9 AC-9, §10 NFR-003): la página local consulta `GET /qr` cada 2 s visible y muestra el QR nuevo tras consumir el token, para que un segundo dispositivo pueda vincularse (multigamepad); sin rotar el token; TEST-0323 | 2026-12-16 | Applied en árbol de trabajo (owner reporta que el segundo dispositivo no puede conectarse a un servidor con sesión activa) |
 | CR-218 | SPEC-004 1.29.0 (§8.4), SPEC-006 1.56.0 (§4/§7/§11 R20/§12/§16), compatibilidad 0.2.14: `touch_consumption` + `input_capture`; RetroArch solo captura el táctil en primer plano y el resto de inputs va por el DualSense virtual; plugin ABI 5; TEST-0319/0320/0321/0322 | 2026-12-16 | Applied en árbol de trabajo (owner-requested: «Esto de que los botones se queden atrapados en la integración debe ocurrir 1. Cuando la integración esté en primer plano 2. Solo el tactil»; «Todos los demás inputs quedarán como no capturados o atrapados») |
 | CR-217 | Sin cambio normativo (SPEC-002 R26/R26a), compatibilidad 0.2.13: RetroArch emite `video_stage_stats` con `pixel_convert` y geometría E/S cada ≤1 s, ventana de 5 s; TEST-0318; probado en vivo con teléfono | 2026-12-15 | Applied en árbol de trabajo (owner-requested: «Haz las correcciones»; «Métricas avanzadas» sin datos en RetroArch) |
 | CR-216 | Sin cambio normativo (SPEC-006 R2/§9): el servidor limpia el timeout de lectura del anuncio y el SDK envía con `MSG_NOSIGNAL`/`SO_NOSIGPIPE`; elimina los cortes/reconexiones de RetroArch cada ~10 s y el cierre por SIGPIPE; TEST-0316/0317; probado en vivo (>30 s sin cortes y RetroArch sobrevive al cierre del servidor) | 2026-12-15 | Applied en árbol de trabajo (owner-requested: «Haz las correcciones»; cortes cada ~10 s y `exitCode:141`) |
