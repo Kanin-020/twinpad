@@ -5,7 +5,7 @@
     "generic": {
       "display_name": "Plugin SDK genérico",
       "multigamepad": false,
-      "capabilities": ["second_screen", "audio", "input_consumption"],
+      "capabilities": ["second_screen", "audio", "input_consumption", "touch_consumption"],
       "features": {
         "touch": "experimental",
         "resolution": "experimental",
@@ -109,7 +109,7 @@
     "retroarch": {
       "display_name": "RetroArch",
       "multigamepad": false,
-      "capabilities": ["second_screen", "input_consumption"],
+      "capabilities": ["second_screen", "touch_consumption"],
       "features": {
         "touch": "implemented",
         "resolution": "implemented",
@@ -130,7 +130,7 @@
         "mic_request",
         "video_stage_stats"
       ],
-      "notes": "Un solo host para DS y 3DS: el estado de táctil y NFC varía por plataforma; micrófono, giro y NFC (puente a Azahar) experimentales; el relay no cambia."
+      "notes": "Un solo host para DS y 3DS: el estado de táctil y NFC varía por plataforma; el táctil solo se captura con la ventana en primer plano y el resto de inputs va por el DualSense virtual; micrófono, giro y NFC (puente a Azahar) experimentales; el relay no cambia."
     }
   }
 }

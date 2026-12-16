@@ -10,9 +10,9 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.13 |
+| Versión | 0.2.14 |
 | Estado | Referencia (no normativa) |
-| Última actualización | 2026-12-15 |
+| Última actualización | 2026-12-16 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
 
 ## Matriz
@@ -146,7 +146,7 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   verificados en banco físico.
 - **Dusklight gyro** está en rojo porque acepta y valida `motion` en el
   `input_report`, pero no lo aplica a ningún mando.
-- **Táctil y mando virtual:** con una integración seleccionada que declara `input_consumption` (RetroArch, Eden Duo, Dusklight), su Plugin aplica el toque a la pantalla táctil y el DualSense virtual queda en neutro. Sin integración seleccionada o con una que no declara la capability (Cemu), el touchpad del DualSense virtual refleja el toque y el click de `extra_2` (CR-210).
+- **Táctil y mando virtual:** con una integración seleccionada que declara `input_consumption` (Eden Duo, Dusklight), su Plugin aplica el toque a la pantalla táctil y el DualSense virtual queda en neutro. Sin integración seleccionada o con una que no declara la capability (Cemu), el touchpad del DualSense virtual refleja el toque y el click de `extra_2` (CR-210). RetroArch declara `touch_consumption` (CR-218): solo captura el táctil mientras su ventana está en primer plano (el menú abierto con foco sigue capturando; si el overlay de Steam quita el foco, el táctil vuelve a ser cursor); botones, sticks, gatillos, `Home`, `extra_2` e inercia van por el DualSense virtual, que debe estar activo para que el juego reciba esos controles. Sin foco, el touchpad del DualSense virtual refleja también el toque.
 - **RetroArch DS y 3DS** comparten host y plugin; el micrófono está implementado por la interfaz de libretro (cola drop-old y resampling a la tasa del core). Probado en vivo el 2026-12-10 con melonDS DS + Servidor + teléfono: `microphone open rate=47605` → `state=1` → `first read=1536 samples`. RetroArch DS queda en verde; RetroArch 3DS sigue en amarillo (experimental). Las diferencias de estado
   vienen de la plataforma/core, no de dos adaptadores distintos.
 - En RetroArch DS, el táctil depende de la opción del core

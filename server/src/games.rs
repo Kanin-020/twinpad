@@ -28,6 +28,23 @@ pub const ANNOUNCE_TIMEOUT: Duration = Duration::from_secs(10);
 /// al juego (CR-177).
 const INPUT_CONSUMPTION: &str = "input_consumption";
 
+/// CR-218: capability del Plugin que consume solo el puntero táctil mientras
+/// su host está en primer plano; el resto del `input_report` se espeja en el
+/// DualSense virtual.
+const TOUCH_CONSUMPTION: &str = "touch_consumption";
+
+/// Cómo se refleja el `input_report` del dueño en el DualSense virtual.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VirtualPadMirror {
+    /// Espejo completo, incluido el touchpad.
+    Full,
+    /// Espejo de botones, sticks, gatillos, D-pad, inercia y click de
+    /// `extra_2`, sin punto de contacto táctil (lo consume la integración).
+    WithoutTouch,
+    /// Mando en neutro: la integración consume todo el reporte.
+    Neutral,
+}
+
 /// Un Framebuffer publicado por un juego (REQ-006 AC-2), ya decodificado y
 /// listo para el emisor de SPEC-003 (contiene `w×h×bpp` bytes).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -89,6 +106,9 @@ struct GameEntry {
     keyboard_request_queue: std::collections::VecDeque<KeyboardDemand>,
     /// Último estado de demanda de keyboard_request vigente (CR-044).
     keyboard_request_last: Option<KeyboardDemand>,
+    /// CR-218: el Plugin con `touch_consumption` está en primer plano y captura
+    /// el puntero táctil; por defecto `false` (el toque va al touchpad).
+    touch_capture: bool,
 }
 
 /// Estado vigente del teclado del juego (CR-044): texto y techo de
@@ -163,6 +183,59 @@ impl GameRegistry {
         })
     }
 
+    /// CR-218: `true` si el Plugin vivo anunció `touch_consumption`.
+    pub fn consumes_touch(&self, game_id: &str) -> bool {
+        let games = lock_or_reset(&self.games);
+        games.get(game_id).is_some_and(|entry| {
+            entry
+                .info
+                .capabilities
+                .iter()
+                .any(|declared| declared == TOUCH_CONSUMPTION)
+        })
+    }
+
+    /// CR-218: fija si el Plugin con `touch_consumption` captura el táctil.
+    /// Devuelve `false` sin Plugin vivo o si no anunció la capability.
+    pub fn set_touch_capture(&self, game_id: &str, on: bool) -> bool {
+        let mut games = lock_or_reset(&self.games);
+        let Some(entry) = games.get_mut(game_id) else {
+            return false;
+        };
+        if !entry
+            .info
+            .capabilities
+            .iter()
+            .any(|declared| declared == TOUCH_CONSUMPTION)
+        {
+            return false;
+        }
+        entry.touch_capture = on;
+        true
+    }
+
+    /// CR-218: política de espejo del DualSense virtual para el juego vivo.
+    pub fn virtual_pad_mirror(&self, game_id: &str) -> VirtualPadMirror {
+        let games = lock_or_reset(&self.games);
+        let Some(entry) = games.get(game_id) else {
+            return VirtualPadMirror::Full;
+        };
+        let has = |capability: &str| {
+            entry
+                .info
+                .capabilities
+                .iter()
+                .any(|declared| declared == capability)
+        };
+        if has(INPUT_CONSUMPTION) {
+            VirtualPadMirror::Neutral
+        } else if has(TOUCH_CONSUMPTION) && entry.touch_capture {
+            VirtualPadMirror::WithoutTouch
+        } else {
+            VirtualPadMirror::Full
+        }
+    }
+
     /// Registra un anuncio vivo. `Duplicate` si el `game_id` ya está vivo (§9).
     ///
     /// # Errors
@@ -204,6 +277,7 @@ impl GameRegistry {
                 mic_request_last: None,
                 keyboard_request_queue: std::collections::VecDeque::new(),
                 keyboard_request_last: None,
+                touch_capture: false,
             },
         );
         Ok(())
@@ -1093,6 +1167,10 @@ fn handle_game_connection(
                     },
                 );
             }
+            // CR-218: captura del táctil de un Plugin con `touch_consumption`.
+            Ok(GameMsg::InputCapture { on }) => {
+                registry.set_touch_capture(&game.game_id, on);
+            }
             Ok(_) => {} // otro mensaje sobre la conexión viva: ignorado en v1
             Err(_) => println!("Línea inválida de '{}' descartada (E4).", game.game_id),
         }
@@ -1247,6 +1325,54 @@ mod tests {
         assert!(registry.consumes_input("retroarch"));
         assert!(!registry.consumes_input("cemu")); // anuncia solo second_screen
         assert!(!registry.consumes_input("sin-anuncio"));
+    }
+
+    // TEST-0320 — verifies SPEC-004 §8.4/SPEC-006 §4 (CR-218): con
+    // `touch_consumption` el espejo es completo por defecto y deja de llevar
+    // el punto táctil solo mientras el Plugin captura; `input_consumption`
+    // sigue dejando el mando en neutro.
+    #[test]
+    fn touch_consumption_only_removes_touch_while_capture_is_on() {
+        let registry = GameRegistry::new();
+        let (touch, _peer) = loopback_pair();
+        let mut touch_game = info("retroarch");
+        touch_game.capabilities = vec!["second_screen".into(), "touch_consumption".into()];
+        registry.register(touch_game, touch).unwrap();
+        let (full, _peer) = loopback_pair();
+        let mut full_game = info("dusklight");
+        full_game.capabilities = vec!["second_screen".into(), "input_consumption".into()];
+        registry.register(full_game, full).unwrap();
+        let (plain, _peer) = loopback_pair();
+        registry.register(info("cemu"), plain).unwrap();
+
+        assert!(registry.consumes_touch("retroarch"));
+        assert!(!registry.consumes_input("retroarch"));
+        assert_eq!(
+            registry.virtual_pad_mirror("retroarch"),
+            VirtualPadMirror::Full
+        );
+        assert!(registry.set_touch_capture("retroarch", true));
+        assert_eq!(
+            registry.virtual_pad_mirror("retroarch"),
+            VirtualPadMirror::WithoutTouch
+        );
+        assert!(registry.set_touch_capture("retroarch", false));
+        assert_eq!(
+            registry.virtual_pad_mirror("retroarch"),
+            VirtualPadMirror::Full
+        );
+
+        assert!(!registry.set_touch_capture("cemu", true));
+        assert_eq!(registry.virtual_pad_mirror("cemu"), VirtualPadMirror::Full);
+        assert!(!registry.set_touch_capture("dusklight", true));
+        assert_eq!(
+            registry.virtual_pad_mirror("dusklight"),
+            VirtualPadMirror::Neutral
+        );
+        assert_eq!(
+            registry.virtual_pad_mirror("sin-anuncio"),
+            VirtualPadMirror::Full
+        );
     }
 
     // TEST-044 — verifies SPEC-006/CR-005: NDJSON input is forwarded to a live Cemu adapter.

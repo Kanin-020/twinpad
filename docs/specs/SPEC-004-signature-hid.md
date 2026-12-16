@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-004 |
 | Title | Signature HID y flujo de inputs del Gamepad (REQ-003) |
-| Version | 1.28.0 |
+| Version | 1.29.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-003 (AC-1, AC-2); base para AC-3 (rumble) |
 | Realized by | DES-002, DES-004 (CR-005/CR-016/CR-017/CR-018/CR-019/CR-021, Draft) |
-| Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230, TEST-0287, TEST-0288 |
-| Last updated | 2026-12-15 |
+| Verified by | TEST-018, TEST-019, TEST-043, TEST-052, TEST-059, TEST-060, TEST-078, TEST-079, TEST-083, TEST-084, TEST-087, TEST-0126, TEST-0127, TEST-0203, TEST-0204, TEST-0205, TEST-0213, TEST-0215, TEST-0218, TEST-0225, TEST-0227, TEST-0228, TEST-0229, TEST-0230, TEST-0287, TEST-0288, TEST-0319, TEST-0320, TEST-0321, TEST-0322 |
+| Last updated | 2026-12-16 |
 
 ## 1. Purpose
 
@@ -180,7 +180,19 @@ Invariant: dentro de `H1`, dos cambios del mismo elemento siempre producen repor
   queda en neutro. Con una integración que no anuncia la capability (Cemu, por
   ejemplo) o sin integración seleccionada, el espejo se mantiene completo,
   incluido el touchpad: el toque del teléfono se detecta como el pad del DS5
-  (CR-210, que sustituye el alcance de CR-176).
+  (CR-210, que sustituye el alcance de CR-176). **Con una integración cuyo
+  Plugin anuncia `touch_consumption`** (CR-218) el espejo es completo excepto
+  el punto de contacto táctil mientras el Plugin captura el táctil
+  (`input_capture on=true`): botones —incluidos `Home` → `PS` y `extra_2` →
+  click del touchpad—, sticks, gatillos, D-pad e inercia siguen yendo al
+  DualSense virtual, que es la vía del juego, del menú de la integración y
+  de Steam. El táctil lo consume el Plugin como táctil de la integración y
+  no mueve el cursor. Con `input_capture on=false` (ventana de la
+  integración sin foco) el Servidor espeja también el punto de contacto y el
+  táctil vuelve a actuar como touchpad/cursor del DS5. La captura nace
+  desactivada y se borra al desconectar el Plugin. El menú de RetroArch
+  abierto con la ventana enfocada sigue contando como primer plano; si el
+  overlay de Steam deja la ventana sin foco, la captura se desactiva.
   Responde los feature reports
   `0x05` (calibración), `0x09` (emparejamiento) y `0x20` (firmware) que pide el
   host. Al terminar la sesión deja el mando en neutro.
@@ -329,6 +341,7 @@ Una implementación cumple este SPEC si y solo si: respeta la Signature de §2, 
 | 1.18.0 | 2026-11-26 | Owner + Buffy (agente) (CR-125) | §8.3: watchdog de la ronda de conexión HID — 10 s sin `CONNECTED` aborta los enlaces pendientes y reintenta con el backoff existente; TEST-0218 |
 | 1.19.0 | 2026-11-26 | Owner + Buffy (agente) (CR-128) | §8.3/§8.4: con el Plugin Cemu (`game_id` `cemu`) y sesión Linked la ruta del gamepad es LAN (el Plugin no consume el HID del sistema); BT como respaldo sin sesión; TEST-0225 |
 | 1.24.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §8.4: el mando virtual nace activado por defecto; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva y la preferencia guardada sigue mandando |
+| 1.29.0 | 2026-12-16 | Owner + Buffy (agente) (CR-218) | §8.4: con `touch_consumption` el DualSense virtual espeja todo el reporte salvo el punto táctil mientras el Plugin captura en primer plano; sin foco vuelve el touchpad/cursor; TEST-0319/0320/0321/0322 |
 | 1.28.0 | 2026-12-15 | Owner + Buffy (agente) (CR-210) | §8.4: el touchpad del DualSense virtual sigue el criterio `input_consumption`: con una integración que consume inputs el mando queda en neutro (toque directo al Plugin); sin ella (Cemu) o sin integración seleccionada el espejo completo incluye punto de contacto y click; TEST-0287 actualizado |
 | 1.27.0 | 2026-12-12 | Owner + Buffy (agente) (CR-193) | §4: el táctil sigue normalizado sobre la imagen DRC (frame de emisión de SPEC-003, con barras de CR-179), pero el SDK lo devuelve a la imagen del juego antes de entregarlo al adaptador; wire sin cambios; TEST-0297 |
 | 1.26.0 | 2026-12-10 | Owner + Buffy (agente) (CR-177) | §8.4: con una integración seleccionada que declara `input_consumption` el DualSense virtual no espeja el `input_report` (botones/sticks/triggers/inercia quedan en neutro) porque el Plugin ya lo aplica al juego; `generic` y sin selección conservan el espejo; TEST-0288 |

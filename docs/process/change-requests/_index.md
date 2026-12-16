@@ -4,13 +4,14 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-218 |
+| CR | CR-219 |
 | TEST | TEST-0319 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-218 | Captura del táctil solo en primer plano y resto de inputs por el DualSense virtual | SPEC-004 (§8.4), SPEC-006 (§4/§7/§11 R20/§12/§16), `compatibility.md`, `core`, `server`, plugin/pegamento RetroArch, TEST-0319/0320/0321/0322 | Applied (2026-12-16) | Owner + Buffy (agente) | [CR-218-captura-tactil-en-primer-plano.md](CR-218-captura-tactil-en-primer-plano.md) |
 | CR-217 | RetroArch emite `video_stage_stats` con la etapa `pixel_convert` | SPEC-002 (§11 R26/R26a), `compatibility.md`, plugin RetroArch, README, TEST-0318 | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-217-retroarch-video-stage-stats.md](CR-217-retroarch-video-stage-stats.md) |
 | CR-216 | Servidor y SDK: limpiar el timeout del anuncio y evitar SIGPIPE al cerrar el peer | SPEC-006 (§5 R2/§9), `server/src/games.rs`, `client-sdk` (`TwinpadSocket`), TEST-0316/0317 | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-216-timeout-anuncio-y-sigpipe.md](CR-216-timeout-anuncio-y-sigpipe.md) |
 | CR-215 | Android: todas las variantes de métricas del HUD en un contenedor único y misma posición | SPEC-002 (§11 R33), DES-002, Android (`fragment_session.xml`) | Applied (2026-12-15) | Owner + Buffy (agente) | [CR-215-hud-contenedor-unico-metricas.md](CR-215-hud-contenedor-unico-metricas.md) |

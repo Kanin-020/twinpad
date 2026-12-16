@@ -22,7 +22,12 @@ use serde::Deserialize;
 use serde::Serialize;
 
 /// Capacidades declarables por un juego (SPEC-006 §4; subconjunto válido).
-pub const CAPABILITIES: [&str; 3] = ["second_screen", "audio", "input_consumption"];
+pub const CAPABILITIES: [&str; 4] = [
+    "second_screen",
+    "audio",
+    "input_consumption",
+    "touch_consumption",
+];
 
 /// Límites de los campos del anuncio (SPEC-006 §4).
 pub const GAME_ID_MAX: usize = 64;
@@ -318,6 +323,12 @@ pub enum GameMsg {
     /// izquierdo y `weak` el derecho; `0/0` detiene la vibración.
     #[serde(rename = "rumble_motors")]
     RumbleMotors { strong: u8, weak: u8 },
+    /// Plugin → Server (CR-218): estado de captura del táctil. Solo vale para
+    /// Plugins que anunciaron `touch_consumption`; con `on:true` el Servidor
+    /// no espeja el touchpad del DualSense virtual (lo consume el Plugin) y con
+    /// `on:false` el espejo es completo (el toque vuelve a ser touchpad).
+    #[serde(rename = "input_capture")]
+    InputCapture { on: bool },
 }
 
 /// CR-053: métrica agregada de una etapa del pipeline de video del Plugin.
@@ -438,7 +449,8 @@ impl GameMsg {
             GameMsg::CameraRequest { .. }
             | GameMsg::MicRequest { .. }
             | GameMsg::VirtualPadState { .. }
-            | GameMsg::RumbleMotors { .. } => Ok(()),
+            | GameMsg::RumbleMotors { .. }
+            | GameMsg::InputCapture { .. } => Ok(()),
             // CR-053: HUD de etapas del pipeline de video del Plugin.
             GameMsg::VideoStageStats {
                 window_ms,
@@ -679,6 +691,44 @@ mod tests {
                 capabilities: vec!["second_screen".into(), "audio".into()],
             },
         }
+    }
+
+    // TEST-0319 — verifies SPEC-006 §4/CR-218: `touch_consumption` is a valid
+    // capability and `input_capture` is strict, boolean and round-trips.
+    #[test]
+    fn input_capture_roundtrips_and_touch_consumption_is_valid() {
+        let game = GameInfo {
+            game_id: "retroarch".into(),
+            game_name: "RetroArch".into(),
+            capabilities: vec!["second_screen".into(), "touch_consumption".into()],
+        };
+        assert_eq!(
+            GameMsg::decode(&GameMsg::GameAnnounce { game }.encode().unwrap()).unwrap(),
+            GameMsg::GameAnnounce {
+                game: GameInfo {
+                    game_id: "retroarch".into(),
+                    game_name: "RetroArch".into(),
+                    capabilities: vec!["second_screen".into(), "touch_consumption".into()],
+                },
+            }
+        );
+        for on in [false, true] {
+            let message = GameMsg::InputCapture { on };
+            let encoded = message.encode().unwrap();
+            assert_eq!(GameMsg::decode(&encoded).unwrap(), message);
+        }
+        assert_eq!(
+            GameMsg::decode(r#"{"type":"input_capture","on":true,"extra":1}"#),
+            Err(PairError::MalformedMessage)
+        );
+        assert_eq!(
+            GameMsg::decode(r#"{"type":"input_capture","on":"true"}"#),
+            Err(PairError::MalformedMessage)
+        );
+        assert_eq!(
+            GameMsg::decode(r#"{"type":"input_capture"}"#),
+            Err(PairError::MalformedMessage)
+        );
     }
 
     // TEST-0226 — verifies SPEC-006/CR-130: virtual_pad_state is strict and round-trips.

@@ -1192,25 +1192,32 @@ fn main() {
                                                         && assigned_player
                                                             .is_none_or(|player| player == 1)
                                                     {
-                                                        // CR-177/CR-210: si la integración
-                                                        // seleccionada consume inputs, su Plugin ya
-                                                        // aplica el reporte al juego (incluido el
-                                                        // táctil); espejarlo en el DualSense virtual
-                                                        // duplicaba cada botón en el SO y el mando
-                                                        // queda en neutro. En otro caso (Cemu u otro
-                                                        // host que no anuncia `input_consumption`, o
-                                                        // sin integración seleccionada) el espejo se
-                                                        // mantiene completo, incluido el touchpad: el
-                                                        // toque actúa como el pad del DS5.
-                                                        let mirrored = target
+                                                        // CR-177/CR-210/CR-218: con
+                                                        // `input_consumption` el Plugin aplica todo
+                                                        // el reporte y el mando queda en neutro;
+                                                        // con `touch_consumption` solo se omite el
+                                                        // punto de contacto mientras el Plugin
+                                                        // captura el táctil en primer plano, y el
+                                                        // resto sigue yendo al DualSense virtual
+                                                        // (botones, Home, sticks, gatillos, click y
+                                                        // giro). Sin esas capabilities el espejo es
+                                                        // completo, incluido el touchpad.
+                                                        let mirror = target
                                                             .as_deref()
-                                                            .is_none_or(|game_id| {
-                                                                !games_ref.consumes_input(game_id)
-                                                            });
-                                                        if mirrored {
-                                                            virtual_pad_ref.update(&report);
-                                                        } else {
-                                                            virtual_pad_ref.release_all();
+                                                            .map_or(
+                                                                twinpad_server::games::VirtualPadMirror::Full,
+                                                                |game_id| games_ref.virtual_pad_mirror(game_id),
+                                                            );
+                                                        match mirror {
+                                                            twinpad_server::games::VirtualPadMirror::Full => {
+                                                                virtual_pad_ref.update(&report);
+                                                            }
+                                                            twinpad_server::games::VirtualPadMirror::WithoutTouch => {
+                                                                virtual_pad_ref.update_without_touch(&report);
+                                                            }
+                                                            twinpad_server::games::VirtualPadMirror::Neutral => {
+                                                                virtual_pad_ref.release_all();
+                                                            }
                                                         }
                                                     }
                                                 }
