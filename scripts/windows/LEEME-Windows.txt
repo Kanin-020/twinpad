@@ -1,0 +1,43 @@
+Twinpad Server para Windows x64
+===============================
+
+Contenido del paquete
+---------------------
+- twinpad-server.exe: servidor de Twinpad (icono propio; editor: Kanin).
+- viiper.exe: servidor VIIPER v0.10.1 sin modificar (emula el DualSense por USBIP).
+- install-viiper.cmd: instala VIIPER y el driver usbip-win2.
+- VIIPER-LICENSE.txt: licencia GPL-3.0 de VIIPER.
+- VIIPER-CLIENT-LICENSE.txt: licencia MIT del cliente Rust viiper-client.
+
+Como iniciar
+------------
+1. Descomprimi el ZIP en una carpeta.
+2. Ejecuta twinpad-server.exe.
+3. Abri la pagina local que muestra el servidor (por defecto http://127.0.0.1:8430/) y escanea el QR desde la app Android.
+
+Mando virtual en Windows (DualSense)
+------------------------------------
+Twinpad expone en Windows un DualSense (VID 054C:0CE6) mediante VIIPER, igual que en Linux. VIIPER publica el mando por USBIP y necesita el driver usbip-win2.
+
+Twinpad funciona sin el driver, pero el interruptor "Mando virtual (DualSense)" muestra un error hasta que usbip-win2 este instalado.
+
+Para instalar VIIPER y usbip-win2:
+1. Ejecuta install-viiper.cmd.
+2. Lee el aviso de Twinpad y comprueba que dice "Editor / publisher: Kanin (Twinpad)". El aviso explica que se instalara (VIIPER y usbip-win2), a que accede (driver USB/IP y servicio local) y por que necesita permisos de administrador.
+3. Escribe S o pulsa Si para continuar. Se abrira el aviso de permisos de administrador de Windows (UAC) para "Twinpad Servidor PC".
+4. Acepta el aviso de Windows y completa el instalador de VIIPER (instala VIIPER y usbip-win2); si Windows lo pide, reinicia el equipo.
+5. Volve a iniciar Twinpad y activa "Mando virtual (DualSense)".
+
+Que muestra el aviso de permisos de Windows (UAC)
+--------------------------------------------------
+El texto del UAC de Windows no se puede cambiar desde el programa. Muestra el nombre del ejecutable que pide permisos, su icono y su editor (publisher) verificado.
+Twinpad eleva su propio ejecutable, twinpad-server.exe, para que el aviso muestre "Twinpad Servidor PC" con su icono y, en compilaciones firmadas con un certificado de codigo confiable a nombre de Kanin, el editor "Kanin".
+Las compilaciones sin firma muestran "Editor desconocido" en el UAC; el aviso previo de Twinpad siempre indica "Editor / publisher: Kanin (Twinpad)".
+
+Twinpad usa el servidor VIIPER en 127.0.0.1:3242. Si ya hay un VIIPER en ejecucion, se conecta a el; si no, intenta iniciar viiper.exe desde la carpeta de twinpad-server.exe o desde %LOCALAPPDATA%\VIIPER\viiper.exe.
+
+El instalador necesita permisos de administrador porque usbip-win2 es un driver del sistema. Solo instala VIIPER y usbip-win2; no accede a documentos, fotos, camara, microfono ni a otras redes. Si usbip-win2 no esta instalado, el instalador de VIIPER puede descargarlo desde internet.
+
+VIIPER es un proyecto de Alia5 y se distribuye bajo licencia GPL-3.0. El binario viiper.exe va sin modificar como programa separado; su codigo fuente esta en:
+https://github.com/Alia5/VIIPER/tree/v0.10.1
+Ver VIIPER-LICENSE.txt y VIIPER-CLIENT-LICENSE.txt.
