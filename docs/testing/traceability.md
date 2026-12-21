@@ -7,7 +7,7 @@
 
 | Type | Next |
 |---|---|
-| TEST | TEST-0324 |
+| TEST | TEST-0326 |
 
 > 💡 TEST IDs are reserved here and defined physically in the test code (see test-strategy.md §4).
 
@@ -210,6 +210,7 @@
 | REQ-002 | SPEC-001 | DES-001 | TEST-0274 | Passed (cargo, 2026-11-29) | CR-168: test Rust `device_name_is_display_safe_or_absent` en `server/src/session.rs` — el nombre que anuncia el servidor (`/proc/sys/kernel/hostname`, `COMPUTERNAME` o `HOSTNAME`) es no vacío, ≤ 64 caracteres, sin controles y sin blancos de borde, o el campo se omite |
 | REQ-002 | SPEC-002 | DES-002 | TEST-0269 | Passed (JVM, 2026-11-29) | CR-166: tarjeta de conexión guardada con nombre + IP — `SavedDeviceLabelTest` sobre `savedDeviceLabel`: sin nombre persistido usa la etiqueta del servidor (también con blancos) y con nombre guardado lo respeta, de modo que la tarjeta nunca queda solo con la dirección. El render real de la tarjeta se verifica en el teléfono |
 | REQ-002 | SPEC-002 | DES-002 | TEST-0268 | Passed (JVM Robolectric, 2026-11-29) | CR-165: acción Done del IME en el overlay del teclado — `KeyboardDoneBehaviorTest` infla `fragment_session.xml`, abre el overlay con una demanda de `keyboard_request` y comprueba que Done NO envía `keyboard_input` y deja el panel visible con el texto intacto, que «Aceptar» envía `confirm` y que «Cancelar» envía `cancel`. El IME real en un teléfono (ocultar/mostrar el teclado del sistema) queda para el banco físico |
+| REQ-002 | SPEC-002 | DES-002 | TEST-0325 | Passed (JVM Robolectric, 2026-12-16) | Overlay de teclado (CR-044/CR-165): `KeyboardOverlayEchoTest` — al abrir, el campo recibe el foco y se aplican texto y techo; el eco de `keyboard_request` con el mismo texto/techo no reasigna filtros ni pierde el foco. El arreglo difiere la petición del IME hasta después de pedir el foco para evitar que Gboard se muestre sin sesión de entrada; la escritura real en el teléfono se comprobó en vivo |
 | REQ-006 | SPEC-002 | DES-002 | TEST-0267 | Passed (JVM, 2026-11-29) | CR-165: `DeviceSendGateTest` — la decisión pura solo deja encender el interruptor con el hardware presente; NFC/micrófono/cámara ausentes producen aviso y apagado, y el mismo dispositivo con hardware presente se enciende. La consulta real a `PackageManager` y el toast se verifican en el teléfono |
 | REQ-006 | SPEC-002 | DES-002 | TEST-0265 | Passed (JVM, 2026-11-29) | CR-158: visibilidad del monitor de espera del slider de métricas. Test JVM `MetricsSliderVisibilityTest` (7 casos sobre `sheetTarget`): con transmisión manda la hoja (o `HIDDEN` con el slider apagado); sin cuadros pero con la sesión viva se conserva el modo vigente (`SHEET`/`WAITING`/`HIDDEN`) y NO se abre el monitor; la pérdida de sesión desde la hoja devuelve `null` (margen anti-parpadeo de 2 500 ms) y desde `HIDDEN`/`WAITING` abre el monitor al momento. La animación/tiempo real del retardo se verifica en banco (sin adb en el entorno) |
 | REQ-006 | SPEC-006 | DES-004 | TEST-093 | Draft | CR-034: Test Rust `camera_frame_round_trips_and_rejects_bad_geometry` (core) — ida y vuelta, rechazo de dimensiones distintas de 320x240, datos vacíos o campos faltantes |
