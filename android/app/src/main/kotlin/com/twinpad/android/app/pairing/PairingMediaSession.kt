@@ -6,6 +6,7 @@ import com.twinpad.android.app.core.PairingStateMachine
 import com.twinpad.android.app.core.PairingUiState
 import com.twinpad.android.app.stream.H264MediaClient
 import com.twinpad.android.app.stream.H264SurfaceDecoder
+import com.twinpad.android.app.stream.KeyframeRequestPolicy
 import com.twinpad.android.app.stream.MediaClient
 import com.twinpad.android.app.stream.MediaReconnectSchedule
 import com.twinpad.android.app.stream.StreamState
@@ -57,6 +58,7 @@ internal class PairingMediaSession(
 
     private val accessUnits = Channel<PendingAccessUnit>(capacity = ACCESS_UNIT_CHANNEL_CAPACITY)
     private val generation = AtomicLong(0)
+    private val keyframeRequests = KeyframeRequestPolicy()
 
     @Volatile
     private var client: MediaClient? = null
@@ -196,9 +198,13 @@ internal class PairingMediaSession(
     ): H264SurfaceDecoder? {
         val newDecoder =
             runCatching {
-                H264SurfaceDecoder(connection.output) { frameNumber ->
-                    onFramePresented(connectionGeneration, frameNumber, connection.frameSize)
-                }
+                H264SurfaceDecoder(
+                    surface = connection.output,
+                    onFramePresented = { frameNumber ->
+                        onFramePresented(connectionGeneration, frameNumber, connection.frameSize)
+                    },
+                    onIdrNeeded = { requestKeyframe(connectionGeneration) },
+                )
             }.getOrNull() ?: return null
         // CR-029: sin frameRate del wire; el decoder usa el metadata real.
         return runCatching {
@@ -292,7 +298,10 @@ internal class PairingMediaSession(
             // válidas (§5) y se presentan; las posteriores se descartan
             // hasta el IDR. El doble clear+reset anterior reiniciaba el
             // codec dos veces por hueco y congelaba ~333 ms extra.
-            if (!unit.idr) return
+            if (!unit.idr) {
+                requestKeyframe(connectionGeneration)
+                return
+            }
         }
         enqueueAccessUnit(unit, output, connectionGeneration, outputDecoder)
     }
@@ -326,6 +335,16 @@ internal class PairingMediaSession(
     private fun renegotiateStream(connectionGeneration: Long) {
         if (connectionGeneration != generation.get()) return
         network.send(dependencies.renegotiateVideoConfigLine())
+    }
+
+    /** CR-225: pide una IDR al host cuando el decoder queda a la espera de
+     * una (hueco §14 o desbordamiento), con un máximo de un pedido por
+     * segundo (KeyframeRequestPolicy, TEST-0335). Reutiliza la secuencia
+     * `video_config` vigente + `video_force_idr` del servidor (CR-030/CR-051). */
+    private fun requestKeyframe(connectionGeneration: Long) {
+        if (connectionGeneration != generation.get()) return
+        if (!keyframeRequests.shouldRequest(SystemClock.elapsedRealtime())) return
+        renegotiateStream(connectionGeneration)
     }
 
     private fun onClientClosed(connectionGeneration: Long) {

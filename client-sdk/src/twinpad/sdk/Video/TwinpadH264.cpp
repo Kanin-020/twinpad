@@ -32,6 +32,10 @@ constexpr float kFrameRate = 60.0f;
 // un segundo a 60 fps.
 constexpr int kIntraPeriod = 60;
 
+// CR-225: IDR de respaldo del backend por hardware. Coincide con el GOP que
+// se declara al backend (`fps * 2` = 120 frames a 60 fps).
+constexpr int64_t kHardwareIntraPeriodFrames = 120;
+
 // Slice único = un solo hilo de codificación, y a 1080p eso deja el panel en
 // una fracción de la tasa que pide SPEC-003. Cuatro slices con
 // `iMultipleThreadIdc` paralelizan el encoder en CPU (el mismo ajuste del
@@ -289,9 +293,16 @@ bool H264Encoder::encode(const uint8_t* rgba, uint32_t width, uint32_t height,
         std::vector<uint8_t>& planes = nv12 ? mNv12 : mI420;
         const uint8_t* planeU = planes.data() + lumaSize;
         const uint8_t* planeV = nv12 ? nullptr : planeU + chromaSize;
+        // CR-225: algunos backends (AMF) ignoran `gop_size` y no emiten IDR
+        // periódicas. La app descarta P-frames hasta una IDR tras un hueco
+        // o desbordamiento del backlog; sin esta IDR de respaldo la imagen
+        // queda congelada hasta reconectar. Mismo periodo que el GOP
+        // declarado al backend (`fps * 2` = 120 frames a 60 fps).
+        const bool periodicIdr = mFrameIndex > 0 &&
+            (mFrameIndex % kHardwareIntraPeriodFrames) == 0;
         if (!mImpl->hardware->Encode(planes.data(), planeU, planeV,
                 static_cast<int>(mWidth), static_cast<int>(mHeight), mFrameIndex,
-                forceIdr, annexB)) {
+                forceIdr || periodicIdr, annexB)) {
             // Frame almacenado en el pipeline del encoder o error del backend:
             // no hay AU en este frame (el siguiente la trae).
             return false;

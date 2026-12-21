@@ -41,6 +41,8 @@ private const val BACKLOG_MAX_UNITS = 8
 class H264SurfaceDecoder(
     private val surface: Surface,
     private val onFramePresented: (Long) -> Unit,
+    /** CR-225: la sesión pide una IDR cuando el decoder entra en espera. */
+    private val onIdrNeeded: () -> Unit = {},
 ) : AutoCloseable {
     private val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     private val released = AtomicBoolean(false)
@@ -114,6 +116,9 @@ class H264SurfaceDecoder(
             // sigue a cargo del gate de abajo (§5: hasta IDR).
             lastReceivedFrameNumber = unit.frameNumber
             lastQueuedFrameNumber = null
+            // CR-225: sin pedir IDR al host la imagen queda congelada
+            // hasta la próxima IDR periódica (AMF podía no emitirla).
+            onIdrNeeded()
         }
         if (waitingForIdr && !unit.idr) {
             // Gate §5: hasta IDR, descarte pasivo (sin tocar el codec).
@@ -195,6 +200,8 @@ class H264SurfaceDecoder(
         frameNumbersByTimestamp.clear()
         lastArrivalNs = 0L
         lastPresentNs = 0L
+        // CR-225: tras el flush el decoder solo sale con una IDR.
+        onIdrNeeded()
     }
 
     private fun drainOutput() {

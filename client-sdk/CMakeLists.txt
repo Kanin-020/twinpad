@@ -117,6 +117,18 @@ endif()
 
 if(WIN32)
     target_link_libraries(twinpad-client PUBLIC ws2_32)
+    if(MSVC)
+        # FFmpeg estático (vcpkg `x64-windows-static`) referencia APIs del
+        # sistema y libvpl para su backend QSV; sin esto el ejecutable final
+        # falla al enlazar con símbolos MFX/BCrypt/IID_IMF* (CR-224).
+        target_link_libraries(twinpad-client PRIVATE
+            advapi32 bcrypt mfuuid ole32 strmiids user32)
+        find_library(TWINPAD_VPL_LIBRARY NAMES vpl
+            HINTS ${FFMPEG_ROOT} ENV FFMPEG_ROOT PATH_SUFFIXES lib)
+        if(TWINPAD_VPL_LIBRARY)
+            target_link_libraries(twinpad-client PRIVATE "${TWINPAD_VPL_LIBRARY}")
+        endif()
+    endif()
 endif()
 
 if(TWINPAD_CLIENT_BUILD_TESTS)

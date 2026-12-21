@@ -12,6 +12,11 @@
 //! La emisión va por la sesión NDJSON (SPEC-001 §4.2) como `host_metrics`
 //! de `core::game`, atómica bajo el mismo lock de línea que ping/video.
 
+// Excepción declarada de ENG §4/§13 para Windows (CR-224): `GetSystemTimes`,
+// `GlobalMemoryStatusEx` y los contadores PDH de GPU son la frontera FFI.
+#![cfg_attr(windows, allow(unsafe_code))]
+#![cfg_attr(windows, allow(dead_code))]
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -195,10 +200,346 @@ fn read_vram() -> Option<(u32, u32)> {
     read_vram_from_paths(&paths)
 }
 
+#[cfg(not(windows))]
 fn read_cpu_stat() -> Option<(u64, u64)> {
     let stat = std::fs::read_to_string("/proc/stat").ok()?;
     let first = stat.lines().next()?.to_owned();
     parse_cpu_stat(&first)
+}
+
+/// CPU en Windows (CR-224): `GetSystemTimes` devuelve tiempos acumulados en
+/// unidades de 100 ns (idle, kernel con idle incluido y user). Se normaliza a
+/// `(busy, total)` con la misma semántica que `/proc/stat`.
+#[cfg(windows)]
+fn read_cpu_stat() -> Option<(u64, u64)> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::GetSystemTimes;
+
+    let mut idle = FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
+    let mut kernel = idle;
+    let mut user = idle;
+    // SAFETY: los tres punteros apuntan a variables locales válidas; la API
+    // rellena los FILETIME y devuelve 0 solo si falla.
+    if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
+        return None;
+    }
+    let ticks =
+        |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    let total = ticks(kernel).checked_add(ticks(user))?;
+    if total == 0 {
+        return None;
+    }
+    let idle = ticks(idle).min(total);
+    Some((total - idle, total))
+}
+
+/// RAM del host según plataforma (CR-224): `/proc/meminfo` en Linux y
+/// `GlobalMemoryStatusEx` en Windows.
+#[cfg(not(windows))]
+fn read_ram() -> Option<(u32, u32)> {
+    let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
+    parse_meminfo(&meminfo)
+}
+
+/// RAM en Windows: total físico y disponible de `GlobalMemoryStatusEx`;
+/// `used = total − available` en MiB redondeados.
+#[cfg(windows)]
+fn read_ram() -> Option<(u32, u32)> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `status` es una estructura local inicializada con `dwLength`
+    // correcto; la API la rellena y devuelve 0 solo si falla.
+    if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 || status.ullTotalPhys == 0 {
+        return None;
+    }
+    let mib =
+        |bytes: u64| ((bytes + BYTES_PER_MIB / 2) / BYTES_PER_MIB).min(u64::from(u32::MAX)) as u32;
+    let total = mib(status.ullTotalPhys);
+    let used = mib(status.ullTotalPhys.saturating_sub(status.ullAvailPhys)).min(total);
+    (total > 0).then_some((used, total))
+}
+
+/// Contador PDH de uso de GPU en Windows (CR-224): abre la consulta
+/// `\GPU Engine(*)\Utilization Percentage` y toma el máximo por motor (la
+/// misma semántica que el Administrador de tareas); `None` si PDH no expone
+/// el contador o todavía no hay dos muestras.
+#[cfg(windows)]
+mod gpu_windows {
+    use super::BYTES_PER_MIB;
+    use windows_sys::Win32::System::Performance::{
+        PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE,
+        PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA, PdhAddEnglishCounterW, PdhCloseQuery,
+        PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhOpenQueryW,
+    };
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_QWORD, RegCloseKey, RegEnumKeyExW,
+        RegOpenKeyExW, RegQueryValueExW,
+    };
+
+    const GPU_ENGINE_COUNTER: &str = r"\GPU Engine(*)\Utilization Percentage";
+    const GPU_VRAM_COUNTER: &str = r"\GPU Adapter Memory(*)\Dedicated Usage";
+    const DISPLAY_CLASS_KEY: &str =
+        r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+
+    pub struct GpuSampler {
+        query: PDH_HQUERY,
+        engine_counter: PDH_HCOUNTER,
+        vram_counter: PDH_HCOUNTER,
+        primed: bool,
+        vram_total_mb: Option<u32>,
+    }
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// Lee un valor QWORD/DWORD del Registro en el subkey indicado.
+    fn registry_u64(key: HKEY, name: &str) -> Option<u64> {
+        let name = wide(name);
+        let mut value_type: u32 = 0;
+        let mut data = [0u8; 8];
+        let mut size = data.len() as u32;
+        // SAFETY: `key` está abierto; `name` es UTF-16 NUL; `data` tiene 8
+        // bytes y `size` declara ese tamaño.
+        let status = unsafe {
+            RegQueryValueExW(
+                key,
+                name.as_ptr(),
+                std::ptr::null(),
+                &mut value_type,
+                data.as_mut_ptr(),
+                &mut size,
+            )
+        };
+        if status != 0 {
+            return None;
+        }
+        match (value_type, size) {
+            (REG_QWORD, 8) => Some(u64::from_le_bytes(data)),
+            (REG_DWORD, 4) => Some(u64::from(u32::from_le_bytes([
+                data[0], data[1], data[2], data[3],
+            ]))),
+            _ => None,
+        }
+    }
+
+    /// VRAM total del adaptador con más memoria dedicada según el Registro
+    /// del driver de pantalla (`HardwareInformation.qwMemorySize`). Es
+    /// best-effort: `None` si no hay adaptador con ese valor.
+    fn read_vram_total_mb() -> Option<u32> {
+        let class = wide(DISPLAY_CLASS_KEY);
+        let mut root: HKEY = std::ptr::null_mut();
+        // SAFETY: ruta UTF-16 NUL y salida `root` local.
+        if unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, class.as_ptr(), 0, KEY_READ, &mut root) } != 0
+        {
+            return None;
+        }
+        let mut max_bytes = 0u64;
+        let mut index = 0u32;
+        loop {
+            let mut name = [0u16; 256];
+            let mut name_len = name.len() as u32;
+            // SAFETY: `root` abierto; buffer de nombre y longitud válidos.
+            let status = unsafe {
+                RegEnumKeyExW(
+                    root,
+                    index,
+                    name.as_mut_ptr(),
+                    &mut name_len,
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            };
+            if status != 0 {
+                break;
+            }
+            index += 1;
+            let subkey_name = String::from_utf16_lossy(&name[..name_len as usize]);
+            let path = wide(&format!("{DISPLAY_CLASS_KEY}\\{subkey_name}"));
+            let mut subkey: HKEY = std::ptr::null_mut();
+            // SAFETY: ruta UTF-16 NUL y salida local; se cierra abajo.
+            if unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.as_ptr(), 0, KEY_READ, &mut subkey) }
+                != 0
+            {
+                continue;
+            }
+            let bytes = registry_u64(subkey, "HardwareInformation.qwMemorySize")
+                .or_else(|| registry_u64(subkey, "HardwareInformation.MemorySize"));
+            // SAFETY: `subkey` se abrió arriba y no se usa tras cerrar.
+            unsafe { RegCloseKey(subkey) };
+            if let Some(bytes) = bytes {
+                max_bytes = max_bytes.max(bytes);
+            }
+        }
+        // SAFETY: `root` se abrió arriba y no se usa tras cerrar.
+        unsafe { RegCloseKey(root) };
+        let mib = (max_bytes / BYTES_PER_MIB).min(u64::from(u32::MAX)) as u32;
+        (mib > 0).then_some(mib)
+    }
+
+    impl GpuSampler {
+        pub fn new() -> Self {
+            let mut query: PDH_HQUERY = std::ptr::null_mut();
+            // SAFETY: `query` es una variable local válida; fuente de datos
+            // nula = equipo local.
+            if unsafe { PdhOpenQueryW(std::ptr::null(), 0, &mut query) } != 0 {
+                return Self {
+                    query: std::ptr::null_mut(),
+                    engine_counter: std::ptr::null_mut(),
+                    vram_counter: std::ptr::null_mut(),
+                    primed: false,
+                    vram_total_mb: None,
+                };
+            }
+            let add = |path_text: &str| -> PDH_HCOUNTER {
+                let path = wide(path_text);
+                let mut counter: PDH_HCOUNTER = std::ptr::null_mut();
+                // SAFETY: `path` es UTF-16 NUL, `counter` es local y la
+                // consulta está abierta.
+                let status =
+                    unsafe { PdhAddEnglishCounterW(query, path.as_ptr(), 0, &mut counter) };
+                if status == 0 {
+                    counter
+                } else {
+                    std::ptr::null_mut()
+                }
+            };
+            let engine_counter = add(GPU_ENGINE_COUNTER);
+            let vram_counter = add(GPU_VRAM_COUNTER);
+            if engine_counter.is_null() && vram_counter.is_null() {
+                // SAFETY: `query` se abrió arriba y ya no se usará.
+                unsafe { PdhCloseQuery(query) };
+                return Self {
+                    query: std::ptr::null_mut(),
+                    engine_counter: std::ptr::null_mut(),
+                    vram_counter: std::ptr::null_mut(),
+                    primed: false,
+                    vram_total_mb: None,
+                };
+            }
+            // Primera recogida: PDH necesita dos muestras para calcular tasas.
+            // SAFETY: `query` es un handle abierto válido.
+            let _ = unsafe { PdhCollectQueryData(query) };
+            Self {
+                query,
+                engine_counter,
+                vram_counter,
+                primed: false,
+                vram_total_mb: read_vram_total_mb(),
+            }
+        }
+
+        fn is_open(&self) -> bool {
+            !self.query.is_null()
+        }
+
+        /// Máximo de un contador de instancias múltiples (array) ya recogido.
+        fn max_counter(counter: PDH_HCOUNTER) -> Option<f64> {
+            if counter.is_null() {
+                return None;
+            }
+            let mut buffer_size: u32 = 0;
+            let mut item_count: u32 = 0;
+            // SAFETY: primera llamada con buffer nulo para consultar tamaño;
+            // los punteros de salida son variables locales válidas.
+            let status = unsafe {
+                PdhGetFormattedCounterArrayW(
+                    counter,
+                    PDH_FMT_DOUBLE,
+                    &mut buffer_size,
+                    &mut item_count,
+                    std::ptr::null_mut(),
+                )
+            };
+            if status != PDH_MORE_DATA || buffer_size == 0 || item_count == 0 {
+                return None;
+            }
+            // Buffer alineado a 8 bytes para PDH_FMT_COUNTERVALUE_ITEM_W.
+            let mut aligned = vec![0u64; (buffer_size as usize).div_ceil(8)];
+            let mut items = item_count;
+            // SAFETY: `aligned` tiene al menos `buffer_size` bytes y la API
+            // escribe como máximo ese tamaño; `counter` sigue abierto.
+            let status = unsafe {
+                PdhGetFormattedCounterArrayW(
+                    counter,
+                    PDH_FMT_DOUBLE,
+                    &mut buffer_size,
+                    &mut items,
+                    aligned.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W,
+                )
+            };
+            if status != 0 || items == 0 {
+                return None;
+            }
+            // SAFETY: la API rellenó `items` elementos válidos en `aligned`.
+            let values = unsafe {
+                std::slice::from_raw_parts(
+                    aligned.as_ptr() as *const PDH_FMT_COUNTERVALUE_ITEM_W,
+                    items as usize,
+                )
+            };
+            let mut max = 0.0f64;
+            let mut valid = false;
+            for item in values {
+                let cstatus = item.FmtValue.CStatus;
+                if cstatus != PDH_CSTATUS_VALID_DATA && cstatus != PDH_CSTATUS_NEW_DATA {
+                    continue;
+                }
+                // SAFETY: el formato pedido es PDH_FMT_DOUBLE, así que la
+                // unión contiene `doubleValue`.
+                let value = unsafe { item.FmtValue.Anonymous.doubleValue };
+                if value.is_finite() {
+                    valid = true;
+                    max = max.max(value);
+                }
+            }
+            valid.then_some(max)
+        }
+
+        /// Muestra GPU % (PDH) y VRAM usada/total en MiB (PDH dedicado +
+        /// Registro del driver; CR-225). Cualquiera de las dos puede faltar.
+        pub fn sample(&mut self) -> (Option<u8>, Option<(u32, u32)>) {
+            if !self.is_open() {
+                return (None, None);
+            }
+            // SAFETY: `query` es un handle abierto válido.
+            if unsafe { PdhCollectQueryData(self.query) } != 0 {
+                return (None, None);
+            }
+            let vram = self.vram_total_mb.and_then(|total| {
+                Self::max_counter(self.vram_counter).map(|used_bytes| {
+                    let used_mb = ((used_bytes / BYTES_PER_MIB as f64).round())
+                        .min(f64::from(u32::MAX)) as u32;
+                    (used_mb.min(total), total)
+                })
+            });
+            if !self.primed {
+                self.primed = true;
+                return (None, vram);
+            }
+            let gpu = Self::max_counter(self.engine_counter)
+                .map(|max| max.round().clamp(0.0, f64::from(u8::MAX)) as u8);
+            (gpu, vram)
+        }
+    }
+
+    impl Drop for GpuSampler {
+        fn drop(&mut self) {
+            if !self.query.is_null() {
+                // SAFETY: `query` se abrió en `new` y se cierra una sola vez.
+                unsafe { PdhCloseQuery(self.query) };
+            }
+        }
+    }
 }
 
 fn cpu_percent(prev: (u64, u64), now: (u64, u64)) -> Option<u8> {
@@ -301,11 +642,17 @@ const HWMON_ROOT: &str = "/sys/class/hwmon";
 /// Muestreos del host con el previo de CPU a mano (CR-076 v2).
 pub struct HostMetricsSampler {
     prev: Option<(u64, u64)>,
+    #[cfg(windows)]
+    gpu: gpu_windows::GpuSampler,
 }
 
 impl HostMetricsSampler {
     pub fn new() -> Self {
-        Self { prev: None }
+        Self {
+            prev: None,
+            #[cfg(windows)]
+            gpu: gpu_windows::GpuSampler::new(),
+        }
     }
 
     /// Muestrea el host ahora; `None` en el primer muestreo (el delta
@@ -319,14 +666,17 @@ impl HostMetricsSampler {
         let now = read_cpu_stat()?;
         let cpu_percent = self.prev.and_then(|prev| cpu_percent(prev, now));
         self.prev = Some(now);
-        let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
-        let (ram_used_mb, ram_total_mb) = parse_meminfo(&meminfo)?;
+        let (ram_used_mb, ram_total_mb) = read_ram()?;
         cpu_percent.map(|cpu_percent| {
-            let hwmon = read_hwmon();
-            let vram = read_vram();
+            #[cfg(windows)]
+            let (gpu_percent, vram) = self.gpu.sample();
+            #[cfg(windows)]
+            let hwmon = HwmonReadings::default();
+            #[cfg(not(windows))]
+            let (gpu_percent, hwmon, vram) = (read_gpu_busy(), read_hwmon(), read_vram());
             HostMetrics {
                 cpu_percent,
-                gpu_percent: read_gpu_busy(),
+                gpu_percent,
                 ram_used_mb,
                 ram_total_mb,
                 game_fps: None, // el emisor rellena el fps del juego.
@@ -638,5 +988,31 @@ mod tests {
         // Tercer tick emite también (jiffies nuevos, como arriba).
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert!(sampler.sample().is_some(), "tercer tick: emite");
+    }
+
+    // TEST-0334 (CR-224, SPEC-010 W11/AC-8): en Windows el sampler emite CPU,
+    // RAM y línea `host_metrics` válida desde el segundo tick (GetSystemTimes +
+    // GlobalMemoryStatusEx; GPU PDH es best-effort).
+    #[cfg(windows)]
+    #[test]
+    fn windows_sampler_emits_from_the_second_tick() {
+        let mut sampler = HostMetricsSampler::new();
+        assert!(sampler.sample().is_none(), "primer tick: instala previo");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let sample = sampler.sample();
+        assert!(sample.is_some(), "segundo tick: emite");
+        if let Some(second) = sample {
+            assert!(second.cpu_percent <= 100);
+            assert!(second.ram_total_mb > 0);
+            assert!(second.ram_total_mb >= second.ram_used_mb);
+            if let Some(gpu) = second.gpu_percent {
+                assert!(gpu <= 100);
+            }
+            assert!(host_metrics_line(&second).is_some());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        if let Some(third) = sampler.sample() {
+            assert!(third.game_fps.is_none());
+        }
     }
 }

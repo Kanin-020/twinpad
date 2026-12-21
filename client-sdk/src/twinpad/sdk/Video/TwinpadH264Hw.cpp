@@ -524,6 +524,10 @@ static std::unique_ptr<TwinpadHardwareEncoder::Impl> CreateHardwareH264EncoderIm
 			av_dict_set(&options, "usage", "ultralowlatency", 0);
 			av_dict_set(&options, "bf", "0", 0);
 			av_dict_set(&options, "profile", "constrained_baseline", 0);
+			// `video_force_idr` y el primer frame piden un IDR con SPS/PPS: sin
+			// esta opción AMF produce un frame I no-IDR y el contrato del SDK
+			// lo descarta, dejando `mForceIdr` activo para siempre.
+			av_dict_set(&options, "forced_idr", "1", 0);
 		}
 		const int openResult = avcodec_open2(context, codec, &options);
 		const bool optionsAccepted = av_dict_count(options) == 0;
