@@ -69,7 +69,7 @@ target_link_libraries(twinpad-client PRIVATE ${TWINPAD_OPENH264_TARGET})
 set(TWINPAD_FFMPEG_TARGET "")
 if(TWINPAD_CLIENT_HARDWARE_ENCODER)
     if(PkgConfig_FOUND)
-        pkg_check_modules(FFMPEG QUIET IMPORTED_TARGET libavcodec libavutil)
+        pkg_check_modules(FFMPEG QUIET IMPORTED_TARGET libavcodec libavutil libswresample)
     endif()
     if(TARGET PkgConfig::FFMPEG)
         set(TWINPAD_FFMPEG_TARGET PkgConfig::FFMPEG)
@@ -95,13 +95,21 @@ if(TWINPAD_CLIENT_HARDWARE_ENCODER)
             NAMES avutil
             HINTS ${FFMPEG_ROOT} ENV FFMPEG_ROOT
             PATH_SUFFIXES lib lib64)
+        find_library(TWINPAD_SWRESAMPLE_LIBRARY
+            NAMES swresample
+            HINTS ${FFMPEG_ROOT} ENV FFMPEG_ROOT
+            PATH_SUFFIXES lib lib64)
         if(TWINPAD_AVCODEC_INCLUDE_DIR AND TWINPAD_AVUTIL_INCLUDE_DIR
            AND TWINPAD_AVCODEC_LIBRARY AND TWINPAD_AVUTIL_LIBRARY)
+            set(TWINPAD_FFMPEG_LINK_LIBRARIES "${TWINPAD_AVUTIL_LIBRARY}")
+            if(TWINPAD_SWRESAMPLE_LIBRARY)
+                list(INSERT TWINPAD_FFMPEG_LINK_LIBRARIES 0 "${TWINPAD_SWRESAMPLE_LIBRARY}")
+            endif()
             add_library(TwinpadFFmpeg::ffmpeg UNKNOWN IMPORTED)
             set_target_properties(TwinpadFFmpeg::ffmpeg PROPERTIES
                 IMPORTED_LOCATION "${TWINPAD_AVCODEC_LIBRARY}"
                 INTERFACE_INCLUDE_DIRECTORIES "${TWINPAD_AVCODEC_INCLUDE_DIR};${TWINPAD_AVUTIL_INCLUDE_DIR}"
-                INTERFACE_LINK_LIBRARIES "${TWINPAD_AVUTIL_LIBRARY}")
+                INTERFACE_LINK_LIBRARIES "${TWINPAD_FFMPEG_LINK_LIBRARIES}")
             set(TWINPAD_FFMPEG_TARGET TwinpadFFmpeg::ffmpeg)
         endif()
     endif()
