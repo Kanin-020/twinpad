@@ -7,7 +7,7 @@
 
 | Type | Next |
 |---|---|
-| TEST | TEST-0330 |
+| TEST | TEST-0331 |
 
 > 💡 TEST IDs are reserved here and defined physically in the test code (see test-strategy.md §4).
 
@@ -343,6 +343,7 @@
 | REQ-001 | SPEC-010 | DES-005 | TEST-0327 | Partial (manual, Windows, 2026-12-03) | CR-221: bandeja nativa de Windows — el binario arranca, `tray-icon` crea el icono sobre `Shell_NotifyIcon` y el log «Twinpad: bandeja de Windows activa (CR-221, SPEC-010 W12)» confirma la creación con el menú de W1 («Iniciar al arrancar el equipo» y «Mando virtual (DualSense)» deshabilitados; «Abrir interfaz de gestión» y «Detener servidor» habilitados). Pendiente en banco Windows observable: validar apariencia del icono y clics de «Abrir interfaz» y «Detener servidor» (en el banco del agente no hay escritorio observable) |
 | REQ-001 | SPEC-010 | DES-005 | TEST-0328 | Passed (cargo test, Windows, 2026-12-03) | CR-221: rasterizador compartido del icono (`server/src/brand_icon.rs`, `icon_is_opaque_center_and_transparent_corner`) — 64×64, alfa opaco en el centro (lienzo) y transparente en las esquinas (fuera del lienzo redondeado); el icono de la bandeja lo comparten Linux (ARGB32/SNI) y Windows (RGBA/`tray-icon`) |
 | - | - | - | TEST-0329 | Partial (manual, Windows, 2026-12-03) | CR-222: captura de escritorio de la demo por DXGI (`xcap::VideoRecorder`) — `cargo check`, `clippy -D warnings`, `cargo test -p twinpad-capture` y fmt pasan; una ejecución previa del probe obtuvo 10 frames 1280×720 `RGBA`, pero la repetición informó `Dxgi` y terminó los 10 intentos en `ERR Backend` tras ~500 ms cada uno; repetir con escritorio observable |
+| REQ-006 | SPEC-006 §4 / R21 | DES-004 (host) | TEST-0330 | Passed (cargo test, Windows, 2026-12-20) | CR-223: teclado de la PC en Windows — `server/src/pc_keyboard.rs`, test `windows_keyboard_stub_discards_without_panicking`: sin `/dev/uinput` el mensaje es el de Windows, `apply_line` acepta la línea válida (la sesión sigue) y el dispositivo queda ausente (texto descartado); la compilación C++/CMake de los adaptadores queda pendiente de CI |
 
 ## NFR verification
 
@@ -428,6 +429,7 @@
 | CR-170 | SPEC-006 1.37.0 (§7 y R15): el host de Eden Duo consume el táctil del `input_report` sobre la capa táctil de la Segunda pantalla (down/move/up normalizados a la imagen; el lienzo es el panel cuando el teléfono es la única salida); submódulo `integrations/eden-duo`; TEST-0276 | 2026-11-30 | Applied (owner-requested: «El tacctil no está mapeado») |
 | CR-169 | SPEC-006 1.36.0 (§7 y R15): el host de Eden Duo publica siempre la Segunda pantalla (cuña inline o lienzo del mod; nunca la TV) y con el teléfono como única salida el runtime del mod la ve presente y sigue publicando el lienzo; submódulo `integrations/eden-duo`; TEST-0275 | 2026-11-30 | Applied (owner-requested: «Teinpad siempre presenta la pantalla secundaria»; defecto reportado: el teléfono quedaba sin vídeo y el log decía «el juego no publica Segunda pantalla») |
 
+| CR-223 | SPEC-006 1.57.0 (§4, §11 R21, §16): el SDK de integración y los adaptadores Cemu/Dusklight/Eden Duo/RetroArch compilan en Windows sin pkg-config obligatorio (OpenH264/FFmpeg por vcpkg, `OPENH264_ROOT`/`FFMPEG_ROOT` o targets del host), plugin RetroArch `twinpad.dll` con `HAVE_TWINPAD=1`, puente NFC con `MoveFileExA` y teclado de la PC fail-soft sin `uinput`; `compatibility.md` 0.2.15; TEST-0330 | 2026-12-20 | Applied (owner-requested: «obtengas todos los cambios de la rama main en windows y añadas compatibilidad completa a cemu dusklight eden-duo y retroarch para windows») |
 | CR-222 | ENG 0.1.2 (§2/§11): dependencias de plataforma del crate de demo `capture/` por target (portal PipeWire solo Linux; DXGI de Windows vía `xcap::VideoRecorder`); TEST-0329 | 2026-12-03 | Applied (owner-requested: «Implementa la captura de pantalla para Windows (DXGI) en server/capture») |
 | CR-221 | SPEC-010 0.9.0 (§5 W12 nueva; W1/W7/W11, §7 E10, §9 AC-10) y ENG 0.1.1 (§4/§13): bandeja nativa de Windows (`tray-icon`/`muda`) con el menú de W1, ítems Linux-only deshabilitados, bucle de mensajes Win32 como módulo FFI declarado y rasterizador del icono compartido con Linux; TEST-0327/0328 | 2026-12-03 | Applied (owner-requested: «añade la bandeja nativa de Windows al Servidor PC con su CR») |
 | CR-220 | SPEC-010 0.8.0 (§5 W11, §7 E10, §9 AC-8): el Servidor PC compila y arranca en Windows con bandeja/autoarranque/mando virtual en fail-soft y carpeta de datos `%LOCALAPPDATA%\twinpad`; job `build-windows` de `integrations/cemu` reactivado (macOS sigue fuera de alcance); TEST-0326 | 2026-12-03 | Applied (owner-requested: «soporte completo al proyecto para Windows, empieza con twinpad servidor y cemu») |

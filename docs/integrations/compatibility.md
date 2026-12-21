@@ -10,9 +10,9 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.14 |
+| Versión | 0.2.15 |
 | Estado | Referencia (no normativa) |
-| Última actualización | 2026-12-16 |
+| Última actualización | 2026-12-20 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
 
 ## Matriz
@@ -105,6 +105,8 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   `keyboard_input`).
 
 ## Notas de estado
+
+- **Compilación en Windows (CR-223):** el SDK de integración y los adaptadores de Cemu, Dusklight, Eden Duo y RetroArch son multiplataforma en código y configuración: en Windows descubren OpenH264/FFmpeg por vcpkg o `OPENH264_ROOT`/`FFMPEG_ROOT` (o el target FFmpeg del host, como Eden Duo), el plugin de RetroArch produce `twinpad.dll` con el pegamento activado en `Makefile.win`/`Makefile.msvc` y el puente NFC usa `MoveFileExA`. Los workflows de Windows de Cemu y Dusklight clonan el `client-sdk` e instalan OpenH264/FFmpeg con vcpkg. En el banco del agente no hay MSVC/vcpkg/ninja: la compilación C++/CMake de los adaptadores queda pendiente de CI; el workspace Rust sí pasa `cargo check`/`cargo test` en Windows.
 
 - **Prueba Wii U (2026-12-14):** Cemu con *Nintendo Land* (EUR, `00050000-10102100`, `.wux`) y el teléfono conectado: el juego arranca, el GamePad se publica a ~40 fps (`frame_queued` ≈ 200 por ventana de 5 s), el teléfono muestra la pantalla del juego con los controles y la inercia llega a Cemu. Sin audio: este PC no tiene dispositivo de sonido, así que el sonido de gamepad no se pudo probar.
 - **Táctil:** Cemu, Dusklight y RetroArch DS están en verde; Eden Duo,

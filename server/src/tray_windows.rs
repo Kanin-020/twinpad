@@ -1,5 +1,5 @@
 //! Bandeja nativa de Windows del Servidor PC (SPEC-010 W1/W3/W4/W7/W12,
-//! CR-170).
+//! CR-221).
 //!
 //! Icono de la bandeja del sistema creado con `tray-icon` sobre
 //! `Shell_NotifyIcon` y su menú contextual (`muda`). En Windows el icono exige
@@ -12,7 +12,7 @@
 //! (E10).
 
 // Excepción declarada de ENG §4/§13: este módulo es la frontera FFI de la
-// bandeja Win32 (bucle de mensajes de `tray-icon`), aprobada por CR-170.
+// bandeja Win32 (bucle de mensajes de `tray-icon`), aprobada por CR-221.
 #![allow(unsafe_code)]
 
 use std::sync::Arc;
@@ -73,7 +73,7 @@ pub fn spawn_tray(actions: TrayActions) -> Result<(), String> {
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
         handle_menu_event(&event, &actions);
     })));
-    println!("Twinpad: bandeja de Windows activa (CR-170, SPEC-010 W12).");
+    println!("Twinpad: bandeja de Windows activa (CR-221, SPEC-010 W12).");
     run_message_loop();
     drop(icon);
     Ok(())
@@ -119,7 +119,7 @@ fn handle_menu_event(event: &MenuEvent, actions: &TrayActions) {
     match event.id().as_ref() {
         MENU_OPEN => open_app_window(actions.webui_port),
         MENU_STOP => {
-            println!("Twinpad: parada solicitada desde la bandeja de Windows (CR-170, W4).");
+            println!("Twinpad: parada solicitada desde la bandeja de Windows (CR-221, W4).");
             actions.shutdown.store(true, Ordering::Release);
         }
         MENU_AUTOSTART | MENU_VIRTUAL_PAD => {

@@ -1,8 +1,8 @@
 //! Bandeja del sistema — stub para plataformas sin bandeja nativa
-//! (SPEC-010 W1/W3/W4/W7/W10, CR-061/CR-063/CR-170).
+//! (SPEC-010 W1/W3/W4/W7/W10, CR-061/CR-063/CR-221).
 //!
 //! Linux usa `ksni` (StatusNotifierItem) y Windows la bandeja nativa del
-//! sistema (`tray_windows.rs`, CR-170); macOS no tiene esa superficie, así
+//! sistema (`tray_windows.rs`, CR-221); macOS no tiene esa superficie, así
 //! que el Servidor sigue sin icono (fail-soft W7/E4: el fallo se reporta y
 //! el server sigue vivo con stdout + página HTTP). «Abrir interfaz» (W3)
 //! abre la página en el navegador del sistema, el último escalón de la

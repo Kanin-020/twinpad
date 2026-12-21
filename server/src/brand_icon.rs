@@ -1,4 +1,4 @@
-//! Icono de la app Twinpad rasterizado en código (SPEC-010 W1/W12, CR-170).
+//! Icono de la app Twinpad rasterizado en código (SPEC-010 W1/W12, CR-221).
 //!
 //! Lo comparten las dos bandejas nativas: el StatusNotifierItem de Linux
 //! (`ksni`, ARGB32) y la bandeja del sistema de Windows (`tray-icon`, RGBA).
@@ -136,7 +136,7 @@ pub fn rgba() -> (u32, u32, Vec<u8>) {
 mod tests {
     use super::*;
 
-    // TEST-0277 — verifies CR-170 (SPEC-010 W12): el rasterizador compartido
+    // TEST-0328 — verifies CR-221 (SPEC-010 W12): el rasterizador compartido
     // produce un icono de 64x64 opaco en el centro (lienzo blanco) y
     // transparente en la esquina (fuera del lienzo redondeado).
     #[test]

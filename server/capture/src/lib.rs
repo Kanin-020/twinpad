@@ -18,7 +18,7 @@
 //! modo screenshot (degradación R3 de SPEC-003).
 //!
 //! En Windows la captura continua usa DXGI Desktop Duplication a través de
-//! `xcap::VideoRecorder` (CR-171): frames RGBA nativos del monitor y último
+//! `xcap::VideoRecorder` (CR-222): frames RGBA nativos del monitor y último
 //! frame cacheado cuando DXGI no publica uno nuevo. macOS conserva el
 //! screenshot puntual de `xcap`. El crate es una utilidad de demo: el
 //! Servidor PC no captura (REQ-004, SPEC-003 §1).
@@ -44,7 +44,7 @@ pub enum GrabMode {
     /// Screenshot puntual de `xcap` (Linux sin portal; macOS).
     #[cfg(not(windows))]
     PortalScreenshot,
-    /// Stream continuo por DXGI Desktop Duplication (Windows, CR-171).
+    /// Stream continuo por DXGI Desktop Duplication (Windows, CR-222).
     #[cfg(windows)]
     Dxgi,
 }

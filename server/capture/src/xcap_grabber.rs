@@ -1,4 +1,4 @@
-//! Captura por `xcap` fuera de Windows (CR-171): portal PipeWire en Linux
+//! Captura por `xcap` fuera de Windows (CR-222): portal PipeWire en Linux
 //! (Wayland) y screenshot puntual en Linux/X11 y macOS.
 //!
 //! Windows no usa este módulo: su grabber continuo vive en

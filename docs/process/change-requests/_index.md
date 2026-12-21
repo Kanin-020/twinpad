@@ -4,13 +4,14 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-223 |
-| TEST | TEST-0330 |
+| CR | CR-224 |
+| TEST | TEST-0331 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-223 | Compatibilidad Windows del SDK de integración y de los adaptadores Cemu, Dusklight, Eden Duo y RetroArch | SPEC-006 (§4, §11 R21, §16), `compatibility.md`, `client-sdk`, adaptadores, `server` (teclado), TEST-0330 | Applied (2026-12-20) | Owner + Buffy (agente) | [CR-223-windows-sdk-host-compat.md](CR-223-windows-sdk-host-compat.md) |
 | CR-222 | Captura de escritorio Windows por DXGI en el crate de demo `twinpad-capture` (`xcap::VideoRecorder`), con el portal PipeWire aislado en Linux | ENG §2/§11, TEST-0329 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-222-windows-dxgi-capture.md](CR-222-windows-dxgi-capture.md) |
 | CR-221 | Bandeja nativa de Windows del Servidor PC (`tray-icon`), con la excepción FFI del bucle de mensajes declarada en ENG §4 | SPEC-010 (W12, W1/W7/W11, E10, AC-10), ENG §4/§13, TEST-0327/0328 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-221-windows-tray.md](CR-221-windows-tray.md) |
 | CR-220 | Servidor PC en Windows: compila y arranca con superficies Linux-only fail-soft; CI Windows de Cemu reactivado | SPEC-010 (W11, E10, AC-8), `integrations/cemu/.github/workflows/build.yml`, TEST-0326 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-220-server-windows-support.md](CR-220-server-windows-support.md) |
@@ -136,6 +137,7 @@
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-223 | Compatibilidad Windows del SDK de integración y de los adaptadores Cemu, Dusklight, Eden Duo y RetroArch | SPEC-006 (§4, §11 R21, §16), `compatibility.md`, `client-sdk`, adaptadores, `server` (teclado), TEST-0330 | Applied (2026-12-20) | Owner + Buffy (agente) | [CR-223-windows-sdk-host-compat.md](CR-223-windows-sdk-host-compat.md) |
 | CR-156 | Android: resolución nativa y HUD FPS apagado por defecto | SPEC-002 1.22.0 (R17/R18), código Android, TEST-069/0151 | Applied (2026-11-29) | Product owner + Buffy (agente) | [CR-156-android-default-native-resolution-and-fps-off.md](CR-156-android-default-native-resolution-and-fps-off.md) |
 | CR-155 | Servidor en 0.12.0 (Cargo workspace) y sellado de versión desde el tag en el workflow de release (`scripts/stamp-version.py`) | `Cargo.toml`, `Cargo.lock`, `.github/workflows/release.yml`, `scripts/stamp-version.py` | Applied (2026-11-28) | Buffy (agente) | [CR-155-release-version-stamping.md](CR-155-release-version-stamping.md) |
 | CR-154 | Servidor PC: página local como dashboard compacto de dos zonas (vinculación / estado / controles), sin columna única ni scroll en escritorio | DES-005 0.6.0 (§1), `server/ui/index.html`, `server/ui/styles.css` | Applied (2026-11-28); revisión visual en webview pendiente | Buffy (agente) | [CR-154-server-dashboard-layout.md](CR-154-server-dashboard-layout.md) |

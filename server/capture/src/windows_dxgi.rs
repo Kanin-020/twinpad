@@ -1,5 +1,5 @@
 //! Captura continua de escritorio en Windows por DXGI Desktop Duplication
-//! (CR-171).
+//! (CR-222).
 //!
 //! `xcap::VideoRecorder` usa `IDXGIOutput1::DuplicateOutput` en Windows y
 //! entrega frames RGBA del monitor. DXGI solo publica un frame cuando la

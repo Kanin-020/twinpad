@@ -9,7 +9,7 @@
 //! con listener real, entropía del SO y QR en stdout (REQ-001 AC-1/2).
 
 pub mod autostart;
-/// Icono de marca compartido por las bandejas de Linux y Windows (CR-170).
+/// Icono de marca compartido por las bandejas de Linux y Windows (CR-221).
 pub mod brand_icon;
 /// SPEC-012: el canal SPP habla con BlueZ por D-Bus del sistema (solo
 /// Linux). Fuera de Linux no hay BlueZ y el módulo cede a un stub: el QR
@@ -39,7 +39,7 @@ pub mod session;
 pub mod tokens;
 /// SPEC-010 W1: la bandeja es un StatusNotifierItem (`ksni`) sobre D-Bus
 /// del escritorio Linux. En Windows la bandeja es el icono nativo de la
-/// bandeja del sistema (`tray-icon` sobre Shell_NotifyIcon, CR-170). En
+/// bandeja del sistema (`tray-icon` sobre Shell_NotifyIcon, CR-221). En
 /// macOS no existe ninguno de los dos: el stub mantiene el arranque y abre
 /// la página en el navegador del sistema (W3).
 #[cfg(target_os = "linux")]

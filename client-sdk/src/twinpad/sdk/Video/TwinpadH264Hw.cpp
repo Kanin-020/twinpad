@@ -19,7 +19,9 @@ extern "C"
 }
 #include <wels/codec_api.h>
 
+#if !defined(_WIN32)
 #include <unistd.h>
+#endif
 
 // FFmpeg 4.4 (el de Ubuntu 22.04, base del AppImage) no tiene los nombres
 // AV_PROFILE_* ni AVFrame::flags: allí son FF_PROFILE_* y `key_frame`. El
@@ -36,9 +38,15 @@ extern "C"
 // emulador; la librería los resuelve con lo que da el compilador.
 #if defined(_WIN32)
 #define BOOST_OS_WINDOWS 1
+#define BOOST_OS_MACOS 0
+#define BOOST_OS_LINUX 0
 #elif defined(__APPLE__)
+#define BOOST_OS_WINDOWS 0
 #define BOOST_OS_MACOS 1
+#define BOOST_OS_LINUX 0
 #else
+#define BOOST_OS_WINDOWS 0
+#define BOOST_OS_MACOS 0
 #define BOOST_OS_LINUX 1
 #endif
 

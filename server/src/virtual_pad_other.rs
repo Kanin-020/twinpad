@@ -36,6 +36,9 @@ impl VirtualPad {
     /// No-op: el mando nunca existe en esta plataforma.
     pub fn update(&self, _msg: &InputMsg) {}
 
+    /// No-op: sin mando virtual en esta plataforma no hay táctil que omitir.
+    pub fn update_without_touch(&self, _msg: &InputMsg) {}
+
     /// No-op: el mando nunca existe en esta plataforma.
     pub fn release_all(&self) {}
 
@@ -131,6 +134,15 @@ impl VirtualPadManager {
         if let Ok(slot) = self.pad.lock() {
             if let Some(pad) = slot.as_ref() {
                 pad.update(msg);
+            }
+        }
+    }
+
+    /// Misma ruta que [`Self::update`] con el reporte sin táctil (CR-218).
+    pub fn update_without_touch(&self, msg: &InputMsg) {
+        if let Ok(slot) = self.pad.lock() {
+            if let Some(pad) = slot.as_ref() {
+                pad.update_without_touch(msg);
             }
         }
     }
