@@ -32,6 +32,35 @@ integrations/       forks and plugins: cemu, dusklight, eden-duo, retroarch, dec
 docs/               SDD documentation (start at docs/README.md)
 ```
 
+## Update the integrations
+
+The integrations are submodules, but each one follows the main branch of its
+remote configured in `.gitmodules`. Twinpad ignores submodule pointer changes,
+so the root repository does not need pointer updates in commits.
+
+| Integration | Branch |
+|---|---|
+| Cemu | `main` |
+| Dusklight | `dual-screen-v2` |
+| Decky | `main` |
+| Eden Duo | `main` |
+| RetroArch | `master` |
+
+```bash
+./scripts/common/update-integrations.sh
+```
+
+On Windows:
+
+```bat
+.\scripts\windows\update-integrations
+```
+
+The script fetches, switches each submodule to its branch and only advances with
+`--ff-only`. If there are uncommitted changes, an unpublished local commit or
+diverged history, it stops and discards nothing. It does not update the nested
+submodules of each integration.
+
 ## Build and test
 
 All commands run from the repository root unless stated otherwise.

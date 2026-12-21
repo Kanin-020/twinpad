@@ -22,7 +22,7 @@ The agent **creates the commit directly** in the repository. The expected outcom
 3. **Project gates (workflow §8)**
    - Run the gates defined in `docs/process/workflow.md` §8 (format, linter, tests) over the changed files.
    - The gates cover the root workspace and `android/` only: `./scripts/linux/test.sh` on Linux or `.\scripts\windows\test.cmd` on Windows (`cargo fmt`/`clippy`/`test`, `ktlint`, `detekt`, `testDebugUnitTest`).
-   - The integration submodules (`integrations/cemu`, `integrations/dusklight`, `integrations/decky-twinpad`) are NOT part of the gates: a full CMake build of any of them takes minutes and is only needed when the commit itself changes that submodule's code, not when it bumps its pointer.
+   - The integration submodules (`integrations/cemu`, `integrations/dusklight`, `integrations/decky-twinpad`) are NOT part of the gates: a full CMake build of any of them takes minutes and is only needed when the commit itself changes that submodule's code. The root repo ignores submodule pointer changes; do not bump them in commits. Use `scripts/common/update-integrations.sh` to update local submodules to their configured branch.
    - If a gate fails: do NOT commit. Diagnose (code bug, test bug, SPEC ambiguity) and report it.
 
 4. **Determine the message**

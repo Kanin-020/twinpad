@@ -33,6 +33,36 @@ integrations/       forks y plugins: cemu, dusklight, eden-duo, retroarch, decky
 docs/               documentación SDD (empieza por docs/README.md)
 ```
 
+## Actualizar las integraciones
+
+Las integraciones son submódulos, pero siguen la rama principal de su remoto
+configurada en `.gitmodules`. Twinpad ignora los cambios de puntero de esos
+submódulos, así que no hace falta actualizar referencias en commits del repo
+raíz.
+
+| Integración | Rama |
+|---|---|
+| Cemu | `main` |
+| Dusklight | `dual-screen-v2` |
+| Decky | `main` |
+| Eden Duo | `main` |
+| RetroArch | `master` |
+
+```bash
+./scripts/common/update-integrations.sh
+```
+
+En Windows:
+
+```bat
+.\scripts\windows\update-integrations
+```
+
+El script hace `fetch`, cambia cada submódulo a su rama y solo avanza con
+`--ff-only`. Si hay cambios sin confirmar, un commit local sin publicar o
+historial divergente, se detiene y no descarta nada. No actualiza los submódulos
+anidados de cada integración.
+
 ## Compilar y probar
 
 Todos los comandos se lanzan desde la raíz del repo salvo que se diga otra cosa.

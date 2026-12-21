@@ -1,15 +1,25 @@
 [submodule "integrations/cemu"]
 	path = integrations/cemu
 	url = https://github.com/Kanin-020/Cemu.git
+	branch = main
+	ignore = all
 [submodule "integrations/dusklight"]
 	path = integrations/dusklight
 	url = https://github.com/Kanin-020/dusklight.git
+	branch = dual-screen-v2
+	ignore = all
 [submodule "integrations/decky-twinpad"]
 	path = integrations/decky-twinpad
 	url = https://github.com/Kanin-020/decky-twinpad.git
+	branch = main
+	ignore = all
 [submodule "integrations/eden-duo"]
 	path = integrations/eden-duo
 	url = https://github.com/Kanin-020/eden-duo.git
+	branch = main
+	ignore = all
 [submodule "integrations/retroarch"]
 	path = integrations/retroarch
 	url = https://github.com/Kanin-020/RetroArch.git
+	branch = master
+	ignore = all
