@@ -3,8 +3,8 @@
 # The current server and Cemu are reused and never terminated by this script.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ADB="${ADB:-adb}"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../common" && pwd)/script-common.sh"
+ADB="${ADB:-$(find_adb)}"
 DEVICE_SERIAL="${ANDROID_SERIAL:-}"
 SERVER_PORT="${TWINPAD_SERVER_PORT:-8420}"
 PROXY_PORT="${TWINPAD_E2E_PROXY_PORT:-18420}"
@@ -33,7 +33,7 @@ fi
 mkdir -p "$RESULT_DIR"
 printf '%s\n' "run_id=$RUN_ID" "device=$DEVICE_SERIAL" "server_port=$SERVER_PORT" "proxy_port=$PROXY_PORT" >"$RESULT_DIR/run.txt"
 
-python3 "$ROOT/scripts/device-e2e-proxy.py" \
+python3 "$ROOT/scripts/common/device-e2e-proxy.py" \
     --server-port "$SERVER_PORT" \
     --listen-port "$PROXY_PORT" \
     --metrics "$RESULT_DIR/input-reports.jsonl" \

@@ -8,9 +8,6 @@ rust-version.workspace = true
 [dependencies]
 twinpad-core = { path = "../core" }
 getrandom = "0.3"
-# SO_SNDBUF/TCP_NODELAY del socket de sesión (anti-lag @60fps, 2026-10-10):
-# libc ya era transitiva (zbus); se declara explícita por uso directo.
-libc = "0.2"
 base64 = "0.22"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"
@@ -21,6 +18,14 @@ socket2 = "0.6"
 # CR-057 (SPEC-009): anunciador mDNS/DNS-SD `_twinpad._tcp.local.`. ENG §11:
 # puro Rust, MIT/Apache, mantenido, sin unsafe y sin runtime async.
 mdns-sd = "0.21"
+
+[target.'cfg(unix)'.dependencies]
+# SO_SNDBUF/TCP_NODELAY del socket de sesión (anti-lag @60fps, 2026-10-10) y
+# `uinput` del teclado de la PC (CR-199). libc ya era transitiva (zbus); se
+# declara explícita por uso directo.
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
 # CR-061 (SPEC-010): bandeja StatusNotifierItem de la interfaz local.
 # ENG §11: puro Rust (MIT/Apache), mantenido (tenantsports/ksni); la feature
 # `blocking` trae el API síncrono que encaja con el server std-only.
@@ -32,6 +37,29 @@ zbus = "5"
 # Runtime async mínimo para servir el perfil mientras el resto del Servidor
 # sigue siendo std-only (misma familia `async-io` que arrastra zbus).
 async-io = "2"
+
+[target.'cfg(windows)'.dependencies]
+# CR-221 (SPEC-010 W12): bandeja nativa de Windows. `tray-icon` (MIT/Apache,
+# mantenido por tauri-apps) crea el icono y su menú sobre Shell_NotifyIcon;
+# `windows-sys` (ya en el lock, del mismo mantenedor) aporta el bucle de
+# mensajes Win32 que `tray-icon` exige en el hilo del icono.
+tray-icon = "0.27"
+# CR-228 (SPEC-010 W10/W11): cliente Rust MIT de VIIPER para publicar un
+# DualSense virtual en Windows (servidor VIIPER + usbip-win2, GPL-3.0 aparte).
+viiper-client = "0.10.1"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Performance",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+# CR-229: incrusta el icono de marca y los metadatos de versión en el .exe.
+winresource = "0.1"
 
 [dev-dependencies]
 # Los tests de integración simulan al juego con SDK (AC-2) contra el

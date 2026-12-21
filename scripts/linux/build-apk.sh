@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Compila el APK de Twinpad en la variante indicada.
-# Uso: ./scripts/build-apk.sh [debug|release]   (default: debug)
+# Uso: ./scripts/linux/build-apk.sh [debug|release]   (default: debug)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../common" && pwd)/script-common.sh"
 VARIANT="${1:-debug}"
 
 case "$VARIANT" in

@@ -413,6 +413,24 @@ pub fn render_page(deps: &UiDeps) -> String {
     } else {
         ("Desactivado", "Activar mando virtual", "false")
     };
+    // CR-226/CR-228: ambos backends exponen un DualSense (VID 054C:0CE6);
+    // cambia la dependencia que lo respalda (VIIPER+usbip-win2 en Windows,
+    // /dev/uhid en Linux).
+    let (pad_label_es, pad_label_en, pad_note_es, pad_note_en) = if cfg!(windows) {
+        (
+            "Mando virtual (DualSense):",
+            "Virtual controller (DualSense):",
+            "Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere VIIPER y usbip-win2.",
+            "This PC and Steam see it as a DualSense (VID 054C:0CE6); needs VIIPER and usbip-win2.",
+        )
+    } else {
+        (
+            "Mando virtual (DualSense):",
+            "Virtual controller (DualSense):",
+            "Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere /dev/uhid.",
+            "This PC and Steam see it as a DualSense (VID 054C:0CE6); needs /dev/uhid.",
+        )
+    };
     let qr_svg = qr_svg(&uri)
         .unwrap_or_else(|| "<p>(QR no renderizable; usa el URI copiable de abajo)</p>".to_string());
     let games_list = if games.is_empty() {
@@ -435,6 +453,10 @@ pub fn render_page(deps: &UiDeps) -> String {
         .replace("__AUTOSTART_STATE__", autostart_state)
         .replace("__AUTOSTART_ACTION__", autostart_action)
         .replace("__AUTOSTART_ENABLED__", autostart_flag)
+        .replace("__PAD_LABEL_ES__", pad_label_es)
+        .replace("__PAD_LABEL_EN__", pad_label_en)
+        .replace("__PAD_NOTE_ES__", pad_note_es)
+        .replace("__PAD_NOTE_EN__", pad_note_en)
         .replace("__PAD_STATE__", pad_state)
         .replace("__PAD_ACTION__", pad_action)
         .replace("__PAD_ENABLED__", pad_flag)

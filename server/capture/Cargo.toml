@@ -7,8 +7,12 @@ rust-version.workspace = true
 
 [dependencies]
 # Captura de pantalla multiplataforma (Windows 8.1+, X11, macOS), Apache-2.0.
+# En Windows `video_recorder` usa DXGI Desktop Duplication (CR-171); en
+# Linux/macOS sigue cubriendo el screenshot X11/macOS.
 # Requiere dependencias de sistema en Linux (ver docs/engineering/guidelines.md).
 xcap = "0.9"
+
+[target.'cfg(target_os = "linux")'.dependencies]
 # Stream continuo de escritorio vía portal ScreenCast (Wayland/KDE): la
 # sesión del portal se pide con zbus y PipeWire se conecta por el fd del
 # portal (el node_id del stream solo existe en esa conexión remota).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sella la versión de release en los manifiestos del repositorio.
 
-Uso: ./scripts/stamp-version.py X.Y.Z
+Uso: ./scripts/common/stamp-version.py X.Y.Z
 
 `version` del workspace de Cargo (de la que cuelgan twinpad-server,
 twinpad-core, twinpad-sdk, twinpad-capture y twinpad-config-loader) y
@@ -10,7 +10,7 @@ versión, de modo que el binario del Servidor y el APK de una release
 declaren el número del tag y no uno viejo.
 
 Idempotente: si la versión ya es la pedida no toca ningún archivo.
-Lo invoca el workflow de release (`./scripts/stamp-version.py`), que toma
+Lo invoca el workflow de release (`./scripts/common/stamp-version.py`), que toma
 la versión del tag o del input `version`.
 """
 
@@ -20,7 +20,7 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 CARGO_MANIFEST = ROOT / "Cargo.toml"
 GRADLE_MANIFEST = ROOT / "android" / "app" / "build.gradle.kts"
 LOCK = ROOT / "Cargo.lock"

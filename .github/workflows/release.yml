@@ -43,11 +43,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate manifest and protocol schemas
-        run: python3 scripts/check-compatibility.py
+        run: python3 scripts/common/check-compatibility.py
       - name: Generate release manifest
         env:
           RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 scripts/check-compatibility.py "$RELEASE_VERSION" > compatibility.json
+        run: python3 scripts/common/check-compatibility.py "$RELEASE_VERSION" > compatibility.json
       - uses: actions/upload-artifact@v4
         with:
           name: compatibility
@@ -61,11 +61,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # La versión del tag manda: el APK declara ese versionName/versionCode
-      # aunque el repo se haya quedado atrás (scripts/stamp-version.py).
+      # aunque el repo se haya quedado atrás (scripts/common/stamp-version.py).
       - name: Stamp release version
         env:
           RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 scripts/stamp-version.py "${RELEASE_VERSION#v}"
+        run: python3 scripts/common/stamp-version.py "${RELEASE_VERSION#v}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -99,7 +99,7 @@ jobs:
       - name: Stamp release version
         env:
           RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 scripts/stamp-version.py "${RELEASE_VERSION#v}"
+        run: python3 scripts/common/stamp-version.py "${RELEASE_VERSION#v}"
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Linux build dependencies
         run: |
@@ -157,9 +157,91 @@ jobs:
           path: dist/*.AppImage
           if-no-files-found: error
 
+  server-windows:
+    name: Build Twinpad server (Windows x64)
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # El binario declara la misma versión que el tag (como el AppImage).
+      - name: Stamp release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        shell: bash
+        run: python scripts/common/stamp-version.py "${RELEASE_VERSION#v}"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build server
+        run: cargo build --locked --release -p twinpad-server
+      - name: Sign server (optional, CR-230)
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64)) {
+            Write-Host "WINDOWS_CERTIFICATE_BASE64 no configurado; se omite la firma Authenticode."
+            exit 0
+          }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "Falta el secreto WINDOWS_CERTIFICATE_PASSWORD para firmar twinpad-server.exe."
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "twinpad-signing.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match '\\x64\\' } |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) {
+              throw "No se encontro signtool.exe en Windows Kits 10."
+            }
+            & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD target/release/twinpad-server.exe
+            if ($LASTEXITCODE -ne 0) {
+              throw "signtool.exe termino con codigo $LASTEXITCODE."
+            }
+            $sig = Get-AuthenticodeSignature target/release/twinpad-server.exe
+            if ($sig.Status -ne "Valid") {
+              throw "La firma de twinpad-server.exe no es valida: $($sig.Status) $($sig.StatusMessage)"
+            }
+            Write-Host "twinpad-server.exe firmado como: $($sig.SignerCertificate.Subject)"
+          } finally {
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Download VIIPER server
+        shell: pwsh
+        run: |
+          $url = "https://github.com/Alia5/VIIPER/releases/download/v0.10.1/viiper-windows-amd64.exe"
+          $out = "viiper.exe"
+          Invoke-WebRequest -Uri $url -OutFile $out
+          $hash = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "813509c17016934e0ed9349c4ff03ab1ad8ba23503aa8c3a9c1b4120f4abdd7f") {
+            throw "SHA-256 inesperado para VIIPER: $hash"
+          }
+      - name: Package server as zip
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          $zip = "twinpad-server-$($env:RELEASE_VERSION.TrimStart('v'))-windows-x64.zip"
+          $stage = Join-Path $env:RUNNER_TEMP "twinpad-server-windows"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item target/release/twinpad-server.exe $stage
+          Copy-Item viiper.exe $stage
+          Copy-Item scripts/windows/install-viiper.ps1 $stage
+          Copy-Item scripts/windows/install-viiper.cmd $stage
+          Copy-Item scripts/windows/LEEME-Windows.txt $stage
+          Copy-Item scripts/windows/VIIPER-LICENSE.txt $stage
+          Copy-Item scripts/windows/VIIPER-CLIENT-LICENSE.txt $stage
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twinpad-server-windows
+          path: twinpad-server-*-windows-x64.zip
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
-    needs: [validate, compatibility, android, server]
+    needs: [validate, compatibility, android, server, server-windows]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

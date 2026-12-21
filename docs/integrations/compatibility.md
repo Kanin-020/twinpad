@@ -10,16 +10,16 @@
 | | |
 |---|---|
 | Documento | Compatibilidad por integración |
-| Versión | 0.2.14 |
+| Versión | 0.2.16 |
 | Estado | Referencia (no normativa) |
-| Última actualización | 2026-12-16 |
+| Última actualización | 2026-12-21 |
 | Fuente | Código de los adaptadores y documentación vigente del repo |
 
 ## Matriz
 
 | Función | Cemu (Wii U) | RetroArch (Wii U) | Dusklight (Wii/GC) | Eden Duo (Switch) | RetroArch (DS) | RetroArch (3DS) |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Táctil** | 🟢 | 🟡 | 🟢 | 🟡 | 🟢 | 🟢 |
+| **Táctil** | 🟢 | 🟡 | 🟢 | 🟡 | 🟢 | 🟡 |
 | Transmisión de vídeo | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 | 🟢 |
 | Sonido de gamepad | 🟢 | ❌ | ❌ | ❌ | ❌ | ❌ |
 | NFC | 🟡 | 🔴 | ❌ | 🔴 | ❌ | 🟡 |
@@ -106,10 +106,17 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
 
 ## Notas de estado
 
+- **Compilación en Windows (CR-223):** el SDK de integración y los adaptadores de Cemu, Dusklight, Eden Duo y RetroArch son multiplataforma en código y configuración: en Windows descubren OpenH264/FFmpeg por vcpkg o `OPENH264_ROOT`/`FFMPEG_ROOT` (o el target FFmpeg del host, como Eden Duo), el plugin de RetroArch produce `twinpad.dll` con el pegamento activado en `Makefile.win`/`Makefile.msvc` y el puente NFC usa `MoveFileExA`. Los workflows de Windows de Cemu y Dusklight clonan el `client-sdk` e instalan OpenH264/FFmpeg con vcpkg. En el banco del agente no hay MSVC/vcpkg/ninja: la compilación C++/CMake de los adaptadores queda pendiente de CI; el workspace Rust sí pasa `cargo check`/`cargo test` en Windows.
+
 - **Prueba Wii U (2026-12-14):** Cemu con *Nintendo Land* (EUR, `00050000-10102100`, `.wux`) y el teléfono conectado: el juego arranca, el GamePad se publica a ~40 fps (`frame_queued` ≈ 200 por ventana de 5 s), el teléfono muestra la pantalla del juego con los controles y la inercia llega a Cemu. Sin audio: este PC no tiene dispositivo de sonido, así que el sonido de gamepad no se pudo probar.
 - **Táctil:** Cemu, Dusklight y RetroArch DS están en verde; Eden Duo,
-  RetroArch Wii U y RetroArch 3DS en amarillo (el recorte 3DS ya está
-  implementado; falta validar el toque en pantalla con el teléfono).
+  RetroArch Wii U y RetroArch 3DS en amarillo. En 3DS el recorte y el puntero
+  ya están implementados, pero el core `citra_libretro` trae
+  `citra_touch_touchscreen = "disabled"` por defecto: hay que copiar
+  `integrations/retroarch/twinpad/core-options/Citra/Citra.opt` a
+  `config/Citra/Citra.opt` (`citra_touch_touchscreen = "enabled"` y
+  `citra_mouse_touchscreen = "disabled"`, CR-231). Falta validar el toque en
+  pantalla con el teléfono real.
 - **Cemu NFC** sigue en amarillo: el canal y el tag virtual están implementados,
   pero TEST-0223 y la prueba real de montaje/desmontaje en `nn::nfp` siguen
   pendientes. Ver [`traceability.md`](../testing/traceability.md).
@@ -130,12 +137,18 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   `[Twinpad] sensor interface in use (port 0).`; falta probar el movimiento real
   desde el teléfono con un juego que use el giro.
 - **RetroArch Wii U:** el host es el core **Cemu** para libretro (`cemu_libretro`,
-  port aparte del Cemu de escritorio). El core pide
-  `RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE` y habilita acelerómetro y giroscopio
-  con `set_sensor_state(0, …, 200)` en el puerto 1; CR-200 hace que el host
-  acepte esa habilitación cuando el plugin Twinpad está cargado, pero no se
-  probó con el core Cemu ni con un juego, así que sigue en amarillo. El core
-  tampoco pide cámara, micrófono ni el teclado del juego.
+  port aparte del Cemu de escritorio). Probado el 2026-12-21 con el core
+  `2.6-411-gb487cb70` y *Nintendo Land* USA (`.wux`): el juego carga
+  (`Game loaded successfully - Nintendo Land`), el plugin carga con layout
+  Twinpad y publica `phone frame on (1920x1080)`. El core no pide cámara,
+  micrófono ni el teclado del juego. Con `cemu_gamepad_motion = "enabled"` pide
+  `GET_SENSOR_INTERFACE` y avisa `GamePad Motion: unavailable (sensor interface
+  yes, accelerometer no, gyroscope no)`: CR-218 retiró el override de sensores
+  del host y el DualSense virtual no se lee como sensor libretro en este PC, así
+  que el giro sigue sin verificar (amarillo). Tampoco se probó con teléfono
+  conectado, ni el toque, ni el reparto de dos pantallas: el core entrega un
+  solo cuadro 16:9 y el plugin lo publica completo (no hay recorte de GamePad
+  en ese caso).
 - **Prueba RetroArch 3DS (2026-12-15):** *Super Mario 3D Land* (EUR,
   `0004000000053F00`) con RetroArch del repo, plugin Twinpad y core Azahar: el
   log confirma `plugin loaded; Screen Layout=3; Twinpad=1`, `phone frame on
@@ -144,6 +157,21 @@ qué mensajes tienen ruta para cada `game_id` y declara `multigamepad`.
   samples`. No se observó la pantalla del teléfono ni se movió el teléfono: la
   recepción real de vídeo, el toque y el giro desde el teléfono no están
   verificados en banco físico.
+- **Prueba RetroArch 3DS con core Citra (2026-12-21, CR-231):** el core
+  `azahar_libretro` nightly cae tras `GET_SENSOR_INTERFACE`; con
+  `citra_libretro.dll` y *Super Mario 3D Land* el juego carga, el plugin deja
+  `layout on`, `PC view 400x240 of 400x480` y `phone frame on (400x480)`. El
+  táctil del core Citra estaba desactivado por defecto (`citra_touch_touchscreen
+  = "disabled"`); con `config/Citra/Citra.opt` (`enabled` para el táctil,
+  `disabled` para el ratón) el core ya lee `RETRO_DEVICE_POINTER`, pero no había
+  teléfono físico conectado para confirmar el toque en pantalla.
+- **Prueba RetroArch Wii U con core Cemu (2026-12-21, CR-231):** core
+  `2.6-411-gb487cb70` y *Nintendo Land* USA (`.wux`): `Game loaded successfully
+  - Nintendo Land`, `phone frame on (1920x1080)`; con
+  `cemu_gamepad_motion = "enabled"`, el core registra `GET_SENSOR_INTERFACE` y
+  `GamePad Motion: unavailable (sensor interface yes, accelerometer no,
+  gyroscope no)`. No se conectó teléfono en esta prueba; el audio del core no
+  se evaluó.
 - **Dusklight gyro** está en rojo porque acepta y valida `motion` en el
   `input_report`, pero no lo aplica a ningún mando.
 - **Táctil y mando virtual:** con una integración seleccionada que declara `input_consumption` (Eden Duo, Dusklight), su Plugin aplica el toque a la pantalla táctil y el DualSense virtual queda en neutro. Sin integración seleccionada o con una que no declara la capability (Cemu), el touchpad del DualSense virtual refleja el toque y el click de `extra_2` (CR-210). RetroArch declara `touch_consumption` (CR-218): solo captura el táctil mientras su ventana está en primer plano (el menú abierto con foco sigue capturando; si el overlay de Steam quita el foco, el táctil vuelve a ser cursor); botones, sticks, gatillos, `Home`, `extra_2` e inercia van por el DualSense virtual, que debe estar activo para que el juego reciba esos controles. Sin foco, el touchpad del DualSense virtual refleja también el toque.

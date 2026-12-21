@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Compila todo: workspace Rust + APK Android debug.
-# Uso: ./scripts/build.sh
+# Uso: ./scripts/linux/build.sh
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../common" && pwd)/script-common.sh"
 cd "$ROOT"
 
 echo "==> [1/2] Rust: cargo build --workspace"

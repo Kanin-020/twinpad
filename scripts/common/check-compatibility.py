@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Valida el manifiesto de compatibilidad contra los esquemas del código.
 
-Uso: ./scripts/check-compatibility.py [version]
+Uso: ./scripts/common/check-compatibility.py [version]
 Sin versión solo valida; con versión imprime el manifiesto de esa release.
 """
 
@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATE = ROOT / ".github" / "compatibility.template.json"
 CORE_HANDSHAKE = ROOT / "core" / "src" / "message.rs"
 ANDROID_HANDSHAKE = (

@@ -16,8 +16,11 @@
 // `ioctl` de `uinput`, con los números y los buffers de `uinput.h`.
 #![allow(unsafe_code)]
 
+#[cfg(unix)]
 use std::fs::{File, OpenOptions};
+#[cfg(unix)]
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::io::AsRawFd;
 use std::sync::{Mutex, OnceLock};
 
@@ -25,12 +28,15 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use twinpad_core::game::{GameMsg, KeyboardAction};
 
+#[cfg(unix)]
 const DEVICE_PATH: &str = "/dev/uinput";
+#[cfg(unix)]
 const DEVICE_NAME: &str = "Twinpad PC keyboard";
 
 const EV_SYN: u16 = 0x00;
 const EV_KEY: u16 = 0x01;
 const SYN_REPORT: u16 = 0x00;
+#[cfg(unix)]
 const BUS_USB: u16 = 0x03;
 
 const KEY_ESC: u16 = 1;
@@ -40,9 +46,13 @@ const KEY_LEFTSHIFT: u16 = 42;
 const KEY_RIGHTALT: u16 = 100;
 
 // `uinput.h` de linux: _IOW('U', n, int) y _IO('U', n).
+#[cfg(unix)]
 const UI_SET_EVBIT: libc::c_ulong = 0x4004_5564;
+#[cfg(unix)]
 const UI_SET_KEYBIT: libc::c_ulong = 0x4004_5565;
+#[cfg(unix)]
 const UI_DEV_SETUP: libc::c_ulong = 0x405C_5503;
+#[cfg(unix)]
 const UI_DEV_CREATE: libc::c_ulong = 0x0000_5501;
 
 /// Una pulsación completa: tecla base más los modificadores que la acompañan.
@@ -196,7 +206,10 @@ fn diff(typed: &str, next: &str) -> (usize, usize) {
 
 /// Teclado virtual vivo; `None` si `/dev/uinput` no es accesible.
 struct Keyboard {
+    #[cfg(unix)]
     device: Option<File>,
+    #[cfg(not(unix))]
+    device: Option<()>,
     /// Texto que ya se escribió en la PC (base de la diferencia).
     typed: String,
 }
@@ -209,6 +222,7 @@ impl Keyboard {
         }
     }
 
+    #[cfg(unix)]
     fn emit(&mut self, event_type: u16, code: u16, value: i32) {
         let Some(device) = self.device.as_mut() else {
             return;
@@ -220,6 +234,10 @@ impl Keyboard {
         buffer[20..24].copy_from_slice(&value.to_ne_bytes());
         let _ = device.write_all(&buffer);
     }
+
+    /// En Windows no hay teclado virtual `uinput`: el texto se descarta.
+    #[cfg(not(unix))]
+    fn emit(&mut self, _event_type: u16, _code: u16, _value: i32) {}
 
     fn tap(&mut self, key: Stroke) {
         if key.altgr {
@@ -303,7 +321,7 @@ pub fn apply_line(line: &str) -> bool {
         return false;
     };
     if keyboard.device.is_none() {
-        println!("Teclado de la PC: /dev/uinput no es accesible; el texto se descarta.");
+        println!("{}", unavailable_message());
         keyboard.device = open_device();
         if keyboard.device.is_none() {
             return true;
@@ -313,17 +331,31 @@ pub fn apply_line(line: &str) -> bool {
     true
 }
 
+fn unavailable_message() -> &'static str {
+    #[cfg(unix)]
+    {
+        "Teclado de la PC: /dev/uinput no es accesible; el texto se descarta."
+    }
+    #[cfg(not(unix))]
+    {
+        "Teclado de la PC: no disponible en Windows; el texto se descarta."
+    }
+}
+
 /// Bytes de `struct input_event` en x86_64 (timeval 16 B + tipo 2 + código 2
 /// + valor 4).
+#[cfg(unix)]
 const INPUT_EVENT_BYTES: usize = 24;
 
 /// Bytes de `struct uinput_setup` (input_id 8 B + nombre 80 B + u32).
+#[cfg(unix)]
 const UINPUT_SETUP_BYTES: usize = 92;
 
 /// Crea el teclado virtual; `None` si el dispositivo no se puede abrir.
 ///
 /// Módulo FFI (ENG §13.7): `unsafe` limitado a `ioctl` y a la escritura del
 /// `struct input_event` de arriba.
+#[cfg(unix)]
 fn open_device() -> Option<File> {
     let device = OpenOptions::new().write(true).open(DEVICE_PATH).ok()?;
     let fd = device.as_raw_fd();
@@ -359,11 +391,17 @@ fn open_device() -> Option<File> {
     Some(device)
 }
 
+#[cfg(not(unix))]
+fn open_device() -> Option<()> {
+    None
+}
+
 /// `ioctl` con el número y el argumento crudos; `None` si el kernel lo rechaza.
 ///
 /// # Safety
 /// `request` debe ser un `ioctl` válido para `fd` y `argument` el valor que
 /// ese `ioctl` espera (entero o puntero a un buffer vivo).
+#[cfg(unix)]
 unsafe fn ioctl(
     fd: libc::c_int,
     request: libc::c_ulong,
@@ -375,12 +413,14 @@ unsafe fn ioctl(
 }
 
 /// Argumento de un `ioctl` (entero o puntero).
+#[cfg(unix)]
 trait IoctlArg {
     /// # Safety
     /// Ver [`ioctl`].
     unsafe fn call(self, fd: libc::c_int, request: libc::c_ulong) -> libc::c_int;
 }
 
+#[cfg(unix)]
 impl IoctlArg for libc::c_int {
     unsafe fn call(self, fd: libc::c_int, request: libc::c_ulong) -> libc::c_int {
         // SAFETY: contrato del llamador.
@@ -388,6 +428,7 @@ impl IoctlArg for libc::c_int {
     }
 }
 
+#[cfg(unix)]
 impl IoctlArg for *const u8 {
     unsafe fn call(self, fd: libc::c_int, request: libc::c_ulong) -> libc::c_int {
         // SAFETY: contrato del llamador.
@@ -462,6 +503,7 @@ mod tests {
 
     /// Crea el teclado virtual de verdad cuando el kernel lo permite; sin
     /// `/dev/uinput` accesible la prueba no exige nada (otra máquina).
+    #[cfg(unix)]
     #[test]
     fn the_virtual_keyboard_is_created_when_uinput_is_available() {
         if OpenOptions::new().write(true).open(DEVICE_PATH).is_err() {
@@ -478,5 +520,20 @@ mod tests {
         assert!(apply_line(
             "{\"type\":\"keyboard_input\",\"action\":\"update\",\"text\":\"\"}"
         ));
+    }
+
+    #[cfg(not(unix))]
+    #[test]
+    fn windows_keyboard_stub_discards_without_panicking() {
+        // TEST-0330 — CR-223/SPEC-006 §4/R21: en Windows no hay /dev/uinput;
+        // la línea válida se acepta (la sesión sigue) y el texto se descarta.
+        assert_eq!(
+            "Teclado de la PC: no disponible en Windows; el texto se descarta.",
+            unavailable_message()
+        );
+        assert!(apply_line(
+            "{\"type\":\"keyboard_input\",\"action\":\"update\",\"text\":\"aG9sYQ\"}"
+        ));
+        assert!(Keyboard::new().device.is_none());
     }
 }

@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-003 |
 | Title | Stream de video de la Segunda pantalla (H.264/AVC) |
-| Version | 1.24.0 |
+| Version | 1.25.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-004 (primario), REQ-005 (parcial: solo video) |
 | Realized by | DES-003 (CR-014; Draft), DES-004 (CR-020; Draft) |
-| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290, TEST-0294 |
-| Last updated | 2026-12-12 |
+| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290, TEST-0294, TEST-0335 |
+| Last updated | 2026-12-21 |
 
 ## 1. Purpose
 
@@ -119,7 +119,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 2. El Servidor relaya solo las AU codificadas por el Plugin seleccionado; no captura ni genera medios. Anuncia dimensiones/fps mediante `stream_start` por el canal de control.
 3. Android conecta a TCP 8425, autentica la sesión con challenge-response HMAC y establece AES-256-GCM con clave derivada para esta conexión.
 4. Cemu envía IDR inicial/SPS/PPS y luego AU Annex B con `fn` creciente y timestamp monotónico. El servidor encripta/framing y relaya sin transformación de códec; limita cada cliente a un AU pendiente.
-5. Android valida counter/tag/longitud antes de entregar AU a MediaCodec; la Surface presenta la salida. Tras inicio/cambio/discontinuidad descarta hasta el siguiente IDR.
+5. Android valida counter/tag/longitud antes de entregar AU a MediaCodec; la Surface presenta la salida. Tras inicio/cambio/discontinuidad descarta hasta el siguiente IDR. (CR-225) Si el decoder entra en espera de IDR por un hueco de `fn` o por desbordamiento del backlog, Android reenvía el `video_config` vigente (como máximo un pedido por segundo) para que el Servidor solicite `video_force_idr`; el encoder hardware emite además una IDR de respaldo cada 120 frames si el backend ignora su GOP.
 6. Al cambiar de Plugin, el server emite `stream_stop`, cierra/reset decoder y el stream nuevo inicia con IDR y `fn=0`. Al desaparecer fuente, cesa medios y actualiza la selección conforme a SPEC-006.
 
 ## 8. Alternative flows
@@ -185,7 +185,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 
 - **R1:** el stream solo existe sobre una sesión autenticada de SPEC-001; sin sesión no hay transmisión (NFR-004).
 - **R2:** el orden de presentación lo determina exclusivamente `fn`; el timestamp es diagnóstico/sincronía, nunca reordena AU.
-- **R3:** la latencia objetivo es NFR-001. Encoder sin B-frames; servidor conserva como máximo un AU pendiente por cliente y reemplaza por el más nuevo; no acumula ni retransmite AU antiguas. (CR-188) El receptor tampoco acumula: presenta cada frame en cuanto el codec lo libera y aplaza como máximo un hueco de presentación por delante del último presentado; con el ancla por delante del reloj del teléfono presenta de inmediato y resincroniza. Su cola de entrada está acotada y, al desbordarse, espera la siguiente IDR en vez de acumular frames viejos.
+- **R3:** la latencia objetivo es NFR-001. Encoder sin B-frames; servidor conserva como máximo un AU pendiente por cliente y reemplaza por el más nuevo; no acumula ni retransmite AU antiguas. (CR-188) El receptor tampoco acumula: presenta cada frame en cuanto el codec lo libera y aplaza como máximo un hueco de presentación por delante del último presentado; con el ancla por delante del reloj del teléfono presenta de inmediato y resincroniza. Su cola de entrada está acotada y, al desbordarse, espera la siguiente IDR en vez de acumular frames viejos; (CR-225) pide una IDR al Servidor (throttle 1 s) al entrar en esa espera.
 - **R7 (CR-014):** ningún payload de media se procesa antes de validar AES-GCM; counter recibido debe ser exactamente el esperado. Cada conexión deriva clave nueva de nonces aleatorios frescos.
 - **R8 (CR-014):** el canal media se asocia a un SessionId autenticado vivo y termina al cerrar su canal de Pairing.
 - **R4:** ante corte < 10 s, la reanudación reutiliza la sesión autenticada y jamás exige re-pairing (REQ-005 AC-2).
@@ -312,6 +312,7 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 | 1.20.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §4.1: rango de `bitrate_kbps` de vuelta a 1.000–30.000 y mensaje `media_route` (`lan`\|`bt`) para que el Servidor sepa si la sesión consume medios; wire de vídeo sin cambios |
 | 1.20.1 | 2026-11-28 | Owner (CR-152) | §4.3/§8.4: suelo de la escalera R10 alineado a 1 000 kbps con el rango normativo 1.000–30.000 de §4.1; sin cambio de wire |
 | 1.21.0 | 2026-12-10 | Owner + Buffy (agente) (CR-179) | §4.1/§8.1: `video_config` fija el marco de emisión (presupuesto de calidad); el contenido se encuadra con su relación de aspecto y se centra con barras negras, sin deformarse; wire sin cambios; TEST-0290 |
+| 1.25.0 | 2026-12-21 | Owner + Buffy (agente) (CR-225) | §5/§14/R3: Android pide IDR al Servidor al entrar en espera de IDR (hueco o desbordamiento, throttle 1 s) y el encoder hardware emite IDR de respaldo cada 120 frames; wire sin cambios; TEST-0335 |
 | 1.22.0 | 2026-12-11 | Owner + Buffy (agente) (CR-186) | §1/§4.3: Cemu intenta siempre el encoder H.264 hardware; se retira la preferencia `twinpad_hardware_acceleration` y su checkbox, y el fallback OpenH264 CPU queda como garantía del contrato; wire y perfil sin cambios |
 
 

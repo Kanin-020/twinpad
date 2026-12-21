@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate manifest and protocol schemas
-        run: python3 scripts/check-compatibility.py
+        run: python3 scripts/common/check-compatibility.py
 
   rust:
     name: Rust gates (fmt, clippy, test)
@@ -32,6 +32,38 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --workspace
+
+  rust-windows:
+    name: Rust workspace (Windows build + test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo build --workspace --all-targets
+        run: cargo build --workspace --all-targets
+      - name: cargo test --workspace
+        run: cargo test --workspace
+
+  client-sdk-windows:
+    name: Client SDK (Windows build + test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenH264 and FFmpeg with vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe'
+          & $vcpkg install openh264:x64-windows-static-md 'ffmpeg[avcodec]:x64-windows-static-md'
+      - name: Configure Client SDK
+        shell: pwsh
+        run: |
+          cmake -S client-sdk -B build-client-sdk -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+      - name: Build Client SDK
+        run: cmake --build build-client-sdk --config Release
+      - name: Test Client SDK
+        run: ctest --test-dir build-client-sdk -C Release --output-on-failure
 
   android:
     name: Android gates (ktlint, detekt)

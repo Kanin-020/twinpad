@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Construye y ejecuta el Servidor PC: QR real de vinculación en la terminal
 # + listener en la LAN para el pairing (el QR se regenera cada 300 s, R7).
-# Uso: ./scripts/run-server.sh [puerto]   (default: 8420)
+# Uso: ./scripts/linux/run-server.sh [puerto]   (default: 8420)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../common" && pwd)/script-common.sh"
 cd "$ROOT"
 
 UDP_MEDIA_PORT="${UDP_MEDIA_PORT:-8425}"

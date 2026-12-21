@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Corre TODOS los gates del proyecto (workflow §8): formato, lints y tests.
-# Uso: ./scripts/test.sh
+# Uso: ./scripts/linux/test.sh
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../common" && pwd)/script-common.sh"
 cd "$ROOT"
 
 echo "==> [1/6] Rust: cargo fmt --check"

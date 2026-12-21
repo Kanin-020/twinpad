@@ -19,7 +19,9 @@ extern "C"
 }
 #include <wels/codec_api.h>
 
+#if !defined(_WIN32)
 #include <unistd.h>
+#endif
 
 // FFmpeg 4.4 (el de Ubuntu 22.04, base del AppImage) no tiene los nombres
 // AV_PROFILE_* ni AVFrame::flags: allí son FF_PROFILE_* y `key_frame`. El
@@ -36,9 +38,15 @@ extern "C"
 // emulador; la librería los resuelve con lo que da el compilador.
 #if defined(_WIN32)
 #define BOOST_OS_WINDOWS 1
+#define BOOST_OS_MACOS 0
+#define BOOST_OS_LINUX 0
 #elif defined(__APPLE__)
+#define BOOST_OS_WINDOWS 0
 #define BOOST_OS_MACOS 1
+#define BOOST_OS_LINUX 0
 #else
+#define BOOST_OS_WINDOWS 0
+#define BOOST_OS_MACOS 0
 #define BOOST_OS_LINUX 1
 #endif
 
@@ -516,6 +524,10 @@ static std::unique_ptr<TwinpadHardwareEncoder::Impl> CreateHardwareH264EncoderIm
 			av_dict_set(&options, "usage", "ultralowlatency", 0);
 			av_dict_set(&options, "bf", "0", 0);
 			av_dict_set(&options, "profile", "constrained_baseline", 0);
+			// `video_force_idr` y el primer frame piden un IDR con SPS/PPS: sin
+			// esta opción AMF produce un frame I no-IDR y el contrato del SDK
+			// lo descarta, dejando `mForceIdr` activo para siempre.
+			av_dict_set(&options, "forced_idr", "1", 0);
 		}
 		const int openResult = avcodec_open2(context, codec, &options);
 		const bool optionsAccepted = av_dict_count(options) == 0;
