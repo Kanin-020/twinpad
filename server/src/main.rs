@@ -61,14 +61,27 @@ fn notify_virtual_pad_state(sessions: &twinpad_server::registry::SessionRegistry
 }
 
 fn main() {
-    let port: u16 = std::env::args()
-        .nth(1)
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    // CR-230 (SPEC-010 W11): `install-viiper.ps1` eleva este ejecutable
+    // para que UAC muestre el nombre y el editor de Twinpad (Kanin).
+    #[cfg(windows)]
+    if let Some(request) = twinpad_server::elevation::parse_install_request(&raw_args) {
+        match request.and_then(|request| twinpad_server::elevation::run_install(&request)) {
+            Ok(()) => std::process::exit(0),
+            Err(error) => {
+                eprintln!("Twinpad: {error}");
+                std::process::exit(1);
+            }
+        }
+    }
+    let port: u16 = raw_args
+        .first()
         .and_then(|a| a.parse().ok())
         .unwrap_or(DEFAULT_PORT);
     // CR-061 (SPEC-010): puerto local de la página de gestión (solo
     // loopback, E-SPEC 8430; distinto de sesión/IPC 8420–8426).
-    let webui_port: u16 = std::env::args()
-        .nth(3)
+    let webui_port: u16 = raw_args
+        .get(2)
         .and_then(|a| a.parse().ok())
         .unwrap_or(twinpad_server::webui::PORT);
 
@@ -169,8 +182,8 @@ fn main() {
 
     // SPEC-006/ADR-008: listener IPC para juegos con SDK. Si el puerto está
     // en uso, el server sigue (pairing/video/inputs) pero sin detección.
-    let ipc_port: u16 = std::env::args()
-        .nth(2)
+    let ipc_port: u16 = raw_args
+        .get(1)
         .and_then(|a| a.parse().ok())
         .unwrap_or(DEFAULT_IPC_PORT);
     match TcpListener::bind(("127.0.0.1", ipc_port)) {
@@ -368,9 +381,7 @@ fn main() {
     // CR-061 (SPEC-010): superficie local del Servidor PC.
     // Autoarranque por defecto (REQ-001 AC-1 vía CR-061): fail-soft E5.
     match twinpad_server::autostart::install() {
-        Ok(()) => println!(
-            "Autoarranque de sesión activo (desktop entry XDG instalado; conmutable desde la bandeja)."
-        ),
+        Ok(()) => println!("Autoarranque de sesión activo (conmutable desde la bandeja)."),
         Err(error) => eprintln!(
             "Twinpad: autoarranque no instalado ({error}); activable desde la bandeja (E5)."
         ),

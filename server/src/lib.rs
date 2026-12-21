@@ -8,6 +8,12 @@
 //! `ServerHandshake`). El binario ejecutable (`main.rs`) es el adaptador
 //! con listener real, entropía del SO y QR en stdout (REQ-001 AC-1/2).
 
+/// SPEC-010 W5: en Windows el autoarranque es el valor `Run` del Registro
+/// del usuario (CR-224); en el resto, el desktop entry XDG de CR-061.
+#[cfg(windows)]
+#[path = "autostart_windows.rs"]
+pub mod autostart;
+#[cfg(not(windows))]
 pub mod autostart;
 /// Icono de marca compartido por las bandejas de Linux y Windows (CR-221).
 pub mod brand_icon;
@@ -21,6 +27,11 @@ pub mod bt_channel;
 pub mod bt_channel;
 pub mod data_dir;
 pub mod device_store;
+/// SPEC-010 W11 (CR-230): subcomando `--install-viiper` que ejecuta el
+/// instalador ya elevado desde `twinpad-server.exe`.
+#[cfg(windows)]
+#[path = "elevation_windows.rs"]
+pub mod elevation;
 pub mod game_media;
 pub mod games;
 pub mod heartbeat;
@@ -57,7 +68,12 @@ pub mod video;
 /// igual; SPEC-010 W10).
 #[cfg(target_os = "linux")]
 pub mod virtual_pad;
-#[cfg(not(target_os = "linux"))]
+/// En Windows el mando virtual se publica con un DualSense de VIIPER
+/// (CR-228); en el resto de plataformas no-Linux sigue el stub fail-soft.
+#[cfg(windows)]
+#[path = "virtual_pad_windows.rs"]
+pub mod virtual_pad;
+#[cfg(not(any(target_os = "linux", windows)))]
 #[path = "virtual_pad_other.rs"]
 pub mod virtual_pad;
 pub mod webui;

@@ -6,10 +6,10 @@
 //! un bucle de mensajes Win32 EN EL MISMO HILO que lo crea; el caller
 //! (`main.rs`) ya dedica un hilo a la bandeja, así que `spawn_tray` lo ocupa
 //! hasta que el proceso termina. Las acciones son las mismas de W1: abrir la
-//! interfaz de gestión (W3) y detener el servidor (W4). El autoarranque (W5) y
-//! el mando virtual (W10) no tienen backend en Windows: sus ítems del menú
-//! quedan DESHABILITADOS (visibles, no ocultos) y el fallo es fail-soft
-//! (E10).
+//! interfaz de gestión (W3), alternar el autoarranque (W5, valor `Run` del
+//! Registro desde CR-224), alternar el mando virtual (W10, DualSense de
+//! VIIPER desde CR-228) y detener el servidor (W4). El fallo de cualquiera
+//! de las dos acciones es fail-soft (E5/E9): se registra y el server sigue.
 
 // Excepción declarada de ENG §4/§13: este módulo es la frontera FFI de la
 // bandeja Win32 (bucle de mensajes de `tray-icon`), aprobada por CR-221.
@@ -23,11 +23,9 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 /// Ítem del menú «Abrir interfaz de gestión» (W3).
 const MENU_OPEN: &str = "open";
-/// Ítem Linux-only «Iniciar al arrancar el equipo» (W5); en Windows,
-/// deshabilitado.
+/// Ítem «Iniciar al arrancar el equipo» (W5, valor `Run` del Registro).
 const MENU_AUTOSTART: &str = "autostart";
-/// Ítem Linux-only «Mando virtual (DualSense)» (W10); en Windows,
-/// deshabilitado.
+/// Ítem «Mando virtual (DualSense)» (W10, DualSense vía VIIPER).
 const MENU_VIRTUAL_PAD: &str = "virtual-pad";
 /// Ítem del menú «Detener servidor» (W4).
 const MENU_STOP: &str = "stop";
@@ -39,7 +37,7 @@ pub struct TrayActions {
     pub webui_port: u16,
     /// Flag compartido de parada (W4).
     pub shutdown: Arc<AtomicBool>,
-    /// Mando virtual del servidor (W10, CR-114): sin backend en Windows.
+    /// Mando virtual del servidor (W10, CR-114): DualSense por VIIPER en Windows.
     pub virtual_pad: Arc<crate::virtual_pad::VirtualPadManager>,
     /// CR-130: aviso a las sesiones Android tras una transición efectiva.
     pub on_virtual_pad_changed: Arc<dyn Fn(bool) + Send + Sync>,
@@ -92,14 +90,13 @@ fn build_tray() -> Result<TrayIcon, String> {
         .map_err(|error| format!("sin bandeja nativa de Windows: {error}"))
 }
 
-/// Menú con el mismo repertorio de W1; en Windows, los ítems cuya acción
-/// no tiene backend (autoarranque W5 y mando virtual W10) quedan
-/// deshabilitados y visibles (W12).
+/// Menú con el mismo repertorio de W1; autoarranque (W5) y mando virtual
+/// (W10) están habilitados con backend Windows desde CR-224.
 fn build_menu() -> Result<Menu, String> {
     let menu = Menu::new();
     let open = MenuItem::with_id(MENU_OPEN, "Abrir interfaz de gestión", true, None);
-    let autostart = MenuItem::with_id(MENU_AUTOSTART, "Iniciar al arrancar el equipo", false, None);
-    let virtual_pad = MenuItem::with_id(MENU_VIRTUAL_PAD, "Mando virtual (DualSense)", false, None);
+    let autostart = MenuItem::with_id(MENU_AUTOSTART, "Iniciar al arrancar el equipo", true, None);
+    let virtual_pad = MenuItem::with_id(MENU_VIRTUAL_PAD, "Mando virtual (DualSense)", true, None);
     let stop = MenuItem::with_id(MENU_STOP, "Detener servidor", true, None);
     menu.append_items(&[
         &open,
@@ -113,8 +110,7 @@ fn build_menu() -> Result<Menu, String> {
     Ok(menu)
 }
 
-/// Aplica la acción del ítem pulsado (W3/W4); los ítems Linux-only (W12)
-/// no llegan aquí porque están deshabilitados.
+/// Aplica la acción del ítem pulsado (W3/W4/W5/W10).
 fn handle_menu_event(event: &MenuEvent, actions: &TrayActions) {
     match event.id().as_ref() {
         MENU_OPEN => open_app_window(actions.webui_port),
@@ -122,8 +118,37 @@ fn handle_menu_event(event: &MenuEvent, actions: &TrayActions) {
             println!("Twinpad: parada solicitada desde la bandeja de Windows (CR-221, W4).");
             actions.shutdown.store(true, Ordering::Release);
         }
-        MENU_AUTOSTART | MENU_VIRTUAL_PAD => {
-            eprintln!("Twinpad: acción no disponible en Windows (E10, SPEC-010 W12).");
+        MENU_AUTOSTART => {
+            let installed = crate::autostart::is_installed();
+            let result = if installed {
+                crate::autostart::remove().map(|_| ())
+            } else {
+                crate::autostart::install()
+            };
+            match result {
+                Ok(()) => println!(
+                    "Twinpad: autoarranque {} (CR-224, SPEC-010 W5).",
+                    if installed { "desactivado" } else { "activado" }
+                ),
+                Err(error) => {
+                    eprintln!("Twinpad: no se pudo cambiar el autoarranque: {error} (E5).")
+                }
+            }
+        }
+        MENU_VIRTUAL_PAD => {
+            let enabled = !actions.virtual_pad.enabled();
+            match actions.virtual_pad.set_enabled(enabled) {
+                Ok(()) => {
+                    (actions.on_virtual_pad_changed)(enabled);
+                    println!(
+                        "Twinpad: mando virtual {} (CR-224, SPEC-010 W10).",
+                        if enabled { "activado" } else { "desactivado" }
+                    );
+                }
+                Err(error) => {
+                    eprintln!("Twinpad: no se pudo activar el mando virtual: {error} (E9).")
+                }
+            }
         }
         _ => (),
     }
