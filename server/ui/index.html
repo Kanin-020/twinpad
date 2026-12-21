@@ -12,35 +12,52 @@
   Distribución (CR-154): dashboard de dos zonas —vinculación a la
   izquierda, estado y controles a la derecha— sin columna única ni scroll
   en ventanas de escritorio; el contenido contractual de W2 no cambia.
+
+  Idiomas: el HTML sale en español (canónico, es lo que leen los tests y el
+  panel de Decky) y el script lo pasa al idioma del navegador con el
+  diccionario I18N; sin JavaScript la página sigue en español. El selector
+  del encabezado fija el idioma a mano (CR-195) y la elección se guarda en
+  el navegador.
 -->
 <html lang="es">
   <head>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1254 1254'%3E%3Crect width='1254' height='1254' rx='276' fill='%23FFFFFF'/%3E%3Cg fill='%237064F2' transform='translate(0 28) translate(627 599) scale(0.6) translate(-627 -599)'%3E%3Cpath d='M530,340C565,328 601,352 601,392L601,815C601,850 575,870 540,864L312,778C285,768 271,745 271,720L271,478C271,450 288,428 312,420Z'/%3E%3Cpath d='M724,340C689,328 653,352 653,392L653,815C653,850 679,870 714,864L942,778C969,768 983,745 983,720L983,478C983,450 966,428 942,420Z'/%3E%3C/g%3E%3C/svg%3E" />
     <meta charset="utf-8" />
     <meta name="color-scheme" content="dark" />
-    <title>Twinpad Servidor PC</title>
+    <title data-i18n="title">Twinpad Servidor PC</title>
     <style>__PAGE_STYLE__</style>
   </head>
   <body class="page">
     <main class="page__content">
       <header class="topbar">
         <div class="topbar__text">
-          <h1 class="topbar__title">Twinpad Servidor PC</h1>
-          <p class="topbar__hint">Panel de vinculación y estado · solo en este equipo</p>
+          <h1 class="topbar__title" data-i18n="title">Twinpad Servidor PC</h1>
+          <p class="topbar__hint" data-i18n="hint">Panel de vinculación y estado · solo en este equipo</p>
         </div>
-        <p class="topbar__status">Servidor activo</p>
+        <div class="topbar__actions">
+          <select
+            class="topbar__lang"
+            id="lang-select"
+            aria-label="Idioma"
+            data-i18n-aria="lang_label"
+          >
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+          <p class="topbar__status" data-i18n="active">Servidor activo</p>
+        </div>
       </header>
 
       <div class="dashboard">
         <section class="panel panel--qr">
           <div class="panel__head">
-            <h2 class="panel__title">Vincular teléfono</h2>
+            <h2 class="panel__title" data-i18n="link_phone">Vincular teléfono</h2>
             <p class="panel__count">
               <span class="panel__count-time" id="qr-time">__TTL_CLOCK__</span>
             </p>
           </div>
           <div class="panel__qr" id="qr-body">__QR_SVG__</div>
-          <button class="btn btn--primary btn--block" type="button" id="qr-regen">
+          <button class="btn btn--primary btn--block" type="button" id="qr-regen" data-i18n="regenerate">
             Regenerar QR
           </button>
           <div class="uri">
@@ -50,70 +67,236 @@
               class="field"
               id="uri-field"
               aria-label="URI de vinculación vigente"
+              data-i18n-aria="uri_label"
             >__URI__</textarea>
-            <button class="btn btn--ghost" type="button" id="copy-uri">Copiar</button>
+            <button class="btn btn--ghost" type="button" id="copy-uri" data-i18n="copy">Copiar</button>
           </div>
         </section>
 
         <div class="dashboard__side">
           <section class="panel">
-            <h2 class="panel__title">Estado</h2>
-            <p class="stat">Sesiones activas: __SESSIONS__</p>
-            <p class="stat">Vídeo: __WIDTH__×__HEIGHT__ · __BITRATE__ kbps</p>
-            <p class="panel__label">Juegos compatibles</p>
-            <ul class="chips">__GAMES__</ul>
+            <h2 class="panel__title" data-i18n="status">Estado</h2>
+            <p class="stat" id="stat-sessions" data-sessions="__SESSIONS__">Sesiones activas: __SESSIONS__</p>
+            <p class="stat" id="stat-video" data-width="__WIDTH__" data-height="__HEIGHT__" data-kbps="__BITRATE__">Vídeo: __WIDTH__×__HEIGHT__ · __BITRATE__ kbps</p>
+            <p class="panel__label" data-i18n="games">Juegos compatibles</p>
+            <ul class="chips" id="games-list">__GAMES__</ul>
           </section>
 
           <section class="panel">
-            <h2 class="panel__title">Servidor</h2>
+            <h2 class="panel__title" data-i18n="server">Servidor</h2>
             <div class="control">
               <div class="control__text">
-                <p class="control__label">Iniciar al arrancar el equipo</p>
+                <p class="control__label" data-i18n="autostart_label">Iniciar al arrancar el equipo</p>
                 <p class="control__value" id="autostart-state">__AUTOSTART_STATE__</p>
               </div>
               <button class="btn btn--ghost btn--sm" id="autostart-toggle" type="button">__AUTOSTART_ACTION__</button>
             </div>
-            <p class="panel__note" id="autostart-note">
+            <p class="panel__note" id="autostart-note" data-i18n="autostart_note">
               Al iniciar sesión (Desktop Mode; en Game Mode SteamOS no se ejecuta).
             </p>
 
             <div class="control">
               <div class="control__text">
-                <p class="control__label">Mando virtual (DualSense): <span id="pad-state">__PAD_STATE__</span></p>
+                <p class="control__label"><span data-i18n="pad_label">Mando virtual (DualSense):</span> <span id="pad-state">__PAD_STATE__</span></p>
               </div>
               <button class="btn btn--ghost btn--sm" id="pad-toggle" type="button">__PAD_ACTION__</button>
             </div>
-            <p class="panel__note" id="pad-note">
+            <p class="panel__note" id="pad-note" data-i18n="pad_note">
               Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere /dev/uhid.
             </p>
 
             <div class="control">
               <div class="control__text">
-                <p class="control__label">Detener servidor</p>
-                <p class="panel__note">Las sesiones activas se desconectan.</p>
+                <p class="control__label" data-i18n="stop_label">Detener servidor</p>
+                <p class="panel__note" data-i18n="stop_note">Las sesiones activas se desconectan.</p>
               </div>
-              <button class="btn btn--ghost btn--sm" id="stop-server" type="button">Detener</button>
+              <button class="btn btn--ghost btn--sm" id="stop-server" type="button" data-i18n="stop_button">Detener</button>
             </div>
           </section>
+
         </div>
       </div>
     </main>
 
     <script>
-      // Continuidad del QR sin recargar (SPEC-010 W9, CR-073 0.2.0): el
-      // contador muestra los ms restantes (init server-side, token
-      // __TTL_MS__); al vencer consulta /qr (frescura por consulta, W8) y
-      // «Regenerar QR» consulta /qr/rotate: ROTA el token (invalida el
+      // Continuidad del QR sin recargar (SPEC-010 W9, CR-073 0.2.0; CR-219):
+      // el contador muestra los ms restantes (init server-side, token
+      // __TTL_MS__); al vencer consulta /qr (frescura por consulta, W8),
+      // visible consulta /qr cada 2 s para recibir el token nuevo tras una
+      // vinculación (sin rotar) y «Regenerar QR» consulta /qr/rotate: ROTA el token (invalida el
       // vigente y emite uno nuevo) SIN recargar. En ambos casos sustituye
       // QR y URI JUNTOS (mismo token, W8). Fail-soft (W7): sin respuesta
       // válida se conserva lo vigente y se reintenta con cadencia fija.
+      //
+      // Idioma: español si el navegador es «es», inglés en el resto, salvo
+      // que el selector del encabezado fije otro (se guarda en el navegador).
+      // El diccionario también cubre los textos que pinta el propio script
+      // («Activado»/«Desactivado», notas de estado y avisos de error).
       (function () {
+        var I18N = {
+          es: {
+            title: "Twinpad Servidor PC",
+            hint: "Panel de vinculación y estado · solo en este equipo",
+            active: "Servidor activo",
+            lang_label: "Idioma",
+            link_phone: "Vincular teléfono",
+            regenerate: "Regenerar QR",
+            uri_label: "URI de vinculación vigente",
+            copy: "Copiar",
+            status: "Estado",
+            sessions: "Sesiones activas: {n}",
+            video: "Vídeo: {w}×{h} · {kbps} kbps",
+            games: "Juegos compatibles",
+            games_empty: "— sin juegos compatibles ahora mismo —",
+            server: "Servidor",
+            autostart_label: "Iniciar al arrancar el equipo",
+            autostart_note:
+              "Al iniciar sesión (Desktop Mode; en Game Mode SteamOS no se ejecuta).",
+            pad_label: "Mando virtual (DualSense):",
+            pad_note:
+              "Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere /dev/uhid.",
+            stop_label: "Detener servidor",
+            stop_note: "Las sesiones activas se desconectan.",
+            stop_button: "Detener",
+            on: "Activado",
+            off: "Desactivado",
+            enable: "Activar",
+            disable: "Desactivar",
+            enable_pad: "Activar mando virtual",
+            disable_pad: "Desactivar mando virtual",
+            change_failed: "No se pudo cambiar: ",
+            stopped: "Servidor Twinpad detenido."
+          },
+          en: {
+            title: "Twinpad PC Server",
+            hint: "Pairing and status panel · this PC only",
+            active: "Server running",
+            lang_label: "Language",
+            link_phone: "Pair phone",
+            regenerate: "Regenerate QR",
+            uri_label: "Current pairing URI",
+            copy: "Copy",
+            status: "Status",
+            sessions: "Active sessions: {n}",
+            video: "Video: {w}×{h} · {kbps} kbps",
+            games: "Compatible games",
+            games_empty: "— no compatible games right now —",
+            server: "Server",
+            autostart_label: "Start when the PC boots",
+            autostart_note:
+              "Runs at login (Desktop Mode; SteamOS Game Mode does not run it).",
+            pad_label: "Virtual controller (DualSense):",
+            pad_note:
+              "This PC and Steam see it as a DualSense (VID 054C:0CE6); needs /dev/uhid.",
+            stop_label: "Stop server",
+            stop_note: "Active sessions get disconnected.",
+            stop_button: "Stop",
+            on: "On",
+            off: "Off",
+            enable: "Enable",
+            disable: "Disable",
+            enable_pad: "Enable virtual controller",
+            disable_pad: "Disable virtual controller",
+            change_failed: "Could not change it: ",
+            stopped: "Twinpad server stopped."
+          }
+        };
+
+        // Idioma guardado por el selector (CR-195). Si no hay elección, manda
+        // el navegador: español si su idioma empieza por «es», inglés en el
+        // resto.
+        var LANG_KEY = "twinpad-lang";
+        var langSelect = document.getElementById("lang-select");
+
+        function storedLang() {
+          try {
+            var value = localStorage.getItem(LANG_KEY);
+            return value === "es" || value === "en" ? value : null;
+          } catch (error) {
+            return null;
+          }
+        }
+
+        var LANG =
+          storedLang() ||
+          ((navigator.language || "es").toLowerCase().indexOf("es") === 0
+            ? "es"
+            : "en");
+        var T = I18N[LANG];
+        document.documentElement.lang = LANG;
+
+        function fill(template, values) {
+          var text = template;
+          Object.keys(values).forEach(function (key) {
+            text = text.replace("{" + key + "}", values[key]);
+          });
+          return text;
+        }
+
+        var statSessions = document.getElementById("stat-sessions");
+        var statVideo = document.getElementById("stat-video");
+        var gamesList = document.getElementById("games-list");
+
+        // Pinta los textos fijos y los datos vivos en el idioma vigente. Se
+        // repite al cambiar de idioma, así que lee de los atributos del
+        // markup y no de variables capturadas.
+        function paintStatic() {
+          document.documentElement.lang = LANG;
+          document.querySelectorAll("[data-i18n]").forEach(function (node) {
+            var key = node.getAttribute("data-i18n");
+            if (T[key]) {
+              node.textContent = T[key];
+            }
+          });
+          document.querySelectorAll("[data-i18n-aria]").forEach(function (node) {
+            var key = node.getAttribute("data-i18n-aria");
+            if (T[key]) {
+              node.setAttribute("aria-label", T[key]);
+            }
+          });
+
+          if (statSessions) {
+            statSessions.textContent = fill(T.sessions, {
+              n: statSessions.getAttribute("data-sessions") || "0"
+            });
+          }
+          if (statVideo) {
+            statVideo.textContent = fill(T.video, {
+              w: statVideo.getAttribute("data-width") || "0",
+              h: statVideo.getAttribute("data-height") || "0",
+              kbps: statVideo.getAttribute("data-kbps") || "0"
+            });
+          }
+          if (gamesList) {
+            if (gamesList.children.length === 0) {
+              // Sin juegos: la lista vacía se pinta con el aviso del idioma.
+              var emptyItem = document.createElement("li");
+              emptyItem.textContent = T.games_empty;
+              gamesList.appendChild(emptyItem);
+            } else {
+              Array.prototype.forEach.call(gamesList.children, function (item) {
+                var text = item.textContent;
+                if (
+                  text.indexOf("— sin juegos") !== -1 ||
+                  text.indexOf("— no compatible games") !== -1
+                ) {
+                  item.textContent = T.games_empty;
+                }
+              });
+            }
+          }
+        }
+
+        paintStatic();
+
         var qrBody = document.getElementById("qr-body");
         var uriField = document.getElementById("uri-field");
         var qrTime = document.getElementById("qr-time");
         var deadline = Date.now() + __TTL_MS__;
         var inFlight = false;
         var RETRY_MS = 15000;
+        var POLL_MS = 2000;
+        var nextPoll = Date.now() + POLL_MS;
 
         function paintTtl(ms) {
           var seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -143,8 +326,10 @@
             ) {
               throw new Error("vencimiento incompleto");
             }
-            qrBody.innerHTML = data.svg;
-            uriField.value = data.uri;
+            if (data.uri !== uriField.value) {
+              qrBody.innerHTML = data.svg;
+              uriField.value = data.uri;
+            }
             if (typeof data.autostart === "boolean") {
               // Estado real del desktop entry: refleja cambios hechos desde el
               // tray o el QAM sin recargar (mismo sondeo que el QR).
@@ -152,9 +337,11 @@
               paintAutostart();
             }
             deadline = Date.now() + data.ttl_ms;
+            nextPoll = Date.now() + POLL_MS;
             paintTtl(data.ttl_ms);
           } catch (error) {
             deadline = Date.now() + RETRY_MS;
+            nextPoll = Date.now() + RETRY_MS;
             paintTtl(RETRY_MS);
           } finally {
             inFlight = false;
@@ -171,7 +358,10 @@
         // Parada desde la página: cabecera X-Twinpad-Action (S1, anti-CSRF).
         document.getElementById("stop-server").addEventListener("click", function () {
           fetch("/stop", { headers: { "X-Twinpad-Action": "1" } }).then(function () {
-            document.body.innerHTML = "<p>Servidor Twinpad detenido.</p>";
+            document.body.innerHTML = "";
+            var stopped = document.createElement("p");
+            stopped.textContent = T.stopped;
+            document.body.appendChild(stopped);
           });
         });
 
@@ -182,13 +372,13 @@
         var autostartState = document.getElementById("autostart-state");
         var autostartToggle = document.getElementById("autostart-toggle");
         var autostartNote = document.getElementById("autostart-note");
-        var AUTOSTART_NOTE =
-          "Al iniciar sesión (Desktop Mode; en Game Mode SteamOS no se ejecuta).";
 
         function paintAutostart() {
-          autostartState.textContent = autostartOn ? "Activado" : "Desactivado";
-          autostartToggle.textContent = autostartOn ? "Desactivar" : "Activar";
+          autostartState.textContent = autostartOn ? T.on : T.off;
+          autostartToggle.textContent = autostartOn ? T.disable : T.enable;
         }
+
+        paintAutostart();
 
         autostartToggle.addEventListener("click", function () {
           var next = !autostartOn;
@@ -208,11 +398,11 @@
                 });
               }
               autostartOn = next;
-              autostartNote.textContent = AUTOSTART_NOTE;
+              autostartNote.textContent = T.autostart_note;
               paintAutostart();
             })
             .catch(function (error) {
-              autostartNote.textContent = "No se pudo cambiar: " + error.message;
+              autostartNote.textContent = T.change_failed + error.message;
             })
             .finally(function () {
               autostartToggle.disabled = false;
@@ -226,13 +416,13 @@
         var padState = document.getElementById("pad-state");
         var padToggle = document.getElementById("pad-toggle");
         var padNote = document.getElementById("pad-note");
-        var PAD_NOTE =
-          "Este PC y Steam lo ven como un DualSense (VID 054C:0CE6); requiere /dev/uhid.";
 
         function paintPad() {
-          padState.textContent = padOn ? "Activado" : "Desactivado";
-          padToggle.textContent = padOn ? "Desactivar mando virtual" : "Activar mando virtual";
+          padState.textContent = padOn ? T.on : T.off;
+          padToggle.textContent = padOn ? T.disable_pad : T.enable_pad;
         }
+
+        paintPad();
 
         padToggle.addEventListener("click", function () {
           var next = !padOn;
@@ -252,16 +442,44 @@
                 });
               }
               padOn = next;
-              padNote.textContent = PAD_NOTE;
+              padNote.textContent = T.pad_note;
               paintPad();
             })
             .catch(function (error) {
-              padNote.textContent = "No se pudo cambiar: " + error.message;
+              padNote.textContent = T.change_failed + error.message;
             })
             .finally(function () {
               padToggle.disabled = false;
             });
         });
+
+        // Selector manual de idioma (CR-195): la elección se guarda en el
+        // navegador y gana sobre el idioma del navegador en la próxima visita.
+        function applyLang(lang) {
+          LANG = lang;
+          T = I18N[lang];
+          paintStatic();
+          paintAutostart();
+          paintPad();
+          autostartNote.textContent = T.autostart_note;
+          padNote.textContent = T.pad_note;
+          if (langSelect) {
+            langSelect.value = lang;
+          }
+        }
+
+        if (langSelect) {
+          langSelect.value = LANG;
+          langSelect.addEventListener("change", function () {
+            var lang = langSelect.value === "es" ? "es" : "en";
+            try {
+              localStorage.setItem(LANG_KEY, lang);
+            } catch (error) {
+              // Sin almacenamiento: la elección vale solo para esta vista.
+            }
+            applyLang(lang);
+          });
+        }
 
         // Copia del URI vigente (W2b: casilla copiable). Acción 100 % local.
         document.getElementById("copy-uri").addEventListener("click", function () {
@@ -269,11 +487,17 @@
         });
 
         setInterval(function () {
-          var remaining = deadline - Date.now();
+          var now = Date.now();
+          var remaining = deadline - now;
           if (remaining <= 0) {
             qrTime.textContent = "00:00";
-            refreshQr("/qr");
+            if (!document.hidden) {
+              refreshQr("/qr");
+            }
             return;
+          }
+          if (!document.hidden && now >= nextPoll) {
+            refreshQr("/qr");
           }
           paintTtl(remaining);
         }, 500);

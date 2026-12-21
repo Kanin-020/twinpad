@@ -13,8 +13,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Captura del micrófono del teléfono bajo demanda (CR-035): AudioRecord a
  * 32 kHz mono s16 con bloques de 480 muestras (15 ms) hacia `mic_chunk`.
- * El juego la enciende con `mic_request on=true` desde Cemu (MICOpen del
- * HLE `mic`) y sin demanda ni permiso RECORD_AUDIO no graba nada.
+ * El juego la enciende con `mic_request on=true` desde el Plugin seleccionado
+ * (MICOpen del HLE `mic` en Cemu o la interfaz de libretro en RetroArch) y sin
+ * demanda ni permiso RECORD_AUDIO no graba nada.
  */
 class PairingMicController(
     private val context: Context,

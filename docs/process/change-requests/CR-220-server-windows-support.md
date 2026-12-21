@@ -1,8 +1,8 @@
-# Change Request (CR) — CR-169 — Twinpad
+# Change Request (CR) — CR-220 — Twinpad
 
 | | |
 |---|---|
-| ID | CR-169 |
+| ID | CR-220 |
 | Title | Servidor PC en Windows: compilación, arranque y superficies Linux-only en fail-soft; CI Windows del adaptador Cemu reactivado |
 | Type | `Scope change` |
 | Status | `Applied` |
@@ -43,7 +43,7 @@ SPEC-006 declara el host «Cemu (Windows/Linux)» y el adaptador ya tiene ramas
 ```text
 SPEC-010 §5 gana W11:
 
-- **W11 — Plataforma Windows (CR-169):** en Windows no existen XDG,
+- **W11 — Plataforma Windows (CR-220):** en Windows no existen XDG,
   StatusNotifierItem, `/dev/uhid` ni BlueZ. El Servidor PC arranca igual y
   sirve la página (W2) y la apertura en el navegador del sistema (W3,
   último escalón); la bandeja (W1), el autoarranque (W5) y el mando virtual
@@ -55,7 +55,7 @@ SPEC-010 §5 gana W11:
 SPEC-010 §7 gana E10: «Superficie Linux-only en Windows → ausencia
 fail-soft, sin cambio de estado». §9 gana AC-8: «dado Windows, el proceso
 arranca y `GET /` responde 200 con el URI vigente (W2/W11); sin bandeja,
-autoarranque ni mando virtual el pairing sigue». §11 añade CR-169.
+autoarranque ni mando virtual el pairing sigue». §11 añade CR-220.
 
 El job `build-windows` de Cemu se reactiva con el contenido vigente de
 upstream (que el fork quedó atrás: falta
@@ -87,7 +87,7 @@ que el propio SPEC-006 contradice.
 | SPEC-010 | Yes | Plataforma Windows (W11), E10 y AC-8 | Update (0.8.0) |
 | ARCH | No | «almacenamiento local en la PC» ya cubre `%LOCALAPPDATA%` | None |
 | DES-005 | Yes | Stubs no-Linux (`bt_channel_other`, `tray_other`, `virtual_pad_other`) y `data_dir` Windows | Update doc note when regenerated |
-| TEST-0275 | Yes | Verificación manual en Windows (arranque, `GET /`, QR sin `b`, fail-soft) | Add row |
+| TEST-0326 | Yes | Verificación manual en Windows (arranque, `GET /`, QR sin `b`, fail-soft) | Add row |
 | Code | Yes | `server/src/lib.rs`, `bt_channel_other.rs`, `tray_other.rs`, `virtual_pad_other.rs`, `virtual_pad.rs`, `data_dir.rs`, `host_metrics.rs`; `integrations/cemu/.github/workflows/build.yml` | Hecho |
 | Data / migrations | Yes | Carpeta de datos pasa a `%LOCALAPPDATA%\twinpad` en Windows (sin datos previos que migrar) | None |
 | Integrations / contracts | Yes | CI Windows de Cemu reactivado; sin cambio de wire | Ejecución CI pendiente; build local de Cemu y prueba orquestada con ROM pendientes |
@@ -119,9 +119,9 @@ que el propio SPEC-006 contradice.
   pendiente del job CI reactivado; también quedan pendientes la prueba
   orquestada Cemu + ROM y su comprobación funcional. El workspace Rust sí
   tiene un job Windows añadido, cuya ejecución también queda pendiente.
-  `server/capture` ya tiene backend DXGI por CR-171; su repetición actual no
-  entregó frames y TEST-0278 permanece *Partial*. La verificación visual y
-  los clics de la bandeja siguen pendientes en banco del owner (CR-170).
+  `server/capture` ya tiene backend DXGI por CR-222; su repetición actual no
+  entregó frames y TEST-0329 permanece *Partial*. La verificación visual y
+  los clics de la bandeja siguen pendientes en banco del owner (CR-221).
   Autoarranque, mando virtual, BT SPP y métricas del host en Windows quedan
   como decisiones abiertas.
 
@@ -129,7 +129,7 @@ que el propio SPEC-006 contradice.
 
 - [x] Target document(s) updated (SPEC-010 0.8.0)
 - [x] Dependent documents updated (índice de SPECs y `_index.md` de CRs)
-- [x] Tests added/updated (TEST-0275, verificación manual en Windows)
+- [x] Tests added/updated (TEST-0326, verificación manual en Windows)
 - [x] `testing/traceability.md` rows updated (incluida la tabla de historial)
 - [x] Indexes (`_index.md`) updated
 - [x] Código aplicado en la rama `windows`

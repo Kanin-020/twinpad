@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CR-195: popup «Cambiar idioma» con las reglas de DESIGN.md — Floating
+     Product Panel (Charcoal Panel, radio 16 dp, borde Slate Edge de 1 px,
+     lavado violeta del borde superior). El panel es 16:9: el ancho y el alto
+     los calcula LanguagePreference.showPicker; aquí ocupa el panel entero.
+     Opciones en una fila para que el contenido quepa en esa proporción. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_gamepad_panel"
+    android:elevation="20dp"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/inter"
+        android:letterSpacing="0.08"
+        android:text="@string/settings_language"
+        android:textAllCaps="true"
+        android:textColor="@color/design_signal_violet"
+        android:textFontWeight="600"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:fontFamily="@font/inter"
+        android:text="@string/language_dialog_title"
+        android:textColor="@color/design_cloud_white"
+        android:textFontWeight="500"
+        android:textSize="22sp" />
+
+    <RadioGroup
+        android:id="@+id/language_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:orientation="horizontal">
+
+        <RadioButton
+            android:id="@+id/language_spanish_option"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_language_option"
+            android:buttonTint="@color/language_option_button"
+            android:fontFamily="@font/inter"
+            android:paddingLeft="16dp"
+            android:paddingTop="14dp"
+            android:paddingRight="16dp"
+            android:paddingBottom="14dp"
+            android:text="@string/language_spanish"
+            android:textColor="@color/language_option_text"
+            android:textFontWeight="500"
+            android:textSize="16sp" />
+
+        <RadioButton
+            android:id="@+id/language_english_option"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_language_option"
+            android:buttonTint="@color/language_option_button"
+            android:fontFamily="@font/inter"
+            android:paddingLeft="16dp"
+            android:paddingTop="14dp"
+            android:paddingRight="16dp"
+            android:paddingBottom="14dp"
+            android:text="@string/language_english"
+            android:textColor="@color/language_option_text"
+            android:textFontWeight="500"
+            android:textSize="16sp" />
+    </RadioGroup>
+
+    <Space
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/language_cancel"
+        style="@style/Widget.Twinpad.Button.Outlined"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@android:string/cancel" />
+</LinearLayout>

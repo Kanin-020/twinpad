@@ -4,12 +4,12 @@
 |---|---|
 | ID | DES-003 |
 | Title | Realización del Stream H.264 de Segunda pantalla |
-| Version | 0.3.0 |
+| Version | 0.6.0 |
 | Status | `Draft` |
 | Owner | Eng |
 | Realizes | SPEC-003 §4–§16 (CR-014) |
 | Depends on | DES-001, DES-004, ADR-005 |
-| Last updated | 2026-10-30 |
+| Last updated | 2026-12-12 |
 
 ## 1. Overview
 
@@ -72,6 +72,8 @@ sequenceDiagram
 | Sesiones concurrentes | handshake/key/counter/socket y buffer pending independientes por Android |
 | Pairing vs media | cierre/EOF Pairing señala shutdown al handler media y elimina SessionId |
 | Android reader vs decoder | socket lee/registra secuencialmente; MediaCodec recibe solo plaintext autenticado y ordenado |
+| Presentación en Android | `VideoPresentationPolicy` (CR-188): aplaza como máximo un hueco medido entre llegadas y resincroniza cuando el ancla está por delante del reloj del teléfono; el retraso no se acumula |
+| Entrada vs salida del decoder | (CR-192) `feedBacklog` drena la salida del codec antes de pedir buffer de entrada: el codec no libera entradas mientras retiene salidas, y a 1080p la cola se llenaba sin necesidad |
 
 ## 8. Error handling
 
@@ -92,9 +94,11 @@ Solo un AU pendiente por cliente y latest-frame-wins. Invalidar ante cambio de f
 
 | Problem | Algorithm | Complexity |
 |---|---|---|
-| OpenH264 | RGB/RGBA a I420 (4:2:0), configuración baseline/level, Annex B access units | O(W×H) por frame |
+| OpenH264 | RGBA a I420 o NV12 (4:2:0) en una sola pasada con el encuadre aplicado al vuelo y reparto por bandas de filas (CR-192), configuración baseline/level, Annex B access units | O(W×H) por frame, 4 hilos como máximo |
 | Encriptar/relay | HKDF por canal; counter monotónico forma nonce; AES-GCM autentica header y payload | O(bytes AU), sin decode |
 | Android | validar length/counter/tag antes de usar bytes; feed MediaCodec Surface input/output | O(bytes AU) más decoder hardware |
+| Presentación acotada | hueco = EMA del intervalo de llegada (CR-048); se usa como máximo una vez por delante del último presentado (CR-188) | O(1) por buffer |
+| Cola del decoder | backlog de 8 AU; drenaje de salida antes de pedir entrada (CR-192); al desbordarse se vacía y se espera IDR (misma ruta que la discontinuidad), sin flush destructivo adicional | O(1) memoria de cola |
 | Backpressure | reemplazar AU no enviada por la más reciente, con IDR al reconectar | O(1) memoria de cola por cliente |
 
 ## 11. Patterns applied
@@ -102,6 +106,7 @@ Solo un AU pendiente por cliente y latest-frame-wins. Invalidar ante cambio de f
 - **Opaque relay:** el servidor no necesita acceso al contenido H.264 descodificado.
 - **Per-connection subkey:** nonces cliente/servidor frescos evitan reutilizar clave/nonce entre conexiones.
 - **Latest-AU-wins:** latencia acotada a costa de descartar frames antiguos.
+- **Latencia acotada en el receptor:** (CR-188) el teléfono tampoco acumula; el peor caso añadido es un hueco de presentación.
 
 ## 12. Traceability
 
@@ -111,6 +116,9 @@ Solo un AU pendiente por cliente y latest-frame-wins. Invalidar ante cambio de f
 | Autorización y relay por sesión/fuente/revocación | server media listener/registry | TEST-072 |
 | OpenH264 profile/IDR/SPS/PPS/Annex B | Cemu encoder + IPC | TEST-073 |
 | MediaCodec, SurfaceView, reset/recovery IDR | Android stream pipeline | TEST-074 |
+| Presentación acotada a un hueco y sin acumulación (CR-188) | `VideoPresentationPolicy` + `H264SurfaceDecoder.drainOutput` | TEST-0294 |
+| Conversión RGBA→I420/NV12 de una pasada (CR-192) | `Video/TwinpadConvert.h` usado por `H264Encoder::encode` | TEST-0296 |
+| Timestamp monótono al recrear el encoder (CR-191) | `H264Encoder::ensureEncoder`/`encode` | TEST-0295 |
 | Rendimiento real NFR-001/005/007 | banco Android+Cemu | pendiente; sin afirmación de rendimiento |
 
 ## 13. Related decisions
@@ -142,3 +150,5 @@ La suite/protocolo está decidido. Interoperabilidad concreta de dispositivos, F
 | 0.2.0 | 2026-10-20 | Product owner + Twinpad team (CR-014) | Sustituye tiles/JPEG por canal H.264 autenticado, cifrado y MediaCodec |
 | 0.3.0 | 2026-10-30 | Product owner + Twinpad team (CR-041/CR-043) | Contrato de perfil Baseline/Main nivel ≤4.2 para el encoder hardware; conversión RGB8→YUV SSSE3 con identidad bit a bit al escalar (TEST-0105) y consumo NV12 directo del encoder hardware |
 | 0.4.0 | 2026-11-02 | Product owner + Twinpad team (CR-062) | Información de cableado del canal UDP (crudo in `core::media_udp`), sinta por calcular |
+| 0.6.0 | 2026-12-12 | Owner + Buffy (agente, CR-192) | §7/§10/§12: el decoder drena su salida antes de pedir buffer de entrada; la conversión del marco es una sola pasada RGBA→I420/NV12 con reparto por filas; TEST-0295/0296 |
+| 0.5.0 | 2026-12-12 | Owner + Buffy (agente, CR-188) | §7/§10/§11/§12: presentación acotada a un hueco sin acumulación y cola de entrada limitada a 8 AU con espera de IDR; la cabecera vuelve a reflejar la versión vigente (estaba en 0.3.0 con 0.4.0 ya en el changelog) |

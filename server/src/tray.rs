@@ -9,6 +9,8 @@
 //! como VENTANA de web del sistema (modo app del navegador del PC, CR-063);
 //! fallback al navegador predeterminado si no hay motor de modo app.
 
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -28,10 +30,71 @@ pub struct TrayActions {
 
 struct TwinpadTray {
     actions: TrayActions,
+    /// Textos del menú en el idioma del usuario (es/en, elegido al arrancar).
+    text: crate::i18n::TrayText,
 }
 
 /// Aviso de «watcher offline» una sola vez por caída (W7, CR-114).
 static TRAY_OFFLINE_ANNOUNCED: AtomicBool = AtomicBool::new(false);
+
+/// Candado de sesión del icono (W1: **un** icono).
+///
+/// GNOME no agrupa los items de bandeja por `Id`: dos procesos del servidor
+/// (autoarranque + uno abierto a mano, o una copia en sandbox) registran dos
+/// `StatusNotifierItem` y el panel dibuja dos iconos —uno por proceso, con el
+/// icono de su build—. El candado es el socket Unix de la sesión: el primero
+/// que lo enlaza es el dueño del icono; el resto sigue funcionando sin
+/// bandeja. Lleva el icono de la app y se libera solo al morir el proceso.
+struct TrayLock {
+    path: PathBuf,
+    /// El listener mantiene el enlace vivo mientras dure el candado.
+    _listener: UnixListener,
+}
+
+impl Drop for TrayLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Carpeta de sockets de la sesión: `XDG_RUNTIME_DIR` si existe (por usuario y
+/// sin basura entre reinicios) y `TMPDIR` como respaldo.
+fn tray_lock_dir() -> PathBuf {
+    let base = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|path| path.is_dir())
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("twinpad")
+}
+
+/// Toma el candado del icono en `dir`; `None` si otro servidor vivo ya lo
+/// tiene. Un socket huérfano de un proceso muerto (conexión rechazada) se
+/// reemplaza, así una caída no deja al servidor sin bandeja para siempre.
+fn acquire_tray_lock(dir: &Path) -> Option<TrayLock> {
+    std::fs::create_dir_all(dir).ok()?;
+    let path = dir.join("tray.sock");
+    for attempt in 0..2 {
+        match UnixListener::bind(&path) {
+            Ok(listener) => {
+                return Some(TrayLock {
+                    path,
+                    _listener: listener,
+                });
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+                // Socket vivo = otro servidor con el icono; huérfano = basura.
+                if UnixStream::connect(&path).is_ok() {
+                    return None;
+                }
+                if attempt == 0 {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+            Err(_) => return None,
+        }
+    }
+    None
+}
 
 impl ksni::Tray for TwinpadTray {
     fn id(&self) -> String {
@@ -39,7 +102,7 @@ impl ksni::Tray for TwinpadTray {
     }
 
     fn title(&self) -> String {
-        "Twinpad Servidor PC — activo".to_string()
+        self.text.title.to_string()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -48,8 +111,8 @@ impl ksni::Tray for TwinpadTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "Twinpad Servidor PC".to_string(),
-            description: "Servidor activo: acepta sesiones de Pairing en la LAN.".to_string(),
+            title: self.text.tooltip_title.to_string(),
+            description: self.text.tooltip_description.to_string(),
             ..Default::default()
         }
     }
@@ -78,7 +141,7 @@ impl ksni::Tray for TwinpadTray {
         vec![
             // W3 (CR-063): abrir la interfaz en ventana web del sistema, sin icono.
             StandardItem {
-                label: "Abrir interfaz de gestión".into(),
+                label: self.text.open_ui.into(),
                 activate: Box::new(|tray: &mut Self| {
                     open_app_window(tray.actions.webui_port);
                 }),
@@ -89,7 +152,7 @@ impl ksni::Tray for TwinpadTray {
             // W10 (CR-114): mismo interruptor que la página local; el estado
             // se lee del manager en cada GetLayout, no de una copia.
             CheckmarkItem {
-                label: "Mando virtual (DualSense)".into(),
+                label: self.text.virtual_pad.into(),
                 checked: self.actions.virtual_pad.enabled(),
                 activate: Box::new(|tray: &mut Self| {
                     let enabled = !tray.actions.virtual_pad.enabled();
@@ -111,7 +174,7 @@ impl ksni::Tray for TwinpadTray {
             .into(),
             // W5: toggle del autoarranque.
             CheckmarkItem {
-                label: "Iniciar al arrancar el equipo".into(),
+                label: self.text.autostart.into(),
                 // `menu()` se reconstruye en cada GetLayout: el estado se lee
                 // del desktop entry real, no de una copia que pueda quedar
                 // obsoleta si se conmuta desde la página o el QAM.
@@ -140,7 +203,7 @@ impl ksni::Tray for TwinpadTray {
             MenuItem::Separator,
             // W4: parada con gracia (mismo flag de `webui /stop`).
             StandardItem {
-                label: "Detener servidor".into(),
+                label: self.text.stop.into(),
                 icon_name: "process-stop".into(),
                 activate: Box::new(|tray: &mut Self| {
                     println!("Twinpad: parada solicitada desde la bandeja (CR-061, W4).");
@@ -339,23 +402,50 @@ const TRAY_SPAWN_DELAY: std::time::Duration = std::time::Duration::from_secs(2);
 /// Spawn fail-soft del tray (W7). Un fallo duro (sin bus de sesión, p. ej.
 /// dentro de un sandbox) devuelve el error tras unos reintentos; flag y HTTP
 /// quedan intactos y la página sigue operativa.
+///
+/// W1: un solo icono por sesión. Si otro servidor vivo ya tiene la bandeja,
+/// este proceso no registra el suyo (los dos abrirían el mismo menú y el
+/// usuario vería dos iconos).
 pub fn spawn_tray(actions: TrayActions) -> Result<(), String> {
     use ksni::blocking::TrayMethods;
+    let Some(lock) = acquire_tray_lock(&tray_lock_dir()) else {
+        println!(
+            "Twinpad: otro servidor ya tiene el icono de la bandeja en esta sesión; este proceso \
+             sigue sin icono y conserva su página local (SPEC-010 W1)."
+        );
+        return Ok(());
+    };
     let mut last_error = String::new();
     for attempt in 1..=TRAY_SPAWN_ATTEMPTS {
         let tray = TwinpadTray {
             actions: actions.clone(),
+            text: crate::i18n::tray_text(crate::i18n::Lang::from_env()),
         };
         // CR-114: el watcher puede llegar TARDE (autostart antes de la
         // extensión de bandeja de GNOME, panel reiniciado…). En ese caso el
         // servicio queda a la espera y se registra al aparecer, en vez de
         // morir y dejar el servidor sin icono.
-        match tray.assume_sni_available(true).spawn() {
+        //
+        // W1 (icono duplicado en GNOME): sin nombre propio, la identidad del
+        // item es el nombre único de la conexión. Así el descubrimiento del
+        // host (`_seekStatusNotifierItems`, que ve el objeto antes de que el
+        // nombre esté pedido) y el registro explícito calculan el mismo id y
+        // el panel no dibuja un segundo icono; con nombre conocido el host
+        // guarda dos entradas para el mismo objeto (bug conocido de la
+        // extensión de AppIndicator de GNOME).
+        match tray
+            .disable_dbus_name(true)
+            .assume_sni_available(true)
+            .spawn()
+        {
             Ok(handle) => {
                 // El Handle se conserva vivo lo que dura el proceso: es lo que
                 // mantiene en pie el servicio de bandeja de `ksni`, y el icono
                 // debe seguir ahí mientras el servidor corre (SPEC-010 W1).
                 let _handle: &'static mut _ = Box::leak(Box::new(handle));
+                // El candado vive lo que el icono: al salir el proceso se
+                // cierra el socket y la próxima instancia puede tomarlo.
+                let _lock: &'static mut TrayLock = Box::leak(Box::new(lock));
                 println!("Twinpad: bandeja activa (CR-061, SPEC-010 W1).");
                 return Ok(());
             }
@@ -374,6 +464,32 @@ pub fn spawn_tray(actions: TrayActions) -> Result<(), String> {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
+
+    // TEST-0298 — verifies SPEC-010 W1: un solo icono de bandeja por sesión.
+    // El candado admite un dueño, rechaza al segundo servidor vivo y recupera
+    // el socket huérfano de un proceso muerto.
+    #[test]
+    fn tray_lock_admits_one_owner_and_recovers_from_stale_socket() {
+        let dir = std::env::temp_dir().join(format!("twinpad-tray-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let first = acquire_tray_lock(&dir).expect("el primero toma el candado");
+        assert!(acquire_tray_lock(&dir).is_none(), "el segundo no lo toma");
+
+        drop(first);
+        let second = acquire_tray_lock(&dir).expect("al soltar el candado se recupera");
+        let socket = dir.join("tray.sock");
+        drop(second);
+
+        // Socket huérfano: un fichero sin proceso detrás no bloquea la bandeja.
+        std::fs::write(&socket, b"").unwrap();
+        assert!(
+            acquire_tray_lock(&dir).is_some(),
+            "el huérfano se reemplaza"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     // TEST-0141 — verifies CR-063 (SPEC-010 W3): la ventana app es el
     // programa candidato con el único argumento `--app=URL` (sin flags

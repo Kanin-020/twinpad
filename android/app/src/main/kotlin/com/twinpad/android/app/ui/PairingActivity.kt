@@ -22,7 +22,6 @@ import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -44,6 +43,7 @@ import com.twinpad.android.app.pairing.PairingViewModel
 import com.twinpad.android.app.session.SessionForegroundService
 import com.twinpad.android.app.session.SessionNotificationSync
 import com.twinpad.android.app.stream.StreamState
+import com.twinpad.android.app.surface.ControlDistribution
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -62,7 +62,7 @@ private const val PROFILE_UNLOADED = "\u0000unloaded"
  * UI fuera del código). Observa el mismo [PairingViewModel] (la lógica no
  * cambió: DES-002 §4). El drawer lateral alterna el HUD y los controles.
  */
-class PairingActivity : AppCompatActivity() {
+class PairingActivity : TwinpadActivity() {
     private lateinit var viewModel: PairingViewModel
     private lateinit var panelFragment: PairingFragment
     private lateinit var sessionFragment: SessionFragment
@@ -83,11 +83,10 @@ class PairingActivity : AppCompatActivity() {
     private val gamepadProfiles by lazy { GamepadProfileStore(this) }
     private lateinit var physicalGamepad: PhysicalGamepadController
     private var surfaceRef: ProfileSurface? = null
-    private var hudVisible = true
-    private var controlsVisible = true
 
-    /** CR-054: bloque «Métricas avanzadas» del HUD vigente (drawer). */
-    private var advancedMetricsVisible = false
+    /** CR-213: nivel vigente del slider de métricas del HUD (drawer). */
+    private var metricsLevel = MetricsLevel.OFF
+    private var controlsVisible = true
 
     /** CR-077: panel dueño de la retícula 2×2 de gauges de espera (creado
      * en onCreate tras setContentView). */
@@ -97,9 +96,9 @@ class PairingActivity : AppCompatActivity() {
      * CR-076 en presentación de hoja inferior; nace abierta en sesión). */
     private lateinit var metricsSlider: MetricsSliderController
 
-    /** CR-032: distribución Nintendo vigente; la superficie lo aplica
-     * al adjuntarse (onCreate restauración → attach posterior). */
-    private var nintendoFaceDistribution = false
+    /** CR-196: distribución de mando vigente; la superficie la aplica al
+     * adjuntarse (onCreate restauración → attach posterior). */
+    private var distribution = ControlDistribution.TWINPAD
     private var gyroMonitorVisible = false
     private var sessionConfigSent = false
 
@@ -150,30 +149,21 @@ class PairingActivity : AppCompatActivity() {
     private lateinit var sensorManager: SensorManager
     private lateinit var motionSensors: PhoneMotionSensors
 
-    /** Último par (w, h) REAL presentado por el stream (CR-074): con
-     * «Nativa» el drawer no fija target y el marco debe salir del frame
-     * vivo, no de los 0/0 persistidos. */
+    /** Último par (w, h) REAL presentado por el stream (CR-074). */
     private var lastStreamFrame: Pair<Int, Int> = 0 to 0
 
-    /** Aplica el modo de escalado CR-025: letterbox en `contain`, relleno en `expand`. */
-    private fun applyVideoScale(settings: AndroidSettings) {
+    /** Encuadra la Segunda pantalla con su relación de aspecto (SPEC-002 R12,
+     * CR-205); la app no ofrece opciones de escalado. */
+    private fun applyVideoFrame() {
         val container = sessionView<ViewGroup>(R.id.video_surface_container)
         val video = sessionView<SurfaceView>(R.id.video_view)
         container.post {
-            val (videoWidth, videoHeight) =
-                effectiveVideoDims(
-                    lastStreamFrame.first,
-                    lastStreamFrame.second,
-                    settings.width,
-                    settings.height,
-                )
             val rect =
                 videoContentRect(
-                    settings.scaleMode,
                     container.width.toFloat(),
                     container.height.toFloat(),
-                    videoWidth,
-                    videoHeight,
+                    lastStreamFrame.first,
+                    lastStreamFrame.second,
                 )
             video.layoutParams =
                 (video.layoutParams as FrameLayout.LayoutParams).apply {
@@ -209,8 +199,9 @@ class PairingActivity : AppCompatActivity() {
             viewModel.onBluetoothPermissionResult(granted)
         }
 
-    /** CR-035: permiso del micrófono bajo demanda; al concederlo se reevalúa
-     * el estado combinado de la sesión (juego «cemu» + `mic_request`). */
+    /** CR-035/CR-175: permiso del micrófono bajo demanda; al concederlo se
+     * reevalúa el estado combinado de la sesión (Plugin seleccionado +
+     * `mic_request`). */
     private val micPermissionLauncher: ActivityResultLauncher<String> =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) micDemand.apply()
@@ -219,10 +210,6 @@ class PairingActivity : AppCompatActivity() {
     /** Efectos del drawer que exceden sus vistas: hardware y estado propio. */
     private val drawerHost =
         object : SettingsDrawerHost {
-            override fun applyVideoScale(settings: AndroidSettings) {
-                this@PairingActivity.applyVideoScale(settings)
-            }
-
             /** CR-090: el interruptor del micrófono aplica al momento (sin
              * esperar a un nuevo `mic_request`); `video_config` solo se
              * reenvía cuando cambió la tupla de video, para no reiniciar el
@@ -240,19 +227,12 @@ class PairingActivity : AppCompatActivity() {
                 viewModel.setAudioVolume(volume)
             }
 
-            override fun onHudToggled(visible: Boolean) {
-                hudVisible = visible
-                renderHudChip()
+            override fun onMetricsLevelRestored(level: MetricsLevel) {
+                metricsLevel = level
             }
 
-            override fun onHudRestored(visible: Boolean) {
-                hudVisible = visible
-            }
-
-            /** CR-054: el bloque de métricas por etapa es un elemento
-             * separado delHUD («Métricas avanzadas») con su propio switch. */
-            override fun onAdvancedMetricsToggled(enabled: Boolean) {
-                advancedMetricsVisible = enabled
+            override fun onMetricsLevelChanged(level: MetricsLevel) {
+                metricsLevel = level
                 renderHudChip()
             }
 
@@ -267,12 +247,12 @@ class PairingActivity : AppCompatActivity() {
                 surfaceRef?.showControls = visible
             }
 
-            /** CR-032: también actúa como restauración inicial; si la
-             * superficie aún no existe, [attachProfileSurface] aplica el
-             * flag al crearla. */
-            override fun onNintendoDistributionToggled(enabled: Boolean) {
-                nintendoFaceDistribution = enabled
-                surfaceRef?.setNintendoFaceLayout(enabled)
+            /** CR-196: también actúa como restauración inicial; si la
+             * superficie aún no existe, [attachProfileSurface] aplica la
+             * distribución al crearla. */
+            override fun onDistributionChanged(value: ControlDistribution) {
+                distribution = value
+                surfaceRef?.setDistribution(value)
             }
 
             /** CR-034: el toggle/lente del drawer guarda el estado y el
@@ -377,9 +357,10 @@ class PairingActivity : AppCompatActivity() {
         metricsSlider = MetricsSliderController(this) { viewModel.uiState.value is PairingUiState.Linked }
         sessionView<SurfaceView>(R.id.video_view).holder.addCallback(mediaSurfaceCallback)
         sessionView<View>(R.id.video_surface_container).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            applyVideoScale(drawer.load())
+            applyVideoFrame()
         }
         drawer.applyPersistedSettings()
+        renderHudChip()
         // CR-115: el ruteo Bluetooth cambia la demanda del micrófono y la
         // salida del audio de la sesión en caliente.
         micDemand.register()
@@ -581,12 +562,13 @@ class PairingActivity : AppCompatActivity() {
         renderState(viewModel.uiState.value)
     }
 
-    /** CR-035/CR-090/CR-115: el gate y la captura viven en el controlador. */
+    /** CR-035/CR-090/CR-115/CR-175: el gate y la captura viven en el controlador;
+     * cualquier Plugin seleccionado puede pedir micrófono. */
     private val micDemand by lazy {
         MicDemandController(
             audioManager = audioManager,
             mic = micController,
-            gameSelected = { viewModel.selectedGameId.value == "cemu" },
+            gameSelected = { micGameSelected(viewModel.selectedGameId.value) },
             micRequested = { viewModel.micRequested.value },
             switchEnabled = { drawer.load().microphoneStream },
             requestPermission = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
@@ -665,18 +647,18 @@ class PairingActivity : AppCompatActivity() {
         if (state is PairingUiState.Linked) viewModel.applyPlaybackRoute()
     }
 
-    /** Tick del stream: escala al frame real y el MONITOR FULL-SCREEN de
+    /** Tick del stream: encuadra el frame real y el MONITOR FULL-SCREEN de
      * espera (CR-076 v3): sin stream (INACTIVE) o sin conexión (INTERRUPTED)
      * NO queda el último frame renderizado — la retícula 2×2 de gauges
      * del HOST cubre el Framebuffer residual; la lista de juegos solo se
      * muestra en INACTIVE (CR-026). Función-propiedad para LongMethod/
      * umbral del detekt. */
     private val applyStreamState: (com.twinpad.android.app.stream.StreamUiState) -> Unit = { state ->
-        // CR-074: el marco (contener/estirar) sigue al frame REAL;
-        // se re-aplica solo cuando cambia la dimensión presentada.
+        // CR-074/CR-205: el encuadre sigue al frame REAL; se re-aplica
+        // solo cuando cambia la dimensión presentada.
         if (lastStreamFrame.first != state.width || lastStreamFrame.second != state.height) {
             lastStreamFrame = state.width to state.height
-            applyVideoScale(drawer.load())
+            applyVideoFrame()
         }
         val streaming = state.state == StreamState.STREAMING
         // CR-112/CR-127: contenedor siempre visible (tapete sin stream) y
@@ -694,7 +676,7 @@ class PairingActivity : AppCompatActivity() {
         if (viewModel.uiState.value is PairingUiState.Linked) renderSavedDevicesNow()
     }
 
-    /** HUD de la sesión (CR-054/CR-075/CR-112); el renderer vive aparte. */
+    /** HUD de la sesión (CR-054/CR-075/CR-112/CR-213); el renderer vive aparte. */
     private val hudRenderer by lazy {
         SessionHudRenderer(
             context = this,
@@ -702,17 +684,18 @@ class PairingActivity : AppCompatActivity() {
             stats = viewModel.streamStats,
             stageStats = { viewModel.videoStageStats.value },
             routes = { hudRoutes(viewModel) },
+            hostMetrics = { viewModel.hostMetrics.value },
         )
     }
 
-    private fun renderHudChip() = hudRenderer.render(hudVisible, advancedMetricsVisible)
+    private fun renderHudChip() = hudRenderer.render(metricsLevel)
 
     /** Superficie táctil: instanciar el editor/uso una sola vez. */
     private fun attachProfileSurface() {
         if (surfaceRef == null) {
             val surface = ProfileSurface(this, onInput = { report -> viewModel.onGamepadInput(report) })
             surface.showControls = controlsVisible
-            surface.setNintendoFaceLayout(nintendoFaceDistribution)
+            surface.setDistribution(distribution)
             surface.setPhysicalMapping(physicalGamepad.mappingForConnected())
             surfaceRef = surface
             sessionView<ViewGroup>(R.id.surface_container).addView(

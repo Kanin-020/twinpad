@@ -24,7 +24,7 @@ const MEDIA_HANDSHAKE_BYTES: usize = 16 + 32 + 32;
 /// reventaría el relay en el tramo hacia el teléfono.
 const MEDIA_STREAM_SND_BUF_BYTES: usize = 4 * 1024 * 1024;
 /// CR-051: tipo del enganche post-handshake; el server lo conecta a
-/// `send_cemu_video_force_idr` para que el teléfono (re)conectado reciba
+/// `send_video_force_idr_to_supported` para que el teléfono (re)conectado reciba
 /// IDR inmediata (SPEC-003 §8.2) sin esperar la cadencia periódica de
 /// ~1 s del encoder.
 pub type MediaJoinedHook = dyn Fn() -> bool + Send + Sync;

@@ -47,6 +47,11 @@
     <!-- CR-079: fila del drawer que muestra u oculta la hoja de gauges sobre
          el stream; los gauges son siempre del HOST (host_metrics, CR-076). -->
     <string name="settings_metrics_slider">Mostrar slider de métricas</string>
+    <string name="settings_metrics_level">Métricas en pantalla</string>
+    <string name="settings_metrics_level_off">Sin métricas</string>
+    <string name="settings_metrics_level_fps">Mostrar FPS</string>
+    <string name="settings_metrics_level_text">Métricas en texto</string>
+    <string name="settings_metrics_level_advanced">Métricas avanzadas</string>
     <string name="settings_title">Ajustes de transmisión</string>
     <!-- CR-142: selector de transporte del gamepad en el drawer (SPEC-002 R25). -->
     <string name="settings_transport">Transporte</string>
@@ -59,7 +64,6 @@
     <string name="settings_transport_warning_none">Sin ruta disponible: ni Bluetooth ni la sesión LAN están operativos.</string>
     <!-- CR-150: Cemu sólo consume los inputs de la sesión; el HID no le llega. -->
     <string name="settings_transport_warning_bt_session">Cemu recibe los inputs por la sesión: vincula por Bluetooth para enviarlos por ese canal.</string>
-    <string name="settings_resolution">Resolución</string>
     <string name="settings_gyro">Giroscopio</string>
     <string name="settings_show_gyro_monitor">Mostrar monitor de orientación</string>
     <string name="gyro_monitor_title">Android · orientación enviada</string>
@@ -68,17 +72,16 @@
     <string name="gyro_axis_roll">Roll</string>
     <string name="gyro_values">Yaw %1$d · Pitch %2$d · Roll %3$d</string>
     <string name="settings_hud">HUD</string>
-    <string name="settings_show_fps">Mostrar FPS</string>
     <string name="settings_controls">Controles</string>
     <string name="settings_gamepad">Gamepad</string>
     <string name="settings_show_controls">Mostrar botones</string>
     <string name="settings_close">Cerrar</string>
-    <string name="settings_scale">Escalado de pantalla</string>
-    <string name="settings_scale_contain">Contener</string>
-    <string name="settings_scale_expand">Estirar</string>
-    <!-- CR-032: título de grupo + interruptor de distribución de cara. -->
+    <!-- CR-196: lista de distribuciones de fábrica del mando. -->
     <string name="settings_distribution">Distribución</string>
-    <string name="settings_nintendo_distribution">Distribución Nintendo</string>
+    <string name="settings_distribution_twinpad">Twinpad</string>
+    <string name="settings_distribution_xbox">XBOX</string>
+    <string name="settings_distribution_playstation">PlayStation</string>
+    <string name="settings_distribution_nintendo">Nintendo</string>
     <string name="settings_touch_controls">Controles táctiles</string>
     <string name="settings_physical_controls">Controles físicos</string>
     <string name="settings_gamepad_mapper">Mando físico</string>
@@ -141,10 +144,25 @@
     <string name="hud_chip_text">%1$s render · %2$s recibidos · %3$s Mbps</string>
     <!-- CR-054: bloque separado del HUD con las etapas del Plugin. -->
     <string name="hud_stage_title">Métricas avanzadas</string>
-    <string name="settings_show_advanced_metrics">Mostrar métricas avanzadas</string>
     <!-- CR-044: overlay del teclado del juego; la escritura vive en el IME. -->
     <string name="keyboard_hint">Teclado del juego…</string>
     <string name="keyboard_toggle">Abrir teclado</string>
+
+    <!-- R4 (i18n): etiquetas de las entradas canónicas del mando físico; el
+         enum conserva su etiqueta como respaldo no traducible. -->
+    <string name="gamepad_label_left_stick">Stick izquierdo</string>
+    <string name="gamepad_label_right_stick">Stick derecho</string>
+    <string name="gamepad_label_extra_button">Botón extra 2</string>
+    <string name="gamepad_label_left_stick_x">Stick izquierdo ← →</string>
+    <string name="gamepad_label_left_stick_y">Stick izquierdo ↑ ↓</string>
+    <string name="gamepad_label_right_stick_x">Stick derecho ← →</string>
+    <string name="gamepad_label_right_stick_y">Stick derecho ↑ ↓</string>
+    <string name="gamepad_label_trigger_l">Gatillo LT</string>
+    <string name="gamepad_label_trigger_r">Gatillo RT</string>
+    <string name="gamepad_label_dpad_up">Cruceta ↑</string>
+    <string name="gamepad_label_dpad_down">Cruceta ↓</string>
+    <string name="gamepad_label_dpad_left">Cruceta ←</string>
+    <string name="gamepad_label_dpad_right">Cruceta →</string>
 
     <!-- Servicio en primer plano de la sesión: cara visible al cambiar de
          app; el owner lo pidió para no cortar la transmisión. -->
@@ -153,4 +171,12 @@
     <string name="session_notification_text">Segunda pantalla y controles conectados al PC</string>
     <!-- CR-121: la notificación indica que hay transmisión en curso. -->
     <string name="session_notification_text_streaming">Transmitiendo la Segunda pantalla al teléfono</string>
+
+    <!-- CR-195: idioma de la app elegido a mano. Cada idioma se nombra en su
+         propio idioma, igual en las dos traducciones. -->
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_action">Cambiar idioma</string>
+    <string name="language_dialog_title">Elegir idioma</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
 </resources>

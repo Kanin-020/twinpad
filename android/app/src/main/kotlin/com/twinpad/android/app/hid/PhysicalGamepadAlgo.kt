@@ -43,6 +43,13 @@ class PhysicalGamepadAlgo {
      * posición de Nintendo (A derecha, B abajo, X arriba, Y izquierda)
      * es el que llega al juego. La Signature de SPEC-004 §4 no cambia. */
     var nintendoFaceDistribution: Boolean = false
+        set(value) {
+            val previous = field
+            field = value
+            // CR-211: un cambio de distribución en caliente reevalúa el estado
+            // pulsado (p. ej. una tecla ya sostenida) y no espera a la siguiente.
+            if (previous != value) recompute()
+        }
 
     /** SPEC-011: mapeo vigente del mando (perfil activo o predeterminado). */
     var mapping: GamepadMapping = GamepadMapping.DEFAULT

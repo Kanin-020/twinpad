@@ -88,6 +88,9 @@ class KeyboardOverlayController(
     /** CR-153: true cuando la apertura fue del usuario, no de `keyboard_request`. */
     private var manual = false
 
+    /** Techo aplicado al campo; solo se reasignan los filtros cuando cambia. */
+    private var appliedMaxLength: Int? = null
+
     init {
         input.addTextChangedListener(
             object : android.text.TextWatcher {
@@ -170,7 +173,8 @@ class KeyboardOverlayController(
         text: String,
         maxLength: Int,
     ) {
-        if (!openState) {
+        val opening = !openState
+        if (opening) {
             overlay.visibility = android.view.View.VISIBLE
             openState = true
         }
@@ -182,9 +186,20 @@ class KeyboardOverlayController(
             input.setSelection(input.text?.length ?: 0)
         }
         applyingRemote = false
-        input.filters = arrayOf(InputFilter.LengthFilter(maxLength))
-        input.requestFocus()
-        showIme()
+        if (appliedMaxLength != maxLength) {
+            appliedMaxLength = maxLength
+            input.filters = arrayOf(InputFilter.LengthFilter(maxLength))
+        }
+        if (opening) {
+            // Al mostrar el overlay en el mismo instante que pide el foco, el
+            // IME puede abrirse sin sesión de entrada activa (sin onStartInputView)
+            // y las pulsaciones no llegan al campo. Pedir foco primero y mostrar
+            // el IME después deja que Android asiente la conexión de entrada.
+            input.requestFocus()
+            input.post {
+                if (openState) showIme()
+            }
+        }
     }
 
     /** CR-165: oculta el teclado del teléfono sin tocar overlay ni texto. */
@@ -200,6 +215,7 @@ class KeyboardOverlayController(
         if (!openState) return
         openState = false
         manual = false
+        appliedMaxLength = null
         hideIme()
         overlay.visibility = android.view.View.GONE
         if (notifyGame) send(KeyboardAction.Cancel, "")

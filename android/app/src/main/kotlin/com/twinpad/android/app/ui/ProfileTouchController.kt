@@ -286,8 +286,9 @@ internal class ProfileTouchController(
     }
 
     /**
-     * Mapea el toque al rectángulo donde se dibuja el video (CR-025). Devuelve false
-     * si el toque cae fuera de esa imagen (barras de `contain`) y no altera el estado.
+     * Mapea el toque al rectángulo donde se dibuja el video (CR-025/CR-205).
+     * Devuelve false si el toque cae fuera de esa imagen (barras negras) y no
+     * altera el estado.
      */
     private fun updateDrcTouch(
         nx: Float,

@@ -8,7 +8,6 @@
 //! `ServerHandshake`). El binario ejecutable (`main.rs`) es el adaptador
 //! con listener real, entropía del SO y QR en stdout (REQ-001 AC-1/2).
 
-pub mod audio;
 pub mod autostart;
 /// Icono de marca compartido por las bandejas de Linux y Windows (CR-170).
 pub mod brand_icon;
@@ -26,9 +25,13 @@ pub mod game_media;
 pub mod games;
 pub mod heartbeat;
 pub mod host_metrics;
+pub mod i18n;
+pub mod integrations;
 pub mod mdns;
 pub mod media;
 pub mod media_udp;
+pub mod pc_keyboard;
+pub mod players;
 pub mod qr;
 pub mod qr_render;
 pub mod registry;

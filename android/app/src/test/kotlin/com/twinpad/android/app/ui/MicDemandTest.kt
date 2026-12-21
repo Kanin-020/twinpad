@@ -18,6 +18,17 @@ class MicDemandTest {
         assertEquals(true, micCaptureAllowed(true, true, true, false))
     }
 
+    // TEST-0286 (CR-175): el micrófono ya no exige «cemu»; cualquier Plugin
+    // seleccionado (RetroArch incluido) habilita el gate.
+    @Test
+    fun any_selected_plugin_allows_the_mic_request() {
+        assertEquals(true, micGameSelected("cemu"))
+        assertEquals(true, micGameSelected("retroarch"))
+        assertEquals(false, micGameSelected(null))
+        assertEquals(true, micCaptureAllowed(micGameSelected("retroarch"), true, true, false))
+        assertEquals(false, micCaptureAllowed(micGameSelected(null), true, true, false))
+    }
+
     @Test
     fun bluetooth_audio_route_blocks_the_capture() {
         assertEquals(false, micCaptureAllowed(true, true, true, true))

@@ -24,6 +24,20 @@ class ProfileGyroControllerTest {
     }
 
     @Test
+    fun every_sensor_event_publishes_a_sample() {
+        val samples = mutableListOf<MotionInput?>()
+        val controller = ProfileGyroController { samples.add(it) }
+
+        controller.updateAcceleration(floatArrayOf(0f, 9.8066f, 0f), 1_000_000L)
+        controller.updateGyroscope(floatArrayOf(0.1f, 0f, 0f), 21_000_000L)
+        // 10 ms después del anterior: la puerta de 20 ms lo descartaba.
+        controller.updateGyroscope(floatArrayOf(0.2f, 0f, 0f), 31_000_000L)
+
+        assertEquals(2, samples.count { it != null })
+        assertEquals(31_000L, samples.last()?.timestampUs)
+    }
+
+    @Test
     fun sensor_vectors_use_reference_frame() {
         val nativeVector = floatArrayOf(1f, 2f, 3f)
 

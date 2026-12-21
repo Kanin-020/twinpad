@@ -9,13 +9,13 @@
 |---|---|
 | ID | SPEC-010 |
 | Title | Interfaz local de gestión del Servidor PC |
-| Version | 0.9.0 |
+| Version | 0.10.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
-| Implements | REQ-001 (AC-1, AC-2), operación/detención de CR-061, plataforma Windows de CR-169 y bandeja nativa de Windows de CR-170 |
+| Implements | REQ-001 (AC-1, AC-2), operación/detención de CR-061, plataforma Windows de CR-220 y bandeja nativa de Windows de CR-221 |
 | Realized by | DES-005 |
-| Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205, TEST-0275, TEST-0276, TEST-0277 |
-| Last updated | 2026-12-03 |
+| Verified by | TEST-0135, TEST-0136, TEST-0137, TEST-0146, TEST-0147, TEST-0148, TEST-0204, TEST-0205, TEST-0323, TEST-0326, TEST-0327, TEST-0328 |
+| Last updated | 2026-12-20 |
 
 ## 1. Purpose
 
@@ -25,7 +25,7 @@ con el QR copiable y las configs vigentes, autoarranque conmutado por el
 usuario y parada con gracia (CR-061). En Windows el Servidor arranca,
 sirve la página y muestra la bandeja nativa del sistema (W12); las
 superficies que solo existen en Linux (autoarranque XDG y mando virtual)
-quedan ausentes en fail-soft (W11/W12, CR-169/CR-170).
+quedan ausentes en fail-soft (W11/W12, CR-220/CR-221).
 
 ## 2. Definitions
 
@@ -126,7 +126,12 @@ quedan ausentes en fail-soft (W11/W12, CR-169/CR-170).
   «Regenerar QR» ROTA el token (CR-073 0.2.0): consulta `GET /qr/rotate`,
   que invalida el token vigente NO consumido y emite uno nuevo de
   inmediato — los reintentos con el URI anterior quedan fuera (E2/E3).
-  Fail-soft (W7): sin respuesta
+  Mientras la página está visible también consulta `GET /qr` con cadencia
+  acotada (2 s) para reflejar de inmediato el consumo del token por una
+  vinculación (CR-219): recibe el token nuevo vigente y sustituye QR y URI
+  juntos, sin rotar (R7/R2 intactos) y sin esperar al contador. Con la
+  pestaña oculta no consulta; al volver a ser visible actualiza. Fail-soft
+  (W7): sin respuesta
   válida (incluido 503 cuando el SVG no es renderizable), la página
   conserva el QR y el URI vigentes y reintenta con cadencia fija (15 s;
   el reintento SOLO consulta, no rota).
@@ -150,7 +155,7 @@ quedan ausentes en fail-soft (W11/W12, CR-169/CR-170).
   con el mismo `POST /virtual-pad` y cabecera S1. Si no puede leer el estado,
   el interruptor queda deshabilitado; si el servidor responde 500 (E9),
   muestra el motivo y no cambia el estado local por su cuenta.
-- **W11 — Plataforma Windows (CR-169):** en Windows no existen XDG,
+- **W11 — Plataforma Windows (CR-220):** en Windows no existen XDG,
   StatusNotifierItem, `/dev/uhid` ni BlueZ. El Servidor PC arranca igual,
   sirve la página (W2), muestra la bandeja nativa (W12) y abre la página
   en el navegador del sistema (W3, último escalón de la cascada); el
@@ -159,13 +164,13 @@ quedan ausentes en fail-soft (W11/W12, CR-169/CR-170).
   omite `b` (SPEC-012 BT-1) y la sesión sigue por TCP en la LAN
   (SPEC-001). La carpeta de datos es `%LOCALAPPDATA%\twinpad` (fallback
   `%APPDATA%\twinpad`), que no tiene XDG.
-- **W12 — Bandeja nativa de Windows (CR-170):** mientras el Servidor PC
+- **W12 — Bandeja nativa de Windows (CR-221):** mientras el Servidor PC
   corre, existe un icono en la bandeja del sistema de Windows, creado con
   el icono de marca de la app (el mismo de W1) y con el mismo repertorio
   de menú de W1: «Abrir interfaz de gestión» (sin icono), «Iniciar al
   arrancar el equipo», «Mando virtual (DualSense)» y «Detener servidor».
   «Abrir interfaz de gestión» abre la página en el navegador
-  predeterminado del PC (último escalón de la cascada de W3, CR-169);
+  predeterminado del PC (último escalón de la cascada de W3, CR-220);
   «Detener servidor» activa el mismo flag de parada que W4. Como en
   Windows no existen el autoarranque XDG (W5) ni `/dev/uhid` (W10), sus
   dos ítems se muestran DESHABILITADOS (visibles, no ocultos) y su error
@@ -234,28 +239,31 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 - AC-4: dado el toggle de autoarranque activado, la entrada de autoarranque existe; desactivado, ausente; repetir no duplica (W5).
 - AC-5: dado el server activo, `GET /qr` desde loopback responde 200 con JSON que contiene el uri vigente, ttl_ms ∈ (0; 300 000] y el svg del MISMO token (W8); desincronizar QR y casilla es imposible por diseño (misma respuesta, única consulta). TEST-0146. La cadencia del contador y el swap visual sin recarga son verificación manual (owner).
 - AC-6: dado el server activo, `GET /qr/rotate` desde loopback invalida el token vigente no consumido, emite uno nuevo (distinto por llamada) y es idempotente en la condescendencia (sin vigente: emite); el URI anterior queda fuera (E2/E3 via `lookup`). TEST-0147/0148.
-- AC-8: dado Windows, el proceso del Servidor PC arranca, `GET /` en loopback responde 200 con el URI vigente y el QR se renderiza (W2/W11); la ausencia de autoarranque y mando virtual deja el pairing intacto y la carpeta de datos se publica bajo `%LOCALAPPDATA%\twinpad` (W11). TEST-0275.
-- AC-9: dado Windows, el proceso del Servidor PC arranca y crea el icono de bandeja nativo con el menú de W1; «Abrir interfaz de gestión» abre la página y «Detener servidor» termina el proceso; «Iniciar al arrancar el equipo» y «Mando virtual (DualSense)» aparecen deshabilitados; sin icono el arranque continúa (W7/W12, E10). TEST-0276. El rasterizador compartido del icono lo cubre TEST-0277.
+- AC-8: dado Windows, el proceso del Servidor PC arranca, `GET /` en loopback responde 200 con el URI vigente y el QR se renderiza (W2/W11); la ausencia de autoarranque y mando virtual deja el pairing intacto y la carpeta de datos se publica bajo `%LOCALAPPDATA%\twinpad` (W11). TEST-0326.
+- AC-9 (CR-219): dado el server activo con un QR consumido por una vinculación, `GET /qr` emite y sirve un token nuevo no consumido (distinto del consumido) y las consultas siguientes devuelven el mismo token nuevo sin rotarlo; la página visible actualiza QR y URI con ese token en un máximo de 2 s (el refresco visual queda en verificación manual). TEST-0323.
+- AC-10: dado Windows, el proceso del Servidor PC arranca y crea el icono de bandeja nativo con el menú de W1; «Abrir interfaz de gestión» abre la página y «Detener servidor» termina el proceso; «Iniciar al arrancar el equipo» y «Mando virtual (DualSense)» aparecen deshabilitados; sin icono el arranque continúa (W7/W12, E10). TEST-0327. El rasterizador compartido del icono lo cubre TEST-0328.
 
 ## 10. Non-functional concerns
 
-- NFR-003 (bajo consumo): la página es estática en su carga; el sondeo
-  queda limitado al ciclo de vida del token: UNA consulta `GET /qr` por
-  vencimiento (o por regeneración manual — W9). Sin polling de estado de
-  sesiones ni del server; el tray no sondea.
+- NFR-003 (bajo consumo): la página es estática en su carga; consulta
+  `GET /qr` como máximo cada 2 s mientras está visible (para reflejar el
+  consumo del token, CR-219), al vencer el contador y por regeneración
+  manual (W9); con la pestaña oculta no consulta. Sin polling de estado de
+  sesiones, juegos ni del server; el tray no sondea.
 - NFR-004: loopback-only (W6).
 
 ## 11. Related docs
 
 - DES-005 (realización), ADR-010 (gestión de bandeja), CR-061 (origen).
 - REQ-001 (requisito implementado).
-- CR-169 (plataforma Windows del Servidor PC: W11, E10, AC-8).
-- CR-170 (bandeja nativa de Windows: W12, AC-9; excepción FFI en ENG §4).
+- CR-220 (plataforma Windows del Servidor PC: W11, E10, AC-8).
+- CR-221 (bandeja nativa de Windows: W12, AC-10; excepción FFI en ENG §4).
 
 ## Changelog
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 0.8.0 | 2026-12-16 | Owner + Buffy (agente) (CR-219) | W9/NFR-003/AC-9: la página consulta `GET /qr` cada 2 s visible para mostrar el QR nuevo tras consumirse el token (segundo dispositivo/multigamepad); sin rotar; TEST-0323 |
 | 0.1.0 | 2026-11-01 | Buffy (agente) | Initial (CR-061) |
 | 0.2.0 | 2026-11-02 | Buffy (agente) | `Approved` — W3 abre en ventana web del sistema (modo `--app` de navegador Blink, fallback navegador normal); CR-063; TEST-0141 |
 | 0.3.0 | 2026-11-02 | Buffy (agente) | `Approved` — W3 abre en el WEBVIEW del sistema (WebKitGTK del host vía flatpak-spawn+PyGObject); navegadores bajan a fallback (0.2.0 CR-063); TEST-0141/0142 |
@@ -265,5 +273,6 @@ en el log del server (E1/W7) y no afecta al pairing.)*
 | 0.7.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | W10: sin preferencia guardada el mando virtual nace activado; `TWINPAD_VIRTUAL_PAD=0\|off\|none` lo desactiva |
 | 0.6.0 | 2026-11-26 | Owner + Buffy (agente) (CR-129) | Menú del tray: «Abrir interfaz de gestión» sin icono y eliminación de «¿Dónde está el URI?»; la página local y el URI de arranque no cambian |
 | 0.7.0 | 2026-11-26 | Owner + Buffy (agente) (CR-132) | W10: el panel Decky añade el interruptor «Mando virtual (DualSense)» reutilizando `GET /` y `POST /virtual-pad`; TEST-0231 |
-| 0.8.0 | 2026-12-03 | Owner + Buffy (agente) (CR-169) | W11: plataforma Windows del Servidor PC — arranca y sirve W2/W3; bandeja W1, autoarranque W5 y mando virtual W10 ausentes en fail-soft (E4/E5/E9); QR sin `b` (SPEC-012 BT-1); carpeta de datos `%LOCALAPPDATA%\twinpad`; E10 y AC-8; TEST-0275 |
-| 0.9.0 | 2026-12-03 | Owner + Buffy (agente) (CR-170) | W12: bandeja nativa de Windows (`tray-icon`) con el menú de W1, ítems Linux-only deshabilitados y parada W4; W1/W7/W11 y E10 precisados; AC-9; TEST-0276/0277 |
+| 0.8.0 | 2026-12-03 | Owner + Buffy (agente) (CR-220) | W11: plataforma Windows del Servidor PC — arranca y sirve W2/W3; bandeja W1, autoarranque W5 y mando virtual W10 ausentes en fail-soft (E4/E5/E9); QR sin `b` (SPEC-012 BT-1); carpeta de datos `%LOCALAPPDATA%\twinpad`; E10 y AC-8; TEST-0326 |
+| 0.9.0 | 2026-12-03 | Owner + Buffy (agente) (CR-221) | W12: bandeja nativa de Windows (`tray-icon`) con el menú de W1, ítems Linux-only deshabilitados y parada W4; W1/W7/W11 y E10 precisados; AC-10; TEST-0327/0328 |
+| 0.10.0 | 2026-12-20 | Owner + Buffy (agente) | Merge de `main` en `windows`: se combinan CR-219 (W9/AC-9) con CR-220/CR-221 (W11/W12/AC-8/AC-10); CR Windows renumerados a CR-220..CR-222 y TEST a TEST-0326..TEST-0329 por colisión con `main` |

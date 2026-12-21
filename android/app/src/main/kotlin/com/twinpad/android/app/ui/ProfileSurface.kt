@@ -10,6 +10,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.twinpad.android.app.hid.PhysicalGamepadAlgo
 import com.twinpad.android.app.hid.PhysicalMotion
+import com.twinpad.android.app.surface.ControlDistribution
 import com.twinpad.android.app.surface.ControlProfile
 import com.twinpad.android.app.surface.ControlProfileCodec
 import com.twinpad.android.app.surface.ControlProfileStore
@@ -19,8 +20,8 @@ import com.twinpad.android.app.surface.ProfileDraft
 import com.twinpad.android.app.surface.ProfileException
 import com.twinpad.android.app.surface.ProfileLibrary
 import com.twinpad.android.app.surface.ProfileMapLayout
+import com.twinpad.android.app.surface.applyDistribution
 import com.twinpad.android.app.surface.applyDrag
-import com.twinpad.android.app.surface.applyFaceDistribution
 import com.twinpad.android.app.surface.beginDrag
 import com.twinpad.android.app.wire.InputReport
 import com.twinpad.android.app.wire.MotionInput
@@ -126,11 +127,11 @@ class ProfileSurface(
 
     private fun applyResolvedProfile(gameId: String) {
         val resolved: NamedControlProfile? = library.resolve(gameId)
-        profile =
-            applyFaceDistribution(
-                resolved?.toProfile() ?: presetOrFallback(),
-                nintendoFaceLayout,
-            )
+        // CR-196: la distribución es una vista; se aplica sobre el perfil
+        // resuelto y nunca sobre la vista anterior (idempotente).
+        val base = resolved?.toProfile() ?: presetOrFallback()
+        baseProfile = base
+        profile = applyDistribution(base, distribution)
         invalidate()
     }
 
@@ -182,19 +183,21 @@ class ProfileSurface(
         onEditingChanged?.invoke(false)
     }
 
-    /** CR-032: distribución Nintendo de los botones de cara (táctil y
-     * física): recoloca A derecha/B abajo/X arriba/Y izquierda en el
-     * perfil activo y activa el intercambio A↔B, X↔Y del mando físico;
-     * apagar devuelve la posición Xbox/Play canónica del perfil
-     * cargado. */
-    var nintendoFaceLayout: Boolean = false
+    /** Perfil resuelto sin la vista de distribución (CR-196). */
+    private var baseProfile: ControlProfile? = null
+
+    /** CR-196: distribución de fábrica aplicada a la superficie táctil; el
+     * mando físico sigue el mismo criterio de botones de cara. */
+    var distribution: ControlDistribution = ControlDistribution.TWINPAD
         private set
 
-    fun setNintendoFaceLayout(enabled: Boolean) {
-        if (enabled == nintendoFaceLayout) return
-        nintendoFaceLayout = enabled
-        physicalGamepad.nintendoFaceDistribution = enabled
-        profile = applyFaceDistribution(profile, enabled)
+    fun setDistribution(value: ControlDistribution) {
+        if (value == distribution) return
+        distribution = value
+        physicalGamepad.nintendoFaceDistribution = value.swapsFaceButtons
+        profile = applyDistribution(baseProfile ?: profile, value)
+        // CR-211: el mando físico emite de nuevo con el intercambio vigente.
+        emit()
         invalidate()
     }
 

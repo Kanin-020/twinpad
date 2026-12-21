@@ -157,4 +157,19 @@ class VideoStageStatsCodecTest {
         val empty = VideoStageStatsCodec.decode(emptyLine)!!
         assertNull(VideoStageStatsCodec.format(empty))
     }
+
+    // TEST-0315 — CR-214: el nivel 4 muestra los flujos conocidos aunque aún
+    // no haya mensaje de etapas; HW/E/S se omiten si no hay dato.
+    @Test
+    fun formats_details_without_stage_stats_from_known_routes() {
+        val routes = StreamRoutes(video = "LAN·UDP", audio = "LAN", inputs = "BT")
+        assertEquals(
+            "Vídeo: LAN·UDP · Audio: LAN · Inputs: BT",
+            VideoStageStatsCodec.formatDetails(null, routes),
+        )
+        assertEquals(
+            "Vídeo: — · Audio: — · Inputs: —",
+            VideoStageStatsCodec.formatDetails(null),
+        )
+    }
 }

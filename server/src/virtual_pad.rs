@@ -100,6 +100,16 @@ impl Default for PadState {
 
 impl PadState {
     fn set_from(&mut self, msg: &InputMsg) {
+        self.set_from_filtered(msg, true);
+    }
+
+    /// CR-218: como [`Self::set_from`], pero sin punto de contacto táctil cuando
+    /// el Plugin consume el táctil; el click de `extra_2` sigue en `buttons`.
+    fn set_from_without_touch(&mut self, msg: &InputMsg) {
+        self.set_from_filtered(msg, false);
+    }
+
+    fn set_from_filtered(&mut self, msg: &InputMsg, include_touch: bool) {
         let InputMsg::InputReport {
             stick_lx,
             stick_ly,
@@ -120,11 +130,14 @@ impl PadState {
         self.stick_rx = *stick_rx;
         self.stick_ry = *stick_ry;
         self.dpad = *dpad;
+        // CR-210: el espejo completo incluye el click de `extra_2` y el punto
+        // de contacto; el llamador solo lo usa cuando ningún Plugin consume
+        // el input (si lo consume, el mando virtual queda en neutro).
         self.buttons = *buttons;
         self.trigger_l2 = *trigger_l2;
         self.trigger_r2 = *trigger_r2;
         self.motion = motion.clone();
-        self.touch = if *touch_pressed {
+        self.touch = if include_touch && *touch_pressed {
             Some((*touch_x, *touch_y))
         } else {
             None
@@ -328,6 +341,13 @@ impl VirtualPad {
         }
     }
 
+    /// CR-218: espeja el reporte salvo el punto de contacto táctil.
+    pub fn update_without_touch(&self, msg: &InputMsg) {
+        if let Ok(mut state) = self.shared.state.lock() {
+            state.set_from_without_touch(msg);
+        }
+    }
+
     /// Suelta todos los controles (fin de sesión): evita botones pegados.
     pub fn release_all(&self) {
         if let Ok(mut state) = self.shared.state.lock() {
@@ -447,6 +467,15 @@ impl VirtualPadManager {
         if let Ok(slot) = self.pad.lock() {
             if let Some(pad) = slot.as_ref() {
                 pad.update(msg);
+            }
+        }
+    }
+
+    /// CR-218: espeja el reporte sin el punto de contacto táctil.
+    pub fn update_without_touch(&self, msg: &InputMsg) {
+        if let Ok(slot) = self.pad.lock() {
+            if let Some(pad) = slot.as_ref() {
+                pad.update_without_touch(msg);
             }
         }
     }
@@ -809,6 +838,89 @@ mod tests {
         );
     }
 
+    // TEST-0321 — verifies SPEC-004 §8.4 (CR-218): el espejo sin táctil conserva
+    // botones, sticks, gatillos, D-pad, inercia y click de `extra_2`, pero deja
+    // el touchpad sin punto de contacto.
+    #[test]
+    fn dualsense_mirror_without_touch_keeps_every_other_input() {
+        let msg = InputMsg::InputReport {
+            seq: 1,
+            stick_lx: -127,
+            stick_ly: 127,
+            stick_rx: 42,
+            stick_ry: -42,
+            dpad: 2,
+            buttons: (1 << 0) | (1 << 11), // A + extra_2
+            trigger_l2: 200,
+            trigger_r2: 100,
+            motion: Some(MotionSample {
+                timestamp_us: 10,
+                accel: [1.0, 2.0, 3.0],
+                gyro: [0.1, 0.2, 0.3],
+            }),
+            touch_x: 65_535,
+            touch_y: 123,
+            touch_pressed: true,
+            player: None,
+        };
+        let mut state = PadState::default();
+        state.set_from_without_touch(&msg);
+        assert_eq!(None, state.touch);
+        assert_eq!(
+            Some((1.0, 2.0, 3.0)),
+            state
+                .motion
+                .as_ref()
+                .map(|m| (m.accel[0], m.accel[1], m.accel[2]))
+        );
+        assert_eq!(-127, state.stick_lx);
+        assert_eq!(127, state.stick_ly);
+        assert_eq!(42, state.stick_rx);
+        assert_eq!(-42, state.stick_ry);
+        assert_eq!(2, state.dpad);
+        assert_ne!(0, state.buttons & 1);
+        assert_ne!(0, state.buttons & (1 << 11));
+        assert_eq!(200, state.trigger_l2);
+        assert_eq!(100, state.trigger_r2);
+        let report = encode_input_report(&state, 0, 0);
+        assert_eq!([0x80, 0, 0, 0], report[33..37]);
+        // El click de extra_2 sigue activo en el byte de botones.
+        assert_ne!(0, report[10] & 0x02);
+    }
+
+    // TEST-0287 — verifies SPEC-004 §8.4 (CR-210, sustituye el alcance de
+    // CR-176): sin un Plugin que consuma el input, el DualSense virtual
+    // espeja el reporte completo, con touchpad (punto de contacto y click de
+    // `extra_2`), para que el toque del teléfono se detecte como el pad del
+    // DS5.
+    #[test]
+    fn virtual_pad_mirrors_touch_and_click_for_non_consuming_host() {
+        let msg = InputMsg::InputReport {
+            seq: 1,
+            stick_lx: 0,
+            stick_ly: 0,
+            stick_rx: 0,
+            stick_ry: 0,
+            dpad: 8,
+            buttons: 1 << 11, // extra_2 → click del touchpad
+            trigger_l2: 0,
+            trigger_r2: 0,
+            motion: None,
+            touch_x: 65_535,
+            touch_y: 123,
+            touch_pressed: true,
+            player: None,
+        };
+
+        let mut state = PadState::default();
+        state.set_from(&msg);
+        assert_eq!(Some((65_535, 123)), state.touch);
+        assert_ne!(0, state.buttons & (1 << 11));
+        let report = encode_input_report(&state, 0, 0);
+        assert_ne!([0x80, 0, 0, 0], report[33..37]);
+        assert_ne!(0, report[10] & 0x02);
+    }
+
     #[test]
     fn dualsense_feature_reports_match_declared_sizes() {
         let mac = [0x02, 0x11, 0x22, 0x33, 0x44, 0x55];
@@ -929,6 +1041,7 @@ mod tests {
                     touch_x: 0,
                     touch_y: 0,
                     touch_pressed: false,
+                    player: None,
                 });
                 pad.release_all();
             }

@@ -1,8 +1,8 @@
-# Change Request (CR) — CR-171 — Twinpad
+# Change Request (CR) — CR-222 — Twinpad
 
 | | |
 |---|---|
-| ID | CR-171 |
+| ID | CR-222 |
 | Title | Captura de escritorio Windows por DXGI en el crate de demo `twinpad-capture` |
 | Type | `New behavior` |
 | Status | `Applied` |
@@ -71,21 +71,21 @@ Verificación manual (Windows, banco del agente): una ejecución anterior de
 `cargo run -p twinpad-capture --example probe_grabber` obtuvo 10 frames
 1280×720 `RGBA` (~88–194 ms/frame, debug). En la repetición más reciente
 indicó `modo: Dxgi`, pero no entregó frames: los 10 intentos terminaron en
-`ERR Backend` tras ~500 ms cada uno. TEST-0278 queda *Partial* hasta repetir
+`ERR Backend` tras ~500 ms cada uno. TEST-0329 queda *Partial* hasta repetir
 con un escritorio observable y obtener frames.
 ```
 
 ## 3. Motivation
 
 El owner pidió implementar la captura de pantalla de Windows por DXGI en
-`server/capture`. CR-169 dejó constancia de que `server/capture` seguía
+`server/capture`. CR-220 dejó constancia de que `server/capture` seguía
 siendo Linux (PipeWire/Wayland) y bloqueaba `cargo check --workspace` en
 Windows, «queda para un CR de captura Windows». El crate ya depende de
 `xcap`, cuyo `video_recorder` usa DXGI Desktop Duplication en Windows; no
 hace falta una integración FFI propia ni un driver externo. En una ejecución inicial del
 banco del agente se obtuvieron 10 frames RGBA, pero la repetición más reciente
 en el mismo entorno no produjo ningún frame (10 intentos `ERR Backend`,
-~500 ms cada uno). Por eso TEST-0278 queda *Partial* hasta repetirlo con
+~500 ms cada uno). Por eso TEST-0329 queda *Partial* hasta repetirlo con
 un escritorio Windows observable; véase el límite declarado en §6.
 
 ## 4. Impact analysis
@@ -98,7 +98,7 @@ un escritorio Windows observable; véase el límite declarado en §6.
 | ARCH | No | `capture/` ya es un módulo de plataforma | None |
 | ENG | Yes | §2/§11 documentan las dependencias por target y el backend DXGI de la demo | Update (0.1.2) |
 | DES | No | No cambia la realización de ninguna SPEC | None |
-| TEST-0278 | Yes | Humo manual del grabber DXGI en Windows | Add row |
+| TEST-0329 | Yes | Humo manual del grabber DXGI en Windows | Add row |
 | Code | Yes | `server/capture/Cargo.toml`, `server/capture/src/lib.rs`, `server/capture/src/xcap_grabber.rs` (nuevo), `server/capture/src/windows_dxgi.rs` (nuevo), `server/capture/src/wayland_pipewire.rs` (cfg Linux) | Applied |
 | Data / migrations | No | Sin datos nuevos | None |
 | Integrations / contracts | No | Sin cambio de wire ni de SDK | None |
@@ -113,7 +113,7 @@ un escritorio Windows observable; véase el límite declarado en §6.
    Da control total de frames BGRA, pero añade ~150 líneas de `unsafe`,
    exige una excepción ENG/DES nueva y más superficie de error para una
    utilidad de demo.
-3. **Dejar Windows sin captura (estado de CR-169).** Mantiene el
+3. **Dejar Windows sin captura (estado de CR-220).** Mantiene el
    workspace bloqueado en Windows y no cumple la petición del owner.
 
 ## 6. Decision
@@ -129,7 +129,7 @@ un escritorio Windows observable; véase el límite declarado en §6.
   hasta 10 frames, build debug); no mide latencia ni fps del stream real. La
   ejecución inicial entregó 10 frames, pero una repetición posterior en el
   mismo banco reconoció `Dxgi` y agotó los diez timeouts (~500 ms) sin frame
-  observable; TEST-0278 queda *Partial* hasta repetirlo con escritorio
+  observable; TEST-0329 queda *Partial* hasta repetirlo con escritorio
   observable. La ruta Linux no se compiló en este banco por falta de
   sysroot/pkg-config; la valida el CI Ubuntu.
 
@@ -137,11 +137,11 @@ un escritorio Windows observable; véase el límite declarado en §6.
 
 - [x] Target document(s) updated (ENG 0.1.2)
 - [x] Dependent documents updated (índices de CR y trazabilidad)
-- [x] Tests added/updated (TEST-0278 manual en Windows)
+- [x] Tests added/updated (TEST-0329 manual en Windows)
 - [x] `testing/traceability.md` rows updated (incluida la tabla de historial)
 - [x] Indexes (`_index.md`) updated
 - [x] Code applied in the `windows` branch
-- [ ] Repetir TEST-0278 en un escritorio Windows observable y obtener frames DXGI
+- [ ] Repetir TEST-0329 en un escritorio Windows observable y obtener frames DXGI
 - [ ] Ejecutar/confirmar CI Ubuntu para la ruta Linux PipeWire
 
 ## Changelog

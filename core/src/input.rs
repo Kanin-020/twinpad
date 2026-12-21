@@ -13,6 +13,8 @@ use serde::Serialize;
 pub const DPAD_NEUTRAL: u8 = 8;
 pub const BUTTON_COUNT: u16 = 12;
 pub const GYRO_AXES: usize = 3;
+/// Jugadores que el Servidor puede repartir con `multigamepad:false` (CR-174).
+pub const MAX_PLAYERS: u8 = 10;
 
 /// Nombres canónicos de los 12 botones (SPEC-004 §2/§4: bit 0 = button_a).
 pub const BUTTON_NAMES: [&str; 12] = [
@@ -76,6 +78,10 @@ pub enum InputMsg {
         touch_y: u16,
         /// Estado de contacto; al soltar se conserva touch_x/touch_y.
         touch_pressed: bool,
+        /// Jugador 1..10 añadido por el Servidor al entregar el snapshot al
+        /// Plugin (CR-174). Android no lo envía; ausente = jugador heredado.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<u8>,
     },
 }
 
@@ -93,12 +99,36 @@ impl InputMsg {
         Ok(msg)
     }
 
+    /// Jugador que el Servidor asignó al snapshot (solo Servidor→Plugin).
+    pub fn player(&self) -> Option<u8> {
+        match self {
+            InputMsg::InputReport { player, .. } => *player,
+        }
+    }
+
+    /// Devuelve una copia destinada al Plugin con el jugador indicado.
+    pub fn with_player(mut self, player: u8) -> Self {
+        let InputMsg::InputReport {
+            player: assigned, ..
+        } = &mut self;
+        *assigned = Some(player);
+        self
+    }
+
     /// Valida rangos de los elementos (§4/§9: fuera de rango es E4 en la
     /// frontera del protocolo; el clamp es decisión del receptor).
     fn validate(&self) -> PairResult<()> {
         match self {
-            InputMsg::InputReport { dpad, motion, .. } => {
+            InputMsg::InputReport {
+                dpad,
+                motion,
+                player,
+                ..
+            } => {
                 if *dpad > DPAD_NEUTRAL {
+                    return Err(PairError::MalformedMessage);
+                }
+                if player.is_some_and(|player| !(1..=MAX_PLAYERS).contains(&player)) {
                     return Err(PairError::MalformedMessage);
                 }
                 if let Some(motion) = motion {
@@ -139,6 +169,7 @@ mod tests {
             touch_x: 0,
             touch_y: 0,
             touch_pressed: false,
+            player: None,
         }
     }
 
@@ -162,6 +193,7 @@ mod tests {
             touch_x: 1234,
             touch_y: 65535,
             touch_pressed: true,
+            player: Some(2),
         };
         let line = msg.encode().unwrap();
         assert!(!line.contains('\n'));
@@ -177,6 +209,22 @@ mod tests {
     #[test]
     fn seq_zero_is_valid() {
         assert_eq!(report(0).validate(), Ok(()));
+    }
+
+    // TEST-0282 — CR-174: `player` solo viaja Servidor→Plugin, es 1..10 y
+    // ausente se codifica sin el campo para no cambiar el wire Android.
+    #[test]
+    fn player_is_optional_bounded_and_not_emitted_when_absent() {
+        let line = report(1).encode().unwrap();
+        assert!(!line.contains("player"));
+        let tagged = report(1).with_player(3);
+        let encoded = tagged.encode().unwrap();
+        assert!(encoded.contains("\"player\":3"));
+        assert_eq!(InputMsg::decode(&encoded).unwrap(), tagged);
+        for invalid in [0, 11, u8::MAX] {
+            let bad = report(1).with_player(invalid);
+            assert_eq!(bad.validate(), Err(PairError::MalformedMessage));
+        }
     }
 
     #[test]
@@ -256,6 +304,7 @@ mod tests {
             touch_x: 32768,
             touch_y: 65535,
             touch_pressed: true,
+            player: None,
         };
         let line = msg.encode().unwrap();
         assert_eq!(InputMsg::decode(&line).unwrap(), msg);

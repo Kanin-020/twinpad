@@ -38,6 +38,14 @@
         <item name="colorControlNormal">@color/design_misted_slate</item>
     </style>
 
+    <!-- CR-195: popup de idioma. El fondo y el borde los dibuja
+         res/layout/dialog_language.xml (Floating Product Panel). -->
+    <style name="Theme.Twinpad.Dialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+    </style>
+
     <!-- Interruptores del drawer con estados legibles: pista Signal Violet y
          pulgar Cloud White activados; pista Slate Edge y pulgar Misted Slate
          desactivados (colorPrimary = Cloud White los dejaba casi iguales). -->

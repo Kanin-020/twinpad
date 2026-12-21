@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawer de ajustes del stream (CR-001, CR-027; CR-029: sin selector
-     de fps porque la emisión ya no se limita): resolución, bitrate,
-     bitrate de video, HUD y controles táctiles; editable en Android Studio.
+<!-- Drawer de ajustes del stream: sin selector de fps (CR-029), sin
+     selector de resolución ni de escalado (CR-205). Transporte, HUD y
+     controles táctiles; editable en Android Studio.
      CR-077: superficie Charcoal Panel con títulos Cloud White y etiquetas
      Misted Slate de DESIGN.md; nuevo origen de los gauges de espera. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -19,124 +19,6 @@
         android:orientation="vertical"
         android:padding="16dp"
         android:paddingTop="24dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_title"
-            android:textColor="@color/design_cloud_white"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/settings_resolution"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <RadioGroup
-            android:id="@+id/resolution_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <!-- CR-074: «Nativa» envía w/h = 0/0 (el Plugin publica el DRC tal cual). -->
-            <RadioButton
-                android:id="@+id/resolution_native"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Nativa" />
-
-            <RadioButton
-                android:id="@+id/resolution_960x540"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="960×540" />
-
-            <RadioButton
-                android:id="@+id/resolution_1280x720"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="1280×720" />
-
-            <RadioButton
-                android:id="@+id/resolution_1920x1080"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="1920×1080" />
-        </RadioGroup>
-
-        <!-- CR-142: Transporte va antes del escalado (CR-160 / SPEC-002 R29). -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_transport"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <RadioGroup
-            android:id="@+id/transport_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <RadioButton
-                android:id="@+id/transport_auto"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_transport_auto" />
-
-            <RadioButton
-                android:id="@+id/transport_bluetooth"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_transport_bluetooth" />
-
-            <RadioButton
-                android:id="@+id/transport_lan"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_transport_lan" />
-        </RadioGroup>
-
-        <!-- El aviso sigue asociado al selector de transporte. -->
-        <TextView
-            android:id="@+id/transport_warning"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/design_signal_violet"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:visibility="gone" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_scale"
-            android:textColor="@color/design_misted_slate"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <RadioGroup
-            android:id="@+id/scale_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/scale_contain"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_scale_contain" />
-
-            <RadioButton
-                android:id="@+id/scale_expand"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_scale_expand" />
-        </RadioGroup>
 
         <!-- Gamepad: volumen local seguido por los controles de dispositivos. -->
         <TextView
@@ -232,13 +114,37 @@
             android:textColor="@color/design_misted_slate"
             android:textAppearance="?attr/textAppearanceLabelLarge" />
 
-        <!-- CR-034 / SPEC-002 R19: distribución para controles táctiles y físicos. -->
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_nintendo_distribution"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_nintendo_distribution" />
+        <!-- CR-196 / SPEC-002 R19: distribuciones de fábrica del mando
+             (táctil y físico); una sola elección, Twinpad por defecto. -->
+        <RadioGroup
+            android:id="@+id/distribution_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/distribution_twinpad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_twinpad" />
+
+            <RadioButton
+                android:id="@+id/distribution_xbox"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_xbox" />
+
+            <RadioButton
+                android:id="@+id/distribution_playstation"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_playstation" />
+
+            <RadioButton
+                android:id="@+id/distribution_nintendo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_distribution_nintendo" />
+        </RadioGroup>
 
         <TextView
             android:id="@+id/touch_controls_label"
@@ -277,7 +183,9 @@
             android:layout_marginTop="8dp"
             android:text="@string/settings_gamepad_mapper_action" />
 
-        <!-- HUD agrupa el contador fps y el slider de métricas sobre el video. -->
+        <!-- HUD: CR-213 reúne FPS, métricas en texto y métricas avanzadas en
+             un slider acumulativo de cuatro niveles; la hoja de gauges sigue
+             aparte (CR-079). -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -286,12 +194,30 @@
             android:textColor="@color/design_cloud_white"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_show_fps"
+        <TextView
+            android:id="@+id/metrics_level_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_metrics_level"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/metrics_level_seek"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_show_fps" />
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="3" />
+
+        <TextView
+            android:id="@+id/metrics_level_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_metrics_level_off"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <!-- CR-079 v12 (pedido del owner): la hoja de métricas es HUD, no
              diagnóstico; al desmarcar no se muestra sobre el video. -->
@@ -300,7 +226,61 @@
             android:id="@+id/switch_metrics_slider"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="@string/settings_metrics_slider" />
+
+        <!-- CR-212: «Ajustes de transmisión» queda debajo de HUD. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_title"
+            android:textColor="@color/design_cloud_white"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <!-- CR-142/CR-205: Transporte (SPEC-002 R25/R29). -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_transport"
+            android:textColor="@color/design_misted_slate"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+        <RadioGroup
+            android:id="@+id/transport_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/transport_auto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_transport_auto" />
+
+            <RadioButton
+                android:id="@+id/transport_bluetooth"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_transport_bluetooth" />
+
+            <RadioButton
+                android:id="@+id/transport_lan"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_transport_lan" />
+        </RadioGroup>
+
+        <!-- El aviso sigue asociado al selector de transporte. -->
+        <TextView
+            android:id="@+id/transport_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/design_signal_violet"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:visibility="gone" />
 
         <!-- CR-075: instrumentación de diagnóstico al final del drawer. -->
         <TextView
@@ -310,14 +290,6 @@
             android:text="@string/settings_debug"
             android:textColor="@color/design_cloud_white"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-        <!-- CR-054: métricas por etapa del Plugin, opt-in, off por defecto. -->
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            style="@style/Widget.Twinpad.Switch"
-            android:id="@+id/switch_advanced_metrics"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_show_advanced_metrics" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -333,6 +305,24 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_show_gyro_monitor" />
+
+        <!-- CR-195: idioma de la app elegido a mano; sin elección manda el
+             idioma del teléfono. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_language"
+            android:textColor="@color/design_cloud_white"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <Button
+            android:id="@+id/btn_change_language"
+            style="@style/Widget.Twinpad.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_language_action" />
 
         <Button
             android:id="@+id/btn_close_drawer"

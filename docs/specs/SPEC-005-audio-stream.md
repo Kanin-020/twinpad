@@ -4,13 +4,13 @@
 |---|---|
 | ID | SPEC-005 |
 | Title | Transmisión y reproducción de audio (REQ-005) |
-| Version | 1.5.0 |
+| Version | 1.5.1 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-005 (AC-1, AC-2 parcial: reanudación compartida con SPEC-003) |
 | Realized by | DES-004 (CR-010/CR-012; Draft) |
 | Verified by | TEST-020, TEST-051, TEST-062, TEST-0104 |
-| Last updated | 2026-11-28 |
+| Last updated | 2026-12-09 |
 
 ## 1. Purpose
 
@@ -132,7 +132,7 @@ Invariant: en `A1` el desfase entre la presentación del audio y el frame de SPE
 - **R4:** ante congestión, el Server prioriza video sobre audio en cada límite de mensaje y el SDK/Server descartan PCM antiguo en colas acotadas; el audio no bloquea al productor de frames ni retiene chunks obsoletos.
 - **R5:** la sincronía A/V se mantiene dentro de ±150 ms; si el desfase lo excede, la app re-sincroniza descartando audio atrasado.
 - **R6 (CR-012):** para el adaptador Cemu, la fuente PCM retransmitida a Android es exclusivamente el audio GamePad/DRC; el audio TV permanece en la salida local de Cemu/PC. Ambas rutas son independientes y no se mezclan; no cambia el contrato PCM ni se añade otro stream Android.
-- **R7 (CR-035):** el micrófono del teléfono es una segunda dirección de PCM bajo demanda: captura `s16le` mono 32 kHz; chunks de `samples` s16 (32–32000) como `mic_chunk` (SPEC-006 §4) hacia Cemu solo con demanda vigente de `mic_request`; sin demanda vigente ni permiso `RECORD_AUDIO` el teléfono no graba. Ninguna relación con el `audio_start/chunk/stop` de esta spec: es un canal separado de micrófono, no un stream de sesión adicional.
+- **R7 (CR-035):** el micrófono del teléfono es una segunda dirección de PCM bajo demanda: captura `s16le` mono 32 kHz; chunks de `samples` s16 (32–32000) como `mic_chunk` (SPEC-006 §4) hacia el Plugin seleccionado solo con demanda vigente de `mic_request`; sin demanda vigente ni permiso `RECORD_AUDIO` el teléfono no graba. Ninguna relación con el `audio_start/chunk/stop` de esta spec: es un canal separado de micrófono, no un stream de sesión adicional.
 
 ## 12. Contracts
 
@@ -140,7 +140,7 @@ Invariant: en `A1` el desfase entre la presentación del audio y el frame de SPE
 |---|---|---|
 | Mensajes de audio PC→Android (`audio_start`/`audio_chunk`/`audio_stop`) | este documento §4; NDJSON según SPEC-001 §4.2 | v1 |
 | Mensajes IPC de audio Plugin→Servidor (`game_audio_start`/`game_audio_chunk`/`game_audio_stop`) | SPEC-006 §4 | conexión TCP localhost separada; solo se retransmite para la fuente seleccionada |
-| Micrófono del teléfono (Android→Cemu, `mic_chunk`/`mic_request`) | SPEC-006 §4 (CR-035) | PCM s16le mono 32 kHz bajo demanda; captura abortada sin permiso `RECORD_AUDIO` o sin demanda del juego |
+| Micrófono del teléfono (Android→Plugin, `mic_chunk`/`mic_request`) | SPEC-006 §4 (CR-035/CR-175) | PCM s16le mono 32 kHz bajo demanda; captura abortada sin permiso `RECORD_AUDIO` o sin demanda del juego |
 | Sesión autenticada | SPEC-001 §7/§8 | referenciado, no duplicado |
 | Códec de compresión | DES (por asignar) | v1: `s16le` PCM sin compresión; códec por CR |
 
@@ -199,5 +199,6 @@ Una implementación cumple este SPEC si y solo si: honra §3, produce §5 en cad
 | 1.1.0 | 2026-10-17 | Owner + Twinpad team (CR-003) | Origen PCM por callback SDK, canal IPC separado, colas acotadas drop-old y prioridad de video por mensaje |
 | 1.2.0 | 2026-10-18 | Product owner + Twinpad team (CR-010) | El Servidor solo retransmite PCM del Plugin confirmado; cambio/fallo de fuente termina audio previo |
 | 1.3.0 | 2026-10-19 | Product owner + Twinpad team (CR-012) | En Cemu, TV permanece en PC y la única fuente PCM Android es DRC; rutas independientes, wire sin cambios |
+| 1.5.1 | 2026-12-09 | Owner + Buffy (agente) (CR-175) | R7: el micrófono del teléfono va al Plugin seleccionado, no solo a Cemu; mismo wire y formato |
 | 1.5.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §7: el audio solo se emite con `media_route=lan`; con `bt` no hay `audio_start`/`audio_chunk` y se emite `audio_stop` |
 | 1.4.0 | 2026-10-29 | Product owner (CR-035) | Nueva dirección de PCM: micrófono del teléfono → Cemu (s16le mono 32 kHz) bajo demanda `mic_request`; regla R7 y contrato añadidos |

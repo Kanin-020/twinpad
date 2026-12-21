@@ -7,12 +7,12 @@
 |---|---|
 | ID | DES-002 |
 | Title | Realización de la app Android de Pairing (SPEC-002) |
-| Version | 0.26.0 |
+| Version | 0.31.0 |
 | Status | `Approved` |
 | Owner | Eng |
 | Realizes | SPEC-002 (full: lógica de vinculación + pantallas; el render de cámara en instrumentación requiere dispositivo — ver §14) |
 | Depends on | DES-001, ADR-001 (stack), ADR-002 (transporte), ADR-004 (QR + challenge) |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-12-15 |
 
 ## 1. Overview
 
@@ -177,6 +177,11 @@ No aplica (sin datos cacheados; la sesión no persiste).
 | CR-137: ajuste «Activar envío NFC» bajo la cámara y versión visible 0.12.0 | `AndroidSettingsStore`, `SettingsDrawerController`, `AmiiboNfcController`, `ui/PairingActivity`, `drawer_settings.xml`, `build.gradle.kts` | TEST-069 (extendido) |
 | CR-142: sección «Transporte» (Auto/Bluetooth/LAN) en el drawer de ajustes, preferencia `transport_mode` aplicada a la ruta del gamepad y aviso en vivo cuando la opción elegida no tiene canal operativo (`ui/TransportNotice`, estado `transportAvailability` del ViewModel) | `drawer_settings.xml`, `ui/SettingsDrawerController`, `ui/TransportNotice`, `AndroidSettingsStore`, `hid/HandoverPolicy` (`TransportMode`), `pairing/GamepadBtSwitcher`, `pairing/PairingViewModel`, `ui/PairingActivity` | TEST-0237, TEST-0238 |
 | CR-160/CR-161: Ajustes de transmisión (Resolución, Transporte, Escalado); Gamepad (Volumen, NFC, Micrófono, Cámara); Controles (Mostrar botones, Distribución, Controles táctiles → Remapear botones táctiles, Controles físicos → Remapear botones físicos); HUD (Mostrar FPS, Mostrar slider de métricas); Debug intacto. Se preservan IDs, preferencias y lógica | `res/layout/drawer_settings.xml`, `res/values/strings.xml`, `ui/PhysicalGamepadController` | TEST-061 |
+| CR-205: sin selectores de resolución ni escalado; resolución nativa fija (`w/h=0/0` en `video_config`), encuadre automático con relación de aspecto y mapeo táctil sobre la imagen; se retiran `VideoScaleMode` y las preferencias `stream_width`/`stream_height`/`video_scale_mode` (se ignoran y limpian al guardar) | `ui/AndroidSettingsStore`, `ui/SettingsDrawerController`, `ui/PairingActivity`, `ui/VideoContentRect`, `ui/ProfileSurface`, `ui/ProfileTouchController`, `pairing/PairingViewModel`, `res/layout/drawer_settings.xml`, `res/values*/strings.xml` | TEST-061, TEST-069, TEST-086, TEST-0151, TEST-0152, TEST-0183 |
+| CR-212: «Ajustes de transmisión» (Transporte) debajo de HUD y antes de Debug; se preservan IDs, aviso en vivo y persistencia | `res/layout/drawer_settings.xml` | TEST-061 |
+| CR-213: slider «Métricas en pantalla» de 4 niveles (`MetricsLevel`: OFF/FPS/TEXT/ADVANCED) con persistencia `metrics_level` y migración desde los interruptores antiguos; métricas en texto en una sola línea delgada superior (`MetricsText.line`, `bg_metrics_line`) | `ui/AndroidSettingsStore`, `ui/SettingsDrawerController`, `ui/PairingActivity`, `ui/SessionHudRenderer`, `ui/MetricsText`, `res/layout/drawer_settings.xml`, `res/layout/fragment_session.xml`, `res/drawable/bg_metrics_line.xml`, `res/values*/strings.xml` | TEST-0303, TEST-0314, TEST-061, TEST-069 |
+| CR-214: niveles excluyentes (cada nivel muestra solo su capa), nivel 4 «Métricas avanzadas» siempre visible con «—» si no hay estadísticas de etapa, `formatDetails` acepta `null` y pinta los flujos conocidos, y línea de métricas en texto alineada a la derecha (`gravity=end`) | `ui/AndroidSettingsStore` (`MetricsLevel`), `ui/SessionHudRenderer`, `wire/VideoStageStatsCodec`, `res/layout/fragment_session.xml` | TEST-0315 |
+| CR-215: contenedor único `hud_metrics_container` para todas las variantes de métricas del HUD, anclado arriba a ancho completo; solo cambia el hijo visible y todos comparten altura y alineación derecha | `res/layout/fragment_session.xml` | sin test nuevo (layout; comportamiento en TEST-0315) |
 | CR-162: el interruptor del HUD se rotula «Mostrar FPS» y las filas de interruptor del drawer usan el ancho del contenido (`match_parent`) para alinear sus controles con el borde derecho; IDs y preferencias intactos | `res/layout/drawer_settings.xml`, `res/values/strings.xml` | TEST-061 |
 | CR-163: `PhysicalGamepadController` deja el botón de remapeo físico siempre habilitado y avisa con un toast «No se detectó ningún mando físico» cuando no hay mando conectado | `ui/PhysicalGamepadController`, `res/values/strings.xml` | TEST-061 |
 | CR-164: overlay del teclado de la sesión como tarjeta Charcoal con borde Slate Edge y radio 16 dp (`bg_keyboard_panel`), campo Ink Surface con radio 12 dp (`bg_keyboard_field`) y acciones con jerarquía (Cancelar contorno, Aceptar lleno); solo presentación | `res/layout/fragment_session.xml`, `res/drawable/bg_keyboard_panel.xml`, `res/drawable/bg_keyboard_field.xml` | sin test (estilo; comportamiento en TEST-0263) |
@@ -212,6 +217,11 @@ No aplica (sin datos cacheados; la sesión no persiste).
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 0.31.0 | 2026-12-15 | Owner + Buffy (agente) (CR-215) | Contenedor único de métricas del HUD en la misma posición. Sin cambio de lógica |
+| 0.30.0 | 2026-12-15 | Owner + Buffy (agente) (CR-214) | Niveles excluyentes, nivel 4 avanzado visible con «—» sin datos y métricas en texto alineadas a la derecha. TEST-0315 |
+| 0.29.0 | 2026-12-15 | Owner + Buffy (agente) (CR-213) | Slider de 4 niveles para las métricas del HUD, retiro de los tres interruptores, persistencia `metrics_level` con migración y línea única delgada para métricas en texto. TEST-0303/0314/061/069 |
+| 0.28.0 | 2026-12-15 | Owner + Buffy (agente) (CR-212) | «Ajustes de transmisión» debajo de HUD en el drawer. TEST-061 |
+| 0.27.0 | 2026-12-15 | Owner + Buffy (agente) (CR-205) | Sin opciones de resolución ni escalado: `video_config` siempre nativo (`0/0`), encuadre fijo con relación de aspecto, `VideoContentRect`, y limpieza de preferencias retiradas. TEST-061/069/086/0151/0152/0183 |
 | 0.25.0 | 2026-11-29 | Buffy (agente) (CR-166) | Tarjetas de conexiones guardadas con nombre + IP; `savedDeviceLabel` con fallback a la etiqueta del servidor |
 | 0.26.0 | 2026-11-29 | Buffy (agente) (CR-168) | `pair_ack.device_name` en el codec y en `PairingStateMachine`; `SavedLinksController.remember` guarda el nombre del PC y la tarjeta lo muestra; TEST-0271/0272 |
 | 0.24.0 | 2026-11-29 | Buffy (agente) (CR-165) | La acción Done del IME solo oculta el teclado (sin `confirm`); interruptor de envío sin hardware → toast y apagado (`DeviceSendGate`); TEST-0267/0268 |

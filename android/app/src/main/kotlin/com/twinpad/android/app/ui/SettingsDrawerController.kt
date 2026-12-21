@@ -1,6 +1,7 @@
 package com.twinpad.android.app.ui
 
 import android.view.MotionEvent
+import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.RadioButton
 import android.widget.TextView
@@ -12,48 +13,43 @@ import com.google.android.material.slider.Slider
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.twinpad.android.app.R
 import com.twinpad.android.app.hid.TransportMode
+import com.twinpad.android.app.surface.ControlDistribution
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Resoluciones seleccionables (16:9, CR-001). */
-private const val RES_W_960 = 960
-private const val RES_W_NATIVE = 0
-private const val RES_H_NATIVE = 0
-private const val RES_H_540 = 540
-private const val RES_W_1280 = 1280
-private const val RES_H_720 = 720
-private const val RES_W_1920 = 1920
-private const val RES_H_1080 = 1080
-
 private const val AUDIO_VOLUME_PERCENT_MAX = 100
+
+/** CR-196: distribuciones de fábrica del drawer y su radio (SPEC-002 R19). */
+private val DISTRIBUTION_OPTIONS: Map<ControlDistribution, Int> =
+    linkedMapOf(
+        ControlDistribution.TWINPAD to R.id.distribution_twinpad,
+        ControlDistribution.XBOX to R.id.distribution_xbox,
+        ControlDistribution.PLAYSTATION to R.id.distribution_playstation,
+        ControlDistribution.NINTENDO to R.id.distribution_nintendo,
+    )
 
 /** Efectos que exceden al drawer y ejecuta el host (PairingActivity). */
 internal interface SettingsDrawerHost {
-    fun applyVideoScale(settings: AndroidSettings)
-
     fun onStreamSettingsChanged(settings: AndroidSettings)
 
     fun updateAudioVolume(volume: Float)
 
-    /** Interruptor show_hud: además vuelve a renderizar el chip. */
-    fun onHudToggled(visible: Boolean)
+    /** CR-213: restauración inicial (onCreate): solo el nivel, sin render. */
+    fun onMetricsLevelRestored(level: MetricsLevel)
 
-    /** Restauración inicial (onCreate): solo el flag, sin efectos colaterales. */
-    fun onHudRestored(visible: Boolean)
+    /** CR-213: cambio de usuario: el HUD se repinta en caliente. */
+    fun onMetricsLevelChanged(level: MetricsLevel)
 
     fun onGyroMonitorToggled(visible: Boolean)
 
     fun onControlsToggled(visible: Boolean)
 
-    /** CR-032: distribución Nintendo activada/desactivada. Restauración
-     * inicial y cambio de usuario comparten esta notificación. */
-    fun onNintendoDistributionToggled(enabled: Boolean)
-
-    /** CR-054: bloque «Métricas avanzadas» del HUD activado/desactivado. */
-    fun onAdvancedMetricsToggled(enabled: Boolean)
+    /** CR-196: distribución de mando elegida. Restauración inicial y cambio
+     * de usuario comparten esta notificación. */
+    fun onDistributionChanged(distribution: ControlDistribution)
 
     /** CR-034: stream de cámara (on/off) con la lente vigente. Restauración
      * inicial y cambio de usuario comparten esta notificación; el host
@@ -69,7 +65,9 @@ internal interface SettingsDrawerHost {
  * valores persistidos ([applyPersistedSettings]), cablea sus listeners
  * ([bind]) y centraliza toda la E/S de [AndroidSettings] en una única
  * instancia de [AndroidSettingsStore]. CR-142: incluye la sección
- * «Transporte» del gamepad y el aviso de canal no operativo.
+ * «Transporte» del gamepad y el aviso de canal no operativo. CR-212: la
+ * sección «Ajustes de transmisión» queda debajo de HUD. CR-213: un único
+ * slider de cuatro niveles gobierna las métricas del HUD.
  */
 internal class SettingsDrawerController(
     private val activity: AppCompatActivity,
@@ -98,27 +96,16 @@ internal class SettingsDrawerController(
     fun applyPersistedSettings() {
         val settings = store.load()
         host.updateAudioVolume(settings.audioVolumePercent / AUDIO_VOLUME_PERCENT_MAX.toFloat())
-        resolutionButtons().forEach { (button, dims) ->
-            if (dims.first == settings.width && dims.second == settings.height) button.isChecked = true
-        }
-        val knownResolution =
-            resolutionButtons().values.any { dims -> dims.first == settings.width && dims.second == settings.height }
-        if (!knownResolution) {
-            // CR-156: sin resolución guardada, el default del drawer es nativo.
-            activity.findViewById<RadioButton>(R.id.resolution_native).isChecked = true
-        }
         activity.findViewById<Slider>(R.id.audio_volume_seek).value = settings.audioVolumePercent.toFloat()
-        activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).isChecked = settings.showHud
+        activity.findViewById<Slider>(R.id.metrics_level_seek).value = settings.metricsLevel.sliderValue.toFloat()
+        renderMetricsLevelValue(settings.metricsLevel)
+        host.onMetricsLevelRestored(settings.metricsLevel)
         activity.findViewById<SwitchMaterial>(R.id.switch_show_controls).isChecked = settings.showControls
-        activity.findViewById<SwitchMaterial>(R.id.switch_nintendo_distribution).isChecked =
-            settings.nintendoDistribution
-        host.onHudRestored(settings.showHud)
+        activity.findViewById<RadioButton>(DISTRIBUTION_OPTIONS.getValue(settings.distribution)).isChecked = true
         host.onControlsToggled(settings.showControls)
-        host.onNintendoDistributionToggled(settings.nintendoDistribution)
+        host.onDistributionChanged(settings.distribution)
         host.onGyroMonitorToggled(settings.showGyroMonitor)
         activity.findViewById<SwitchMaterial>(R.id.switch_show_gyro_monitor).isChecked = settings.showGyroMonitor
-        activity.findViewById<SwitchMaterial>(R.id.switch_advanced_metrics).isChecked = settings.showAdvancedMetrics
-        host.onAdvancedMetricsToggled(settings.showAdvancedMetrics)
         // CR-077: el interruptor solo se marca; la restauración del origen
         // vive en la Activity (host.onStreamSettingsChanged no corre aquí).
         // CR-079: el switch gobierna el slider de gauges en sesión.
@@ -133,13 +120,6 @@ internal class SettingsDrawerController(
         val lensCheckedId =
             if (settings.cameraLens == CameraLens.FRONT) R.id.camera_lens_front else R.id.camera_lens_back
         activity.findViewById<RadioButton>(lensCheckedId).isChecked = true
-        val scaleButtonId =
-            if (settings.scaleMode == VideoScaleMode.CONTAIN) R.id.scale_contain else R.id.scale_expand
-        activity.findViewById<RadioButton>(scaleButtonId).isChecked = true
-        activity.findViewById<SwitchMaterial>(R.id.switch_camera_stream).isChecked = settings.cameraStream
-        val lensButtonId =
-            if (settings.cameraLens == CameraLens.FRONT) R.id.camera_lens_front else R.id.camera_lens_back
-        activity.findViewById<RadioButton>(lensButtonId).isChecked = true
         host.onCameraStreamToggled(settings.cameraStream, settings.cameraLens)
         // CR-137: interruptor del envío NFC debajo de la cámara.
         activity.findViewById<SwitchMaterial>(R.id.switch_nfc_send).isChecked = settings.nfcSend
@@ -152,19 +132,19 @@ internal class SettingsDrawerController(
                 TransportMode.LAN -> R.id.transport_lan
             }
         activity.findViewById<RadioButton>(transportButtonId).isChecked = true
-        host.applyVideoScale(settings)
     }
 
     /** Cablea cada control del drawer a su efecto y mantiene al día el aviso
      * de transporte con el estado de los canales. */
     fun bind(transportAvailability: StateFlow<TransportAvailability>) {
         bindTransportButtons()
-        bindResolutionButtons()
-        bindScaleButtons()
         bindAudioVolumeSeek()
         bindVisibilitySwitches()
+        bindMetricsLevelSlider()
+        bindDistributionButtons()
         bindMicrophoneStreamControl()
         bindCameraStreamControls()
+        bindLanguageButton()
         noticeJob?.cancel()
         noticeJob =
             activity.lifecycleScope.launch {
@@ -227,25 +207,31 @@ internal class SettingsDrawerController(
             }
     }
 
-    private fun bindResolutionButtons() {
-        resolutionButtons().forEach { (button, dims) ->
-            button.setOnCheckedChangeListener { _, checked ->
-                if (checked) {
-                    updateStreamSettings {
-                        it.copy(width = dims.first, height = dims.second)
-                    }
-                }
-            }
+    /** CR-213/CR-214: slider de 4 niveles excluyentes (0 sin métricas,
+     * 1 FPS, 2 métricas en texto, 3 métricas avanzadas). Persiste y repinta
+     * el HUD en caliente. */
+    private fun bindMetricsLevelSlider() {
+        val slider = activity.findViewById<Slider>(R.id.metrics_level_seek)
+        isolateSliderDrag(slider)
+        slider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val level = MetricsLevel.fromSliderValue(value.roundToInt())
+            renderMetricsLevelValue(level)
+            host.onMetricsLevelChanged(level)
+            persist { it.copy(metricsLevel = level) }
         }
     }
 
-    private fun bindScaleButtons() {
-        activity.findViewById<RadioButton>(R.id.scale_contain).setOnCheckedChangeListener { _, checked ->
-            if (checked) updateStreamSettings { it.copy(scaleMode = VideoScaleMode.CONTAIN) }
-        }
-        activity.findViewById<RadioButton>(R.id.scale_expand).setOnCheckedChangeListener { _, checked ->
-            if (checked) updateStreamSettings { it.copy(scaleMode = VideoScaleMode.EXPAND) }
-        }
+    private fun renderMetricsLevelValue(level: MetricsLevel) {
+        val label = activity.findViewById<TextView>(R.id.metrics_level_value)
+        val messageRes =
+            when (level) {
+                MetricsLevel.OFF -> R.string.settings_metrics_level_off
+                MetricsLevel.FPS -> R.string.settings_metrics_level_fps
+                MetricsLevel.TEXT -> R.string.settings_metrics_level_text
+                MetricsLevel.ADVANCED -> R.string.settings_metrics_level_advanced
+            }
+        label.setText(messageRes)
     }
 
     /** CR-001: el volumen del drawer persiste sin notificar al ViewModel.
@@ -254,13 +240,7 @@ internal class SettingsDrawerController(
     private fun bindAudioVolumeSeek() {
         val audioVolume = activity.findViewById<Slider>(R.id.audio_volume_seek)
         audioVolume.value = store.load().audioVolumePercent.toFloat()
-        audioVolume.setOnTouchListener { view, event ->
-            val dragging =
-                event.actionMasked != MotionEvent.ACTION_UP &&
-                    event.actionMasked != MotionEvent.ACTION_CANCEL
-            view.parent?.requestDisallowInterceptTouchEvent(dragging)
-            false
-        }
+        isolateSliderDrag(audioVolume)
         audioVolume.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
                 val percent = value.roundToInt().coerceIn(0, AUDIO_VOLUME_PERCENT_MAX)
@@ -270,14 +250,19 @@ internal class SettingsDrawerController(
         }
     }
 
-    /** Interruptores de visualización: HUD, giroscopio, controles,
-     * distribución Nintendo (CR-032), métricas avanzadas (CR-054) y origen
-     * de los gauges de espera (CR-077). */
-    private fun bindVisibilitySwitches() {
-        activity.findViewById<SwitchMaterial>(R.id.switch_show_fps).setOnCheckedChangeListener { _, checked ->
-            host.onHudToggled(checked)
-            persist { it.copy(showHud = checked) }
+    private fun isolateSliderDrag(slider: Slider) {
+        slider.setOnTouchListener { view, event ->
+            val dragging =
+                event.actionMasked != MotionEvent.ACTION_UP &&
+                    event.actionMasked != MotionEvent.ACTION_CANCEL
+            view.parent?.requestDisallowInterceptTouchEvent(dragging)
+            false
         }
+    }
+
+    /** Interruptores de visualización: giroscopio, controles, hoja de gauges
+     * (CR-079), envío NFC (CR-137) y origen de los gauges (CR-077). */
+    private fun bindVisibilitySwitches() {
         activity.findViewById<SwitchMaterial>(R.id.switch_show_gyro_monitor).setOnCheckedChangeListener { _, checked ->
             host.onGyroMonitorToggled(checked)
             persist { it.copy(showGyroMonitor = checked) }
@@ -286,18 +271,6 @@ internal class SettingsDrawerController(
             host.onControlsToggled(checked)
             persist { it.copy(showControls = checked) }
         }
-        // CR-032: el swap exacto lo ejecuta el host (superficie y mando).
-        activity.findViewById<SwitchMaterial>(R.id.switch_nintendo_distribution)
-            .setOnCheckedChangeListener { _, checked ->
-                host.onNintendoDistributionToggled(checked)
-                persist { it.copy(nintendoDistribution = checked) }
-            }
-        // CR-054: métricas por etapa del Plugin; el host re-renderiza el HUD.
-        activity.findViewById<SwitchMaterial>(R.id.switch_advanced_metrics)
-            .setOnCheckedChangeListener { _, checked ->
-                host.onAdvancedMetricsToggled(checked)
-                persist { it.copy(showAdvancedMetrics = checked) }
-            }
         // CR-079: «Mostrar slider de métricas» — muestra/oculta la hoja de
         // gauges durante el stream; viaja por la ruta de ajustes existente
         // (sin función nueva de interfaz: detekt TooManyFunctions) y aplica
@@ -314,6 +287,24 @@ internal class SettingsDrawerController(
                 nfcSend.value = checked
                 persist { it.copy(nfcSend = checked) }
             }
+    }
+
+    /** CR-196: la distribución elegida persiste y el host la aplica a la
+     * superficie táctil y al mando físico (SPEC-002 R19). */
+    private fun bindDistributionButtons() {
+        DISTRIBUTION_OPTIONS.forEach { (distribution, id) ->
+            activity.findViewById<RadioButton>(id).setOnCheckedChangeListener { _, checked ->
+                if (!checked) return@setOnCheckedChangeListener
+                host.onDistributionChanged(distribution)
+                persist { it.copy(distribution = distribution) }
+            }
+        }
+    }
+
+    /** CR-195: «Cambiar idioma» abre el diálogo con español e inglés. */
+    private fun bindLanguageButton() {
+        activity.findViewById<Button>(R.id.btn_change_language)
+            .setOnClickListener { LanguagePreference.showPicker(activity) }
     }
 
     /** CR-034: toggle + lente; el host decide arrancar/parar/reiniciar. */
@@ -379,14 +370,5 @@ internal class SettingsDrawerController(
         val updated = transform(store.load())
         store.save(updated)
         host.onStreamSettingsChanged(updated)
-        host.applyVideoScale(updated)
     }
-
-    private fun resolutionButtons(): Map<RadioButton, Pair<Int, Int>> =
-        mapOf(
-            activity.findViewById<RadioButton>(R.id.resolution_native) to (RES_W_NATIVE to RES_H_NATIVE),
-            activity.findViewById<RadioButton>(R.id.resolution_960x540) to (RES_W_960 to RES_H_540),
-            activity.findViewById<RadioButton>(R.id.resolution_1280x720) to (RES_W_1280 to RES_H_720),
-            activity.findViewById<RadioButton>(R.id.resolution_1920x1080) to (RES_W_1920 to RES_H_1080),
-        )
 }

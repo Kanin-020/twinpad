@@ -20,12 +20,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+/** CR-200: hosts del wire que consumen `amiibo_tag` (Cemu y RetroArch). */
+internal fun nfcGameSelected(gameId: String?): Boolean = gameId == "cemu" || gameId == "retroarch"
+
 /**
  * Lector NFC de Amiibo (CR-126). Solo lectura: nunca escribe el tag físico.
  *
  * El lector se activa únicamente mientras la Activity está visible (`start`),
- * la sesión está vinculada, el juego «cemu» está seleccionado y el ajuste
- * «Activar envío NFC» está activado (CR-137) (`setEnabled`).
+ * la sesión está vinculada, un juego con NFC (Cemu o RetroArch, CR-200) está
+ * seleccionado y el ajuste «Activar envío NFC» está activado (CR-137)
+ * (`setEnabled`).
  * Cada Amiibo presentado envía una línea `amiibo_tag` con su volcado NTAG215;
  * al retirarlo se envía `present:false`. Una lectura fallida no envía nada.
  */
@@ -47,7 +51,7 @@ class AmiiboNfcController(
     ) {
         owner.lifecycleScope.launch {
             combine(uiState, selectedGameId, nfcSend) { state, gameId, send ->
-                state is PairingUiState.Linked && gameId == "cemu" && send
+                state is PairingUiState.Linked && nfcGameSelected(gameId) && send
             }.collectLatest { setEnabled(it) }
         }
         owner.lifecycle.addObserver(

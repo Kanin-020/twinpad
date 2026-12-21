@@ -204,14 +204,13 @@ class PairingViewModelTest {
         assertTrue(viewModel.pendingLinkWaiting.value)
     }
 
-    /** TEST-0195 — verifies CR-094 §2.3 + CR-102 (SPEC-001 §8.3):
-     * «Desconectar» envía `pair_revoke` por un socket nuevo (proof válido
-     * sobre la session_key guardada), cierra la sesión y quita la vinculación
-     * local, así que al reabrir la app no se reanuda lo que el usuario
-     * desconectó. Se usa TCP loopback real (test-strategy §10). */
+    /** TEST-0195 — verifies CR-209 (SPEC-002 §6 U4/R24): «Desconectar»
+     * cierra la sesión y vuelve a Idle, pero conserva la vinculación guardada:
+     * no envía `pair_revoke` ni la borra. Se usa TCP loopback real
+     * (test-strategy §10). */
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun disconnectForgetsTheSavedLink() {
+    fun disconnectKeepsTheSavedLink() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             val links = mutableListOf<com.twinpad.android.app.ui.SavedLink>()
@@ -272,14 +271,85 @@ class PairingViewModelTest {
                 }
             }
             assertEquals(1, links.size)
-            val saved = links.single()
-            // CR-102: el revoke viaja solo en un socket NUEVO; se acepta aquí,
-            // después de que el socket de sesión ya está establecido.
-            val revokeLine = acceptRevoke(server)
 
             viewModel.onDisconnectRequested()
             assertEquals(PairingUiState.Idle, viewModel.uiState.value)
-            assertEquals("Desconectar debe olvidar la vinculación local", 0, links.size)
+            assertEquals("Desconectar debe conservar la vinculación local", 1, links.size)
+            server.close()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /** TEST-0312 — CR-209 (SPEC-002 R24): «Olvidar» es la acción que envía
+     * `pair_revoke` por un socket nuevo (proof válido sobre la session_key
+     * guardada) y quita la vinculación local. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun forgetSavedLinkRevokesAndRemovesTheSavedLink() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val links = mutableListOf<com.twinpad.android.app.ui.SavedLink>()
+            val store: (Application) -> com.twinpad.android.app.ui.PairingLinkStore = {
+                object : com.twinpad.android.app.ui.PairingLinkStore(it) {
+                    override fun loadAll() = links.toList()
+
+                    override fun save(link: com.twinpad.android.app.ui.SavedLink) {
+                        links.removeAll { existing -> existing.sessionId == link.sessionId }
+                        links.add(link)
+                    }
+
+                    override fun remove(id: String) {
+                        links.removeAll { existing -> existing.sessionId == id }
+                    }
+                }
+            }
+            val viewModel =
+                PairingViewModel(
+                    app,
+                    PairingCollaborators(machine = PairingStateMachine(), linkStore = store),
+                )
+
+            val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+            val serverThread =
+                Thread {
+                    runCatching {
+                        server.accept().use { socket ->
+                            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                            val writer = socket.getOutputStream()
+                            reader.readLine() // pair_request
+                            writer.write(encodeLine(HandshakeMessage.Challenge(nonceStr)).toByteArray())
+                            writer.flush()
+                            reader.readLine() // pair_proof
+                            writer.write(encodeLine(HandshakeMessage.Ack(sessionId)).toByteArray())
+                            writer.flush()
+                            while (reader.readLine() != null) {
+                                // sesión viva hasta que el test la desconecta
+                            }
+                        }
+                    }
+                }
+            serverThread.isDaemon = true
+            serverThread.start()
+
+            viewModel.onEvent(
+                PairingEvent.QrScanned("twinpad://v1#s=127.0.0.1&p=${server.localPort}&t=$nonceStr"),
+            )
+            runBlocking {
+                withTimeout(30_000) {
+                    while (viewModel.uiState.value != PairingUiState.Linked(sessionId)) {
+                        delay(20)
+                    }
+                }
+            }
+            assertEquals(1, links.size)
+            val saved = links.single()
+            viewModel.onDisconnectRequested()
+            assertEquals(PairingUiState.Idle, viewModel.uiState.value)
+            val revokeLine = acceptRevoke(server)
+
+            viewModel.forgetSavedLink(sessionId)
+            assertEquals("Olvidar debe quitar la vinculación local", 0, links.size)
             assertRevokeSent(revokeLine.get(10, TimeUnit.SECONDS), saved)
             server.close()
         } finally {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Etiqueta de la opción de idioma: Cloud White elegida, Frost Text en
+     reposo (DESIGN.md, contraste de selección). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/design_cloud_white" android:state_checked="true" />
+    <item android:color="@color/design_frost_text" />
+</selector>

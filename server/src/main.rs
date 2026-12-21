@@ -145,6 +145,8 @@ fn main() {
     }
     let media_hub = Arc::new(twinpad_server::media::MediaHub::default());
     let input_owner = Arc::new(std::sync::Mutex::new(None::<twinpad_core::SessionId>));
+    // CR-174: reparto estable de jugadores por juego para `multigamepad:false`.
+    let player_roster = Arc::new(twinpad_server::players::PlayerRoster::new());
     // CR-113/CR-114 (SPEC-004 §8.4, SPEC-010 W10): mando virtual DualSense
     // opcional por /dev/uhid, gobernable desde la página local.
     let virtual_pad = twinpad_server::virtual_pad::VirtualPadManager::from_environment();
@@ -261,7 +263,7 @@ fn main() {
             // obliga IDR al plugin; sin plugin vivo la solicitud no hace nada.
             let games_for_media = Arc::clone(&game_registry);
             let on_media_joined: Arc<twinpad_server::media::MediaJoinedHook> =
-                Arc::new(move || games_for_media.send_cemu_video_force_idr());
+                Arc::new(move || games_for_media.send_video_force_idr_to_supported());
             // CR-058 (SPEC-003 §4.3): ámbito global de la escalera R10.
             let plugin_cfg_for_ladder = Arc::clone(&plugin_video_config);
             let plugin_cfg_for_scope = Arc::clone(&plugin_video_config);
@@ -273,12 +275,12 @@ fn main() {
                     };
                     // R10: mismo mecanismo que CR-027/CR-030 (video_config
                     // del plugin) + gancho post-handshake de CR-051 (IDR).
-                    let sent = games_for_ladder.send_cemu_video_config(
+                    let sent = games_for_ladder.send_video_config_to_supported(
                         cfg_slot.width,
                         cfg_slot.height,
                         effective_kbps,
                     );
-                    let idr_requested = games_for_ladder.send_cemu_video_force_idr();
+                    let idr_requested = games_for_ladder.send_video_force_idr_to_supported();
                     if sent && idr_requested {
                         println!(
                             "CR-058: congestión media — encoder a {effective_kbps} kbps con IDR."
@@ -542,6 +544,7 @@ fn main() {
         let registry_ref = Arc::clone(&registry);
         let games_ref = Arc::clone(&game_registry);
         let input_owner_ref = Arc::clone(&input_owner);
+        let roster_ref = Arc::clone(&player_roster);
         let virtual_pad_ref = virtual_pad.clone();
         std::thread::spawn(move || {
             let mut deps = SessionDeps {
@@ -650,11 +653,20 @@ fn main() {
                         let media_game = Arc::new(std::sync::Mutex::new(None::<String>));
                         if !resumed {
                             registry_ref.set_selected_game(session_id, None);
+                        } else if let Some(game_id) = previous_selected.as_deref() {
+                            // CR-174: al reanudar se conserva el jugador de la
+                            // sesión para el juego ya seleccionado.
+                            if !games_ref.multigamepad(game_id) {
+                                let _ = roster_ref.assign(game_id, session_id);
+                            }
                         }
-                        // CR-106: al reanudar con Cemu seleccionado, el teléfono reinicia
-                        // `seq` desde 0; Cemu debe olvidar el último `seq` aceptado.
-                        if resumed && previous_selected.as_deref() == Some("cemu") {
-                            games_ref.send_cemu_input_reset();
+                        // CR-106: al reanudar con un Plugin seleccionado, el teléfono
+                        // reinicia `seq` desde 0; el Plugin debe olvidar el último
+                        // `seq` aceptado si su integración soporta `input_reset`.
+                        if resumed {
+                            if let Some(game_id) = previous_selected.as_deref() {
+                                games_ref.send_input_reset(game_id);
+                            }
                         }
                         let initial_video_config = twinpad_server::video::VideoConfig::from_env();
 
@@ -893,31 +905,32 @@ fn main() {
                                                 *plugin_slot = cfg;
                                             }
                                             // CR-029: sin fps reenviado; resolución + bitrate (CR-030).
-                                            if selected_game
+                                            let target = selected_game
                                                 .lock()
                                                 .ok()
-                                                .and_then(|selected| selected.clone())
-                                                .as_deref()
-                                                == Some("cemu")
-                                            {
-                                                games_ref.send_cemu_video_config(
+                                                .and_then(|selected| selected.clone());
+                                            if let Some(game_id) = target.as_deref() {
+                                                if games_ref.send_video_config(
+                                                    game_id,
                                                     cfg.width,
                                                     cfg.height,
                                                     cfg.bitrate_kbps,
-                                                );
-                                                // CR-083 (pieza C): la renegociación del
-                                                // teléfono (starve de AU en el watch,
-                                                // TEST-0169) y cualquier ajuste del drawer
-                                                // reenvían este `video_config`; el re-envío
-                                                // viene acompañado del pedido de IDR de
-                                                // CR-051 — sin IDR nueva el gate §14 del
-                                                // decoder jamás abre (sesión 16:34:47 del
-                                                // duque: 0 fps con P-frames a 6 600 dgs/s).
-                                                let idr_ok = games_ref.send_cemu_video_force_idr();
-                                                if !idr_ok {
-                                                    println!(
-                                                        "video_force_idr falló (juego sin writer vivo) tras video_config."
-                                                    );
+                                                ) {
+                                                    // CR-083 (pieza C): la renegociación del
+                                                    // teléfono (starve de AU en el watch,
+                                                    // TEST-0169) y cualquier ajuste del drawer
+                                                    // reenvían este `video_config`; el re-envío
+                                                    // viene acompañado del pedido de IDR de
+                                                    // CR-051 — sin IDR nueva el gate §14 del
+                                                    // decoder jamás abre (sesión 16:34:47 del
+                                                    // duque: 0 fps con P-frames a 6 600 dgs/s).
+                                                    let idr_ok =
+                                                        games_ref.send_video_force_idr(game_id);
+                                                    if !idr_ok {
+                                                        println!(
+                                                            "video_force_idr no disponible tras video_config (game_id={game_id})."
+                                                        );
+                                                    }
                                                 }
                                             }
                                             println!(
@@ -927,47 +940,101 @@ fn main() {
                                         }
                                         continue;
                                     }
-                                    // CR-034: cámara del teléfono hacia Cemu.
-                                    if trimmed.starts_with("{\"type\":\"camera_frame\"") {
-                                        relay_to_cemu(trimmed, "camera_frame", |wire| {
-                                            games_ref.send_cemu_camera_frame(wire);
-                                        });
-                                        continue;
-                                    }
-                                    // CR-035: micrófono del teléfono hacia Cemu.
-                                    if trimmed.starts_with("{\"type\":\"mic_chunk\"") {
-                                        relay_to_cemu(trimmed, "mic_chunk", |wire| {
-                                            games_ref.send_cemu_mic_chunk(wire);
-                                        });
-                                        continue;
-                                    }
-                                    // CR-044: texto del teclado del teléfono hacia Cemu.
-                                    if trimmed.starts_with("{\"type\":\"keyboard_input\"") {
-                                        relay_to_cemu(trimmed, "keyboard_input", |wire| {
-                                            games_ref.send_cemu_keyboard_input(wire);
-                                        });
-                                        continue;
-                                    }
-                                    // CR-126: lectura Amiibo del NFC del teléfono hacia Cemu.
-                                    // El teléfono solo la envía con «cemu» seleccionado; el
-                                    // Servidor vuelve a exigir esa selección y descarta la
-                                    // lectura sin el Plugin Cemu vivo.
-                                    if trimmed.starts_with("{\"type\":\"amiibo_tag\"") {
-                                        let cemu_selected = selected_game
+                                    // CR-034/CR-035/CR-044: datos del teléfono hacia el
+                                    // Plugin seleccionado; el manifiesto decide si la
+                                    // integración tiene ruta para cada mensaje.
+                                    let relay_target = if trimmed
+                                        .starts_with("{\"type\":\"camera_frame\"")
+                                        || trimmed.starts_with("{\"type\":\"mic_chunk\"")
+                                        || trimmed.starts_with("{\"type\":\"keyboard_input\"")
+                                        || trimmed.starts_with("{\"type\":\"amiibo_tag\"")
+                                    {
+                                        selected_game
                                             .lock()
                                             .ok()
                                             .and_then(|selected| selected.clone())
-                                            .as_deref()
-                                            == Some("cemu");
-                                        // Diagnóstico CR-126: deja huella de si la lectura
-                                        // llegó y si encontró al Cemu seleccionado vivo.
-                                        relay_to_cemu(trimmed, "amiibo_tag", |wire| {
-                                            let delivered =
-                                                games_ref.send_cemu_amiibo_tag(wire, cemu_selected);
-                                            println!(
-                                                "amiibo_tag recibido; Cemu seleccionado={cemu_selected}, reenviado={delivered}"
+                                            .filter(|game_id| {
+                                                // CR-174: cámara/micrófono/NFC/teclado
+                                                // siguen siendo del Jugador 1.
+                                                if games_ref.multigamepad(game_id) {
+                                                    claim_input_owner(&input_owner_ref, session_id)
+                                                } else {
+                                                    roster_ref.player(game_id, session_id)
+                                                        == Some(1)
+                                                }
+                                            })
+                                    } else {
+                                        None
+                                    };
+                                    if trimmed.starts_with("{\"type\":\"camera_frame\"") {
+                                        relay_to_plugin(
+                                            trimmed,
+                                            "camera_frame",
+                                            relay_target.as_deref(),
+                                            |game_id, wire| {
+                                                games_ref.send_camera_frame(game_id, wire);
+                                            },
+                                        );
+                                        continue;
+                                    }
+                                    if trimmed.starts_with("{\"type\":\"mic_chunk\"") {
+                                        relay_to_plugin(
+                                            trimmed,
+                                            "mic_chunk",
+                                            relay_target.as_deref(),
+                                            |game_id, wire| {
+                                                games_ref.send_mic_chunk(game_id, wire);
+                                            },
+                                        );
+                                        continue;
+                                    }
+                                    if trimmed.starts_with("{\"type\":\"keyboard_input\"") {
+                                        // CR-199: sin demanda `keyboard_request`
+                                        // vigente el texto no es para el form del
+                                        // juego (apertura manual del drawer): se
+                                        // teclea en la PC con el teclado virtual.
+                                        let demand_open =
+                                            relay_target.as_deref().is_some_and(|game_id| {
+                                                games_ref
+                                                    .keyboard_request(game_id)
+                                                    .is_some_and(|demand| demand.on)
+                                            });
+                                        if demand_open {
+                                            relay_to_plugin(
+                                                trimmed,
+                                                "keyboard_input",
+                                                relay_target.as_deref(),
+                                                |game_id, wire| {
+                                                    games_ref.send_keyboard_input(game_id, wire);
+                                                },
                                             );
-                                        });
+                                        } else {
+                                            // Sin demanda del juego el wire no
+                                            // se cambia: el teclado virtual
+                                            // escribe; sin uinput se descarta.
+                                            twinpad_server::pc_keyboard::apply_line(trimmed);
+                                        }
+                                        continue;
+                                    }
+                                    // CR-126: lectura Amiibo del NFC del teléfono. El
+                                    // teléfono solo la envía con un Plugin seleccionado;
+                                    // el Servidor vuelve a exigir esa selección y el
+                                    // manifiesto decide si la integración tiene NFC.
+                                    if trimmed.starts_with("{\"type\":\"amiibo_tag\"") {
+                                        // Diagnóstico CR-126: deja huella de si la lectura
+                                        // llegó y si encontró un destino seleccionado vivo.
+                                        relay_to_plugin(
+                                            trimmed,
+                                            "amiibo_tag",
+                                            relay_target.as_deref(),
+                                            |game_id, wire| {
+                                                let delivered =
+                                                    games_ref.send_amiibo_tag(game_id, wire, true);
+                                                println!(
+                                                    "amiibo_tag recibido; juego seleccionado={game_id}, reenviado={delivered}"
+                                                );
+                                            },
+                                        );
                                         continue;
                                     }
                                     if let Ok(twinpad_core::game::GameMsg::GameSelect { game_id }) =
@@ -977,6 +1044,17 @@ fn main() {
                                             selected_game.lock().ok().and_then(|slot| slot.clone());
                                         if games_ref.has_live_game(&game_id) {
                                             if active.as_deref() != Some(game_id.as_str()) {
+                                                // CR-174: cambiar de juego libera
+                                                // el jugador anterior. En el modo
+                                                // compartido se asigna uno nuevo
+                                                // antes de entregar el snapshot.
+                                                roster_ref.release(session_id);
+                                                let assigned_player =
+                                                    if games_ref.multigamepad(&game_id) {
+                                                        None
+                                                    } else {
+                                                        roster_ref.assign(&game_id, session_id)
+                                                    };
                                                 if let Ok(mut selected) = selected_game.lock() {
                                                     *selected = Some(game_id.clone());
                                                 }
@@ -990,23 +1068,37 @@ fn main() {
                                                 );
                                                 registry_ref.set_media_game(session_id, None);
 
-                                                if game_id == "cemu" {
-                                                    if let Ok(config) = reader_cfg.lock() {
-                                                        games_ref.send_cemu_video_config(
-                                                            config.width,
-                                                            config.height,
-                                                            config.bitrate_kbps,
-                                                        );
-                                                    }
-                                                    // CR-106: nueva sesión de input en Cemu.
-                                                    games_ref.send_cemu_input_reset();
+                                                // El manifiesto decide qué integraciones
+                                                // reciben `video_config` e `input_reset`.
+                                                if let Ok(config) = reader_cfg.lock() {
+                                                    games_ref.send_video_config(
+                                                        &game_id,
+                                                        config.width,
+                                                        config.height,
+                                                        config.bitrate_kbps,
+                                                    );
                                                 }
+                                                // CR-106: nueva sesión de input en el Plugin
+                                                // seleccionado (solo si la soporta).
+                                                games_ref.send_input_reset(&game_id);
                                                 if let Some(snapshot) =
                                                     pending_snapshot_for_selection
                                                         .lock()
                                                         .ok()
                                                         .and_then(|slot| slot.clone())
                                                 {
+                                                    let snapshot = assigned_player
+                                                        .and_then(|player| {
+                                                            twinpad_core::input::InputMsg::decode(
+                                                                &snapshot,
+                                                            )
+                                                            .ok()
+                                                            .map(|report| {
+                                                                report.with_player(player)
+                                                            })
+                                                        })
+                                                        .and_then(|report| report.encode().ok())
+                                                        .unwrap_or(snapshot);
                                                     games_ref
                                                         .send_input_snapshot(&game_id, &snapshot);
                                                 }
@@ -1042,28 +1134,92 @@ fn main() {
                                     }
                                     match twinpad_core::input::InputMsg::decode(trimmed) {
                                         Ok(report) => {
+                                            // CR-174: Android no puede elegir jugador.
+                                            if report.player().is_some() {
+                                                println!(
+                                                    "input_report con `player` desde Android descartado (E4)."
+                                                );
+                                                continue;
+                                            }
                                             let accepted_seq = apply_seq_filter(last_seq, &report);
                                             if accepted_seq != last_seq {
                                                 last_seq = accepted_seq;
                                                 let is_owner =
                                                     claim_input_owner(&input_owner_ref, session_id);
-                                                if is_owner {
-                                                    if let Ok(line) = report.encode() {
+                                                let target = selected_game
+                                                    .lock()
+                                                    .ok()
+                                                    .and_then(|selected| selected.clone());
+                                                let shared =
+                                                    target.as_deref().is_some_and(|game_id| {
+                                                        !games_ref.multigamepad(game_id)
+                                                    });
+                                                let assigned_player = target
+                                                    .as_deref()
+                                                    .filter(|_| shared)
+                                                    .and_then(|game_id| {
+                                                        roster_ref.assign(game_id, session_id)
+                                                    });
+                                                let routable = if shared {
+                                                    assigned_player.is_some()
+                                                } else {
+                                                    is_owner
+                                                };
+                                                if routable {
+                                                    if let Ok(raw) = report.encode() {
                                                         if let Ok(mut snapshot) =
                                                             session_input_snapshot_for_reader.lock()
                                                         {
-                                                            *snapshot = Some(line.clone());
+                                                            *snapshot = Some(raw.clone());
                                                         }
-                                                        let target = selected_game
-                                                            .lock()
-                                                            .ok()
-                                                            .and_then(|selected| selected.clone());
-                                                        games_ref.retain_and_send_input(
-                                                            target.as_deref(),
-                                                            &line,
-                                                        );
+                                                        let line = assigned_player
+                                                            .and_then(|player| {
+                                                                report
+                                                                    .clone()
+                                                                    .with_player(player)
+                                                                    .encode()
+                                                                    .ok()
+                                                            })
+                                                            .unwrap_or(raw);
+                                                        if let Some(game_id) = target.as_deref() {
+                                                            games_ref.retain_and_send_input(
+                                                                Some(game_id),
+                                                                &line,
+                                                            );
+                                                        }
                                                     }
-                                                    virtual_pad_ref.update(&report);
+                                                    if is_owner
+                                                        && assigned_player
+                                                            .is_none_or(|player| player == 1)
+                                                    {
+                                                        // CR-177/CR-210/CR-218: con
+                                                        // `input_consumption` el Plugin aplica todo
+                                                        // el reporte y el mando queda en neutro;
+                                                        // con `touch_consumption` solo se omite el
+                                                        // punto de contacto mientras el Plugin
+                                                        // captura el táctil en primer plano, y el
+                                                        // resto sigue yendo al DualSense virtual
+                                                        // (botones, Home, sticks, gatillos, click y
+                                                        // giro). Sin esas capabilities el espejo es
+                                                        // completo, incluido el touchpad.
+                                                        let mirror = target
+                                                            .as_deref()
+                                                            .map_or(
+                                                                twinpad_server::games::VirtualPadMirror::Full,
+                                                                |game_id| games_ref.virtual_pad_mirror(game_id),
+                                                            );
+                                                        match mirror {
+                                                            twinpad_server::games::VirtualPadMirror::Full => {
+                                                                virtual_pad_ref.update(&report);
+                                                            }
+                                                            twinpad_server::games::VirtualPadMirror::WithoutTouch => {
+                                                                virtual_pad_ref.update_without_touch(&report);
+                                                            }
+                                                            twinpad_server::games::VirtualPadMirror::Neutral => {
+                                                                virtual_pad_ref.release_all();
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -1074,6 +1230,7 @@ fn main() {
                         }
                         session_running.store(false, std::sync::atomic::Ordering::Release);
                         release_input_owner(&input_owner_ref, session_id);
+                        roster_ref.release(session_id);
                         virtual_pad_ref.release_all();
                         if let Some(handle) = ping_thread {
                             let _ = handle.join();
@@ -1183,14 +1340,22 @@ fn parse_video_config(
     })
 }
 
-/// Reenvía un mensaje NDJSON del teléfono hacia Cemu (CR-034 cámara,
-/// CR-035 micrófono, CR-044 teclado): valida, re-codifica y entrega por el
-/// canal seleccionado; un mensaje inválido se descarta con diagnóstico (E4
-/// de forma) sin cortar la sesión.
-fn relay_to_cemu(line: &str, message_name: &str, send: impl FnOnce(&str)) {
+/// Reenvía un mensaje NDJSON del teléfono hacia el Plugin seleccionado
+/// (CR-034 cámara, CR-035 micrófono, CR-044 teclado, CR-126 NFC): valida,
+/// re-codifica y entrega por el canal seleccionado; un mensaje inválido se
+/// descarta con diagnóstico (E4 de forma) sin cortar la sesión. Sin juego
+/// seleccionado no hay destino, pero la línea se valida igualmente.
+fn relay_to_plugin(
+    line: &str,
+    message_name: &str,
+    target: Option<&str>,
+    send: impl FnOnce(&str, &str),
+) {
     if let Ok(msg) = twinpad_core::game::GameMsg::decode(line) {
         if let Ok(wire) = msg.encode() {
-            send(&wire);
+            if let Some(game_id) = target {
+                send(game_id, &wire);
+            }
         }
     } else {
         println!("{message_name} inválido descartado.");
@@ -1295,6 +1460,13 @@ fn spawn_game_audio_forwarding(
         let mut current_game = None::<String>;
         let mut last_seen_selection = None::<String>;
         let mut seq = 0u64;
+        // CR-174: cursores por sesión sobre las colas compartidas del juego.
+        let mut audio_cursor = 0u64;
+        let mut rumble_cursor = 0u64;
+        let mut camera_seen = None::<bool>;
+        let mut mic_seen = None::<bool>;
+        let mut keyboard_seen = None::<twinpad_server::games::KeyboardDemand>;
+        let mut stats_seen = None::<u64>;
         while session_running.load(std::sync::atomic::Ordering::Acquire) {
             // CR-146: con ruta BT no se emite audio (SPEC-005 §7): se corta el
             // stream vigente y no se anuncia ni un chunk más.
@@ -1329,13 +1501,27 @@ fn spawn_game_audio_forwarding(
                 .ok()
                 .and_then(|selected| selected.clone());
             if selection_now != last_seen_selection {
+                let first_selection = last_seen_selection.is_none();
                 last_seen_selection = selection_now.clone();
+                // CR-174: el stream y las demandas son del juego; al cambiar
+                // de selección se empieza por lo que llegue a partir de ahora
+                // y se reenvía el estado vigente a esta sesión. La primera
+                // selección de la sesión arranca en el principio de la cola.
+                camera_seen = None;
+                mic_seen = None;
+                keyboard_seen = None;
                 if let Some(game_id) = selection_now.as_deref() {
-                    let _ = games.requeue_camera_request(game_id);
-                    // CR-035: idem para la demanda de micrófono.
-                    let _ = games.requeue_mic_request(game_id);
-                    // CR-044: idem para la demanda del teclado del juego.
-                    let _ = games.requeue_keyboard_request(game_id);
+                    audio_cursor = if first_selection {
+                        0
+                    } else {
+                        games.audio_cursor(game_id)
+                    };
+                    rumble_cursor = if first_selection {
+                        0
+                    } else {
+                        games.rumble_cursor(game_id)
+                    };
+                    stats_seen = games.latest_video_stage_stats(game_id).map(|(seq, _)| seq);
                 }
             }
             if selected != current_game {
@@ -1369,57 +1555,73 @@ fn spawn_game_audio_forwarding(
             // CR-038: demanda de cámara del Plugin vivo seleccionado, sin el
             // gate de fuente de audio: rige el stream de `camera_frame`.
             if let Some(game_id) = selection_now.as_deref() {
-                if let Some(on) = games.pop_camera_request(game_id) {
-                    let msg = twinpad_core::game::GameMsg::CameraRequest { on };
-                    if let Ok(line) = msg.encode() {
-                        if !sink.send_line(&line) {
-                            return;
+                let camera = games.camera_request(game_id);
+                if camera.is_some() && camera != camera_seen {
+                    camera_seen = camera;
+                    if let Some(on) = camera {
+                        let msg = twinpad_core::game::GameMsg::CameraRequest { on };
+                        if let Ok(line) = msg.encode() {
+                            if !sink.send_line(&line) {
+                                return;
+                            }
                         }
                     }
                 }
                 // CR-035: demanda de micrófono del Plugin vivo seleccionado;
                 // rige la captura del micrófono del teléfono.
-                if let Some(on) = games.pop_mic_request(game_id) {
-                    let msg = twinpad_core::game::GameMsg::MicRequest { on };
-                    if let Ok(line) = msg.encode() {
-                        if !sink.send_line(&line) {
+                let mic = games.mic_request(game_id);
+                if mic.is_some() && mic != mic_seen {
+                    mic_seen = mic;
+                    if let Some(on) = mic {
+                        let msg = twinpad_core::game::GameMsg::MicRequest { on };
+                        if let Ok(line) = msg.encode() {
+                            if !sink.send_line(&line) {
+                                return;
+                            }
+                        }
+                    }
+                }
+                // CR-053: telemetría de etapas del juego seleccionado; todas
+                // las sesiones reciben cada ventana (CR-174).
+                if let Some((stats_seq, stats_line)) = games.latest_video_stage_stats(game_id) {
+                    if Some(stats_seq) != stats_seen {
+                        stats_seen = Some(stats_seq);
+                        if !sink.send_line(&stats_line) {
                             return;
                         }
                     }
                 }
-                // CR-053: telemetría de etapas del juego seleccionado; el
-                // teléfono la pinta en el HUD del stream.
-                if let Some(stats_line) = games.pop_video_stage_stats(game_id) {
-                    if !sink.send_line(&stats_line) {
-                        return;
-                    }
-                }
                 // CR-044: demanda del teclado del Plugin vivo seleccionado;
                 // rige el IME del teléfono.
-                if let Some(demand) = games.pop_keyboard_request(game_id) {
-                    let msg = twinpad_core::game::GameMsg::KeyboardRequest {
-                        on: demand.on,
-                        text: if demand.text.is_empty() && !demand.on {
-                            None
-                        } else {
-                            Some(demand.text)
-                        },
-                        max_length: if demand.on {
-                            Some(demand.max_length)
-                        } else {
-                            None
-                        },
-                    };
-                    if let Ok(line) = msg.encode() {
-                        if !sink.send_line(&line) {
-                            return;
+                let demand = games.keyboard_request(game_id);
+                if demand.is_some() && demand != keyboard_seen {
+                    keyboard_seen = demand.clone();
+                    if let Some(demand) = demand {
+                        let msg = twinpad_core::game::GameMsg::KeyboardRequest {
+                            on: demand.on,
+                            text: if demand.text.is_empty() && !demand.on {
+                                None
+                            } else {
+                                Some(demand.text)
+                            },
+                            max_length: if demand.on {
+                                Some(demand.max_length)
+                            } else {
+                                None
+                            },
+                        };
+                        if let Ok(line) = msg.encode() {
+                            if !sink.send_line(&line) {
+                                return;
+                            }
                         }
                     }
                 }
             }
             if let Some(game_id) = current_game.as_deref() {
-                // CR-033: patrones de vibración del mismo juego seleccionado.
-                while let Some(pattern) = games.pop_rumble(game_id) {
+                // CR-033: patrones de vibración del mismo juego seleccionado;
+                // CR-174: cada sesión ve los mismos patrones.
+                while let Some(pattern) = games.pop_rumble_after(game_id, &mut rumble_cursor) {
                     use base64::Engine as _;
                     let length = u8::try_from(pattern.len()).unwrap_or(u8::MAX);
                     let msg = twinpad_core::game::GameMsg::Rumble {
@@ -1434,7 +1636,7 @@ fn spawn_game_audio_forwarding(
                 }
             }
             if let Some(game_id) = current_game.as_deref() {
-                if let Some((_, pcm)) = games.pop_audio(game_id) {
+                if let Some((_, pcm)) = games.pop_audio_after(game_id, &mut audio_cursor) {
                     use base64::Engine as _;
                     let chunk = twinpad_core::audio::AudioMsg::AudioChunk {
                         seq,
@@ -1749,7 +1951,7 @@ mod tests {
                 game_stream,
             )
             .unwrap();
-        assert!(registry.send_cemu_video_config(0, 0, 12_000));
+        assert!(registry.send_video_config("cemu", 0, 0, 12_000));
         let mut line = String::new();
         BufReader::new(game_client.try_clone().unwrap())
             .read_line(&mut line)
@@ -2039,6 +2241,7 @@ mod tests {
             touch_x: 65535,
             touch_y: 123,
             touch_pressed: true,
+            player: None,
         };
         let line = msg.encode().unwrap();
         assert_eq!(twinpad_core::input::InputMsg::decode(&line).unwrap(), msg);

@@ -4,17 +4,17 @@
 |---|---|
 | ID | SPEC-003 |
 | Title | Stream de video de la Segunda pantalla (H.264/AVC) |
-| Version | 1.20.1 |
+| Version | 1.24.0 |
 | Status | `Approved` |
 | Owner | Eng lead |
 | Implements | REQ-004 (primario), REQ-005 (parcial: solo video) |
 | Realized by | DES-003 (CR-014; Draft), DES-004 (CR-020; Draft) |
-| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224 |
-| Last updated | 2026-11-28 |
+| Verified by | TEST-071, TEST-072, TEST-073, TEST-074, TEST-082, TEST-051, TEST-054, TEST-088, TEST-0131, TEST-0132, TEST-0138, TEST-0139, TEST-0140, TEST-0162, TEST-0163, TEST-0164, TEST-0224, TEST-0290, TEST-0294 |
+| Last updated | 2026-12-12 |
 
 ## 1. Purpose
 
-Define transporte y presentación del Stream de video de la Segunda pantalla, publicado como access units H.264/AVC por el Plugin seleccionado y descodificado por Android. El canal multimedia TCP separado se autentica con la sesión SPEC-001, usa AES-256-GCM y framing binario. El servidor retransmite opacamente; no captura, decodifica ni genera la fuente. La versión 1.5.0 permite al adaptador Cemu optar por encoder H.264 hardware con fallback CPU sin cambiar el wire contract ni el perfil exigido. La versión 1.4.0 reemplazó el transporte JPEG/tiles de 1.3.0 (CR-014); no existe negociación ni fallback entre versiones.
+Define transporte y presentación del Stream de video de la Segunda pantalla, publicado como access units H.264/AVC por el Plugin seleccionado y descodificado por Android. El canal multimedia TCP separado se autentica con la sesión SPEC-001, usa AES-256-GCM y framing binario. El servidor retransmite opacamente; no captura, decodifica ni genera la fuente. Desde CR-186 el adaptador Cemu intenta siempre el encoder H.264 hardware y conserva el fallback CPU obligatorio, sin preferencia de usuario ni cambio del wire contract o del perfil exigido. La versión 1.4.0 reemplazó el transporte JPEG/tiles de 1.3.0 (CR-014); no existe negociación ni fallback entre versiones.
 
 ## 2. Definitions
 
@@ -41,7 +41,7 @@ Define transporte y presentación del Stream de video de la Segunda pantalla, pu
 | `stream_stop` | `reason` | `plugin_stopped` \| `server_shutdown` |
 | `media_route` | `route` | `lan` \| `bt`; CR-146; una vez por socket tras el handshake; ausente = `lan` |
 
-El control se codifica como línea UTF-8 JSON + LF. `stream_start` se emite solo para la fuente seleccionada y cuando existe una AU IDR disponible. Una actualización de encoder/dimensiones genera `stream_stop`, `stream_start` nuevo y una IDR; no se envían medios sin un start vigente. Desde CR-029 el framerate no es un parámetro de control: ninguna capa fija el ritmo por un fps objetivo. La fuente (Plugin/Cemu) publica cada AU en cuanto captura+encoder lo permiten y el Servidor la retransmite en cuanto llega; `stream_start.fps` es metadata informativa (`0` = sin límite declarado, valor que anuncia el Servidor) sin validación de rango 1–60 ni efecto de pacing. La línea `video_config` de sesión (drawer de la app, SPEC-002 R15/R17) puede incluir `w`/`h` (dimensiones 16–3840 × 16–2160, o `0/0` = cargar la dimensión nativa del DRC), `bitrate_kbps` (1.000–30.000, por defecto 8.000) o ambas (clamp idéntico en server y adaptador; el `0/0` pasa sin clamp como centinela de nativo): el Servidor conserva el valor vigente y reenvía w/h y bitrate a Cemu; Cemu reinicia su encoder cuando cambian (CR-027/CR-030) y aplica w/h como resolución de emisión SOLO de la pantalla GamePad (DRC): escalado nearest-neighbor del frame capturado antes del encode, en ambas direcciones (CR-074 sube o baja según el target elegido; impares se reducen al par inferior). La resolución general del juego en TV no cambia. `video_config` ya no lleva `fps` (CR-029): el Servidor ignora ese campo si una app antigua lo envía. `video_frame`, `video_patch` y `stream_gap` no forman parte de v1.5.0.
+El control se codifica como línea UTF-8 JSON + LF. `stream_start` se emite solo para la fuente seleccionada y cuando existe una AU IDR disponible. Una actualización de encoder/dimensiones genera `stream_stop`, `stream_start` nuevo y una IDR; no se envían medios sin un start vigente. Desde CR-029 el framerate no es un parámetro de control: ninguna capa fija el ritmo por un fps objetivo. La fuente (Plugin/Cemu) publica cada AU en cuanto captura+encoder lo permiten y el Servidor la retransmite en cuanto llega; `stream_start.fps` es metadata informativa (`0` = sin límite declarado, valor que anuncia el Servidor) sin validación de rango 1–60 ni efecto de pacing. La línea `video_config` de sesión (drawer de la app, SPEC-002 R15/R17) puede incluir `w`/`h` (dimensiones 16–3840 × 16–2160, o `0/0` = cargar la dimensión nativa del DRC), `bitrate_kbps` (1.000–30.000, por defecto 8.000) o ambas (clamp idéntico en server y adaptador; el `0/0` pasa sin clamp como centinela de nativo): el Servidor conserva el valor vigente y reenvía w/h y bitrate a Cemu; Cemu reinicia su encoder cuando cambian (CR-027/CR-030). `w`/`h` son el **marco de emisión** —presupuesto de calidad y de píxeles— y no la geometría del contenido (CR-179): el adaptador escala el frame capturado al mayor rectángulo con la relación de aspecto del contenido que cabe en `w`×`h`, lo centra y rellena el resto del marco con negro opaco; el frame codificado mide exactamente `w`×`h` y el contenido nunca se deforma. El ajuste aplica SOLO a la pantalla GamePad (DRC); la resolución general del juego en TV no cambia. Con impares, el marco y el rectángulo de contenido se reducen al par inferior para I420. `video_config` ya no lleva `fps` (CR-029): el Servidor ignora ese campo si una app antigua lo envía. `video_frame`, `video_patch` y `stream_gap` no forman parte de v1.5.0.
 
 ### 4.2 Handshake del canal media TCP
 
@@ -53,7 +53,7 @@ Ambos derivan `media_key = HKDF-SHA256(ikm=session_key, salt=nonce_c||nonce_s, i
 
 Cada registro servidor→Android tiene `length:u32 BE` (bytes que siguen, incluidos counter y tag), `counter:u64 BE`, `ciphertext[length-24]` (incluye tag GCM de 16 B). Máximo `length=4 MiB`; mínimo 24 B. AES-256-GCM nonce = `00000000:u32 BE || counter:u64 BE`; AAD = bytes wire `length || counter`. `counter` inicia en 0 y aumenta exactamente en uno; longitud inválida, truncamiento, salto/repetición o tag erróneo cierra el canal.
 
-Plaintext: `fn:u64 BE || ts_capture_us:u64 BE || flags:u8 || AnnexB access_unit`. `fn` comienza en cero y aumenta estrictamente; `ts_capture_us` es monótono desde inicio del encoder; bit 0 de flags indica IDR y bits 1–7 deben ser cero. H.264/AVC Baseline (66, con o sin `constraint_set0`) o Main (77), nivel ≤4.2, YUV 4:2:0; sin B-frames (CR-041: el driver VAAPI freeworld no expone Constrained Baseline y el contrato estricto rebota; la ruta hardware descarta cualquier candidato negociado fuera de este contrato y reinicia con OpenH264 CPU). Cemu usa OpenH264 CPU por defecto. CR-036: Cemu no recrea el encoder por cambios de cadencia medida; la cadencia solo alimenta la metadata del rate-control y el encoder se recrea únicamente cuando cambian las dimensiones o el bitrate configurados. Con plugin conectado y sin frame nuevo del DRC en 100 ms, Cemu publica una repetición del último frame (mismo contrato de AU, sin `stream_gap`). La preferencia persistente local `twinpad_hardware_acceleration` (false por defecto) habilita el intento de un encoder hardware disponible; si el encoder no puede inicializarse/configurarse o falla el contrato AVC, Cemu reinicia la codificación con OpenH264 CPU, sin alterar las dimensiones ni el FPS configurados. El cambio de preferencia se aplica en el siguiente frame/configuración vigente. Ambas rutas emiten Annex B con SPS/PPS en cada IDR. Longitudes fuera de rango, AU vacía o flags inválidos cierran canal; el servidor no modifica el payload.
+Plaintext: `fn:u64 BE || ts_capture_us:u64 BE || flags:u8 || AnnexB access_unit`. `fn` comienza en cero y aumenta estrictamente; `ts_capture_us` es monótono durante toda la sesión, también cuando el encoder se recrea por un cambio de `video_config` (CR-191: el relay y el receptor descartan toda AU con timestamp no creciente, así que reiniciar la época congela la imagen); bit 0 de flags indica IDR y bits 1–7 deben ser cero. H.264/AVC Baseline (66, con o sin `constraint_set0`) o Main (77), nivel ≤4.2, YUV 4:2:0; sin B-frames (CR-041: el driver VAAPI freeworld no expone Constrained Baseline y el contrato estricto rebota; la ruta hardware descarta cualquier candidato negociado fuera de este contrato y reinicia con OpenH264 CPU). Cemu intenta siempre un encoder hardware disponible; no existe preferencia local ni opción de GUI para desactivarlo. CR-036: Cemu no recrea el encoder por cambios de cadencia medida; la cadencia solo alimenta la metadata del rate-control y el encoder se recrea únicamente cuando cambian las dimensiones o el bitrate configurados. Con plugin conectado y sin frame nuevo del DRC en 100 ms, Cemu publica una repetición del último frame (mismo contrato de AU, sin `stream_gap`). Si no hay backend hardware utilizable, el candidato no puede inicializarse/configurarse o falla el contrato AVC, Cemu reinicia la codificación con OpenH264 CPU, sin alterar las dimensiones ni el FPS configurados. Ambas rutas emiten Annex B con SPS/PPS en cada IDR. Longitudes fuera de rango, AU vacía o flags inválidos cierran canal; el servidor no modifica el payload.
 
 Los nonces frescos derivan subclave nueva en cada conexión; no hay reanudación de clave/counter. Cerrar el socket Pairing revoca y cierra inmediatamente su canal media asociado. El canal solo recibe la fuente seleccionada; el servidor conserva como máximo una AU pendiente por cliente (latest-frame-wins), no decodifica ni recodifica y nunca sirve a clientes no autenticados.
 
@@ -127,7 +127,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 ### 8.1 Cambio de resolución
 
 - **Trigger:** Cemu recibe `video_config` con dimensión o bitrate_kbps nuevos (fps ya no es parámetro, CR-029).
-- **Flow:** Cemu reinicia el encoder y escala el framebuffer del DRC a la dimensión objetivo (nearest-neighbor, en ambas direcciones; CR-030/CR-074); el servidor envía `stream_stop` y después `stream_start` con `fmt="h264"`, nueva configuración y `media_port=8425`. El primer AU es IDR con SPS/PPS; `fn` reinicia en cero.
+- **Flow:** Cemu reinicia el encoder y encuadra el framebuffer del DRC en la dimensión objetivo (escalado nearest-neighbor con la relación de aspecto del contenido y barras negras; CR-030/CR-074/CR-179); el servidor envía `stream_stop` y después `stream_start` con `fmt="h264"`, nueva configuración y `media_port=8425`. El primer AU es IDR con SPS/PPS; `fn` reinicia en cero.
 - **Result:** Android reinicia MediaCodec/surface; no mezcla resoluciones ni requiere Pairing nuevo.
 
 ### 8.2 Corte transitorio del canal media (REQ-005 AC-2)
@@ -185,7 +185,7 @@ Invariant: V1/V2 requieren Pairing activo; cerrar Pairing fuerza V0 y libera tod
 
 - **R1:** el stream solo existe sobre una sesión autenticada de SPEC-001; sin sesión no hay transmisión (NFR-004).
 - **R2:** el orden de presentación lo determina exclusivamente `fn`; el timestamp es diagnóstico/sincronía, nunca reordena AU.
-- **R3:** la latencia objetivo es NFR-001. Encoder sin B-frames; servidor conserva como máximo un AU pendiente por cliente y reemplaza por el más nuevo; no acumula ni retransmite AU antiguas.
+- **R3:** la latencia objetivo es NFR-001. Encoder sin B-frames; servidor conserva como máximo un AU pendiente por cliente y reemplaza por el más nuevo; no acumula ni retransmite AU antiguas. (CR-188) El receptor tampoco acumula: presenta cada frame en cuanto el codec lo libera y aplaza como máximo un hueco de presentación por delante del último presentado; con el ancla por delante del reloj del teléfono presenta de inmediato y resincroniza. Su cola de entrada está acotada y, al desbordarse, espera la siguiente IDR en vez de acumular frames viejos.
 - **R7 (CR-014):** ningún payload de media se procesa antes de validar AES-GCM; counter recibido debe ser exactamente el esperado. Cada conexión deriva clave nueva de nonces aleatorios frescos.
 - **R8 (CR-014):** el canal media se asocia a un SessionId autenticado vivo y termina al cerrar su canal de Pairing.
 - **R4:** ante corte < 10 s, la reanudación reutiliza la sesión autenticada y jamás exige re-pairing (REQ-005 AC-2).
@@ -256,7 +256,7 @@ Una implementación cumple este SPEC si y solo si honra §3–§14 y pasa las ve
 | HKDF/HMAC/AEAD, framing, replay y validación de registros | TEST-071 |
 | Relay por sesión/fuente, revocación y latest-frame-wins | TEST-072 |
 | OpenH264 Annex B, perfil/IDR/SPS/PPS y timestamps | TEST-073 |
-| Preferencia hardware opt-in, fallback CPU y contrato AVC preservado | TEST-082 |
+| Intento hardware fijo, fallback CPU y contrato AVC preservado (CR-186) | TEST-082 |
 | MediaCodec/Surface y recuperación por IDR | TEST-074 |
 | Latencia NFR-001 y CPU NFR-005 | pruebas de performance en banco físico (fuera de CI) |
 | R10: política pura de congestión y escalera (ventanas, histéresis, límites) | TEST-0131 |
@@ -285,6 +285,8 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| 1.24.0 | 2026-12-12 | Owner + Buffy (agente, CR-191) | §4.3: `ts_capture_us` es monótono durante toda la sesión aunque el encoder se recree por `video_config`; sin cambio de wire ni de campos; TEST-0295 |
+| 1.23.0 | 2026-12-12 | Owner + Buffy (agente, CR-188) | R3: el receptor Android tampoco acumula (aplazamiento máximo de un hueco de presentación, resync con el ancla por delante, cola de entrada acotada con espera de IDR); sin cambio de wire; TEST-0294 |
 | 1.8.0 | 2026-10-27 | Product owner (CR-027) | `video_config` admite y reenvía `bitrate_kbps` (1.000–30.000, default 8.000); trigger §8.1 incluye el cambio de bitrate |
 | 1.17.0 | 2026-11-12 | Buffy (agente) | CR-100: la credencial media se reinstala tras un resume aceptado si la retención venció (SPEC-001 §8.2); sin cambio wire |
 | 1.16.0 | 2026-11-12 | Buffy (agente) | CR-099: §4.4 re-JOIN UDP tras `pair_resume` (nonce nuevo, propiedad e IDR, silencio previo no cuenta); §8.5 reanudación; TEST-0191 |
@@ -309,5 +311,7 @@ La interoperabilidad y las mediciones físicas de FPS, latencia, CPU y energía 
 | 1.19.0 | 2026-11-27 | Buffy (agente) (CR-145) | §4.1: rango de `bitrate_kbps` ampliado a 500–30.000 kbps para el techo de la ruta BT de SPEC-013 (y el suelo de la escalera de CR-058); wire sin cambios |
 | 1.20.0 | 2026-11-28 | Owner + Buffy (agente) (CR-146) | §4.1: rango de `bitrate_kbps` de vuelta a 1.000–30.000 y mensaje `media_route` (`lan`\|`bt`) para que el Servidor sepa si la sesión consume medios; wire de vídeo sin cambios |
 | 1.20.1 | 2026-11-28 | Owner (CR-152) | §4.3/§8.4: suelo de la escalera R10 alineado a 1 000 kbps con el rango normativo 1.000–30.000 de §4.1; sin cambio de wire |
+| 1.21.0 | 2026-12-10 | Owner + Buffy (agente) (CR-179) | §4.1/§8.1: `video_config` fija el marco de emisión (presupuesto de calidad); el contenido se encuadra con su relación de aspecto y se centra con barras negras, sin deformarse; wire sin cambios; TEST-0290 |
+| 1.22.0 | 2026-12-11 | Owner + Buffy (agente) (CR-186) | §1/§4.3: Cemu intenta siempre el encoder H.264 hardware; se retira la preferencia `twinpad_hardware_acceleration` y su checkbox, y el fallback OpenH264 CPU queda como garantía del contrato; wire y perfil sin cambios |
 
 

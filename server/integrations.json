@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "default": "generic",
+  "integrations": {
+    "generic": {
+      "display_name": "Plugin SDK genérico",
+      "multigamepad": false,
+      "capabilities": ["second_screen", "audio", "input_consumption", "touch_consumption"],
+      "features": {
+        "touch": "experimental",
+        "resolution": "experimental",
+        "gamepad_audio": "experimental",
+        "nfc": "experimental",
+        "microphone": "experimental",
+        "camera": "experimental",
+        "gyro": "experimental",
+        "keyboard": "experimental"
+      },
+      "messages": [
+        "input_report",
+        "camera_request",
+        "mic_chunk",
+        "mic_request",
+        "keyboard_request",
+        "rumble",
+        "video_stage_stats",
+        "audio"
+      ],
+      "notes": "Perfil de respaldo para hosts que no figuran en el manifiesto; conserva las rutas históricas."
+    },
+    "cemu": {
+      "display_name": "Cemu",
+      "multigamepad": false,
+      "capabilities": ["second_screen", "audio"],
+      "features": {
+        "touch": "implemented",
+        "resolution": "implemented",
+        "gamepad_audio": "implemented",
+        "nfc": "experimental",
+        "microphone": "experimental",
+        "camera": "experimental",
+        "gyro": "implemented",
+        "keyboard": "implemented"
+      },
+      "messages": [
+        "video_config",
+        "input_report",
+        "video_force_idr",
+        "input_reset",
+        "camera_frame",
+        "mic_chunk",
+        "keyboard_input",
+        "amiibo_tag",
+        "camera_request",
+        "mic_request",
+        "keyboard_request",
+        "rumble",
+        "video_stage_stats",
+        "audio"
+      ],
+      "notes": "NFC, micrófono y cámara experimentales: quedan pruebas y validación pendientes."
+    },
+    "dusklight": {
+      "display_name": "Dusklight",
+      "multigamepad": false,
+      "capabilities": ["second_screen", "input_consumption"],
+      "features": {
+        "touch": "implemented",
+        "resolution": "implemented",
+        "gamepad_audio": "not_compatible",
+        "nfc": "not_compatible",
+        "microphone": "not_compatible",
+        "camera": "not_compatible",
+        "gyro": "not_implemented",
+        "keyboard": "not_compatible"
+      },
+      "messages": [
+        "video_config",
+        "input_report",
+        "video_force_idr",
+        "rumble",
+        "video_stage_stats"
+      ],
+      "notes": "Sin audio, cámara, micrófono, NFC ni teclado; el gyro se valida pero no se aplica al mando."
+    },
+    "eden-duo": {
+      "display_name": "Eden Duo",
+      "multigamepad": false,
+      "capabilities": ["second_screen", "input_consumption"],
+      "features": {
+        "touch": "experimental",
+        "resolution": "implemented",
+        "gamepad_audio": "not_compatible",
+        "nfc": "not_implemented",
+        "microphone": "not_compatible",
+        "camera": "not_compatible",
+        "gyro": "experimental",
+        "keyboard": "not_compatible"
+      },
+      "messages": [
+        "video_config",
+        "input_report",
+        "video_force_idr",
+        "rumble",
+        "video_stage_stats"
+      ],
+      "notes": "Táctil y gyro experimentales; NFC no implementado; sin audio, cámara, micrófono ni teclado."
+    },
+    "retroarch": {
+      "display_name": "RetroArch",
+      "multigamepad": false,
+      "capabilities": ["second_screen", "touch_consumption"],
+      "features": {
+        "touch": "implemented",
+        "resolution": "implemented",
+        "gamepad_audio": "not_compatible",
+        "nfc": "experimental",
+        "microphone": "experimental",
+        "camera": "not_implemented",
+        "gyro": "experimental",
+        "keyboard": "not_compatible"
+      },
+      "messages": [
+        "video_config",
+        "input_report",
+        "video_force_idr",
+        "amiibo_tag",
+        "mic_chunk",
+        "rumble",
+        "mic_request",
+        "video_stage_stats"
+      ],
+      "notes": "Un solo host para DS y 3DS: el estado de táctil y NFC varía por plataforma; el táctil solo se captura con la ventana en primer plano y el resto de inputs va por el DualSense virtual; micrófono, giro y NFC (puente a Azahar) experimentales; el relay no cambia."
+    }
+  }
+}

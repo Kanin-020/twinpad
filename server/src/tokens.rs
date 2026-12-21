@@ -276,6 +276,32 @@ mod tests {
         assert!(store.lookup(&issued.record.token).is_none());
     }
 
+    // TEST-0323 (CR-219) — verifies SPEC-010 AC-9/W9: tras consumir el token
+    // de una vinculación, `GET /qr` (ensure_fresh_qr) emite un token nuevo no
+    // consumido y las consultas siguientes devuelven el mismo sin rotarlo.
+    #[test]
+    fn consumed_token_is_replaced_by_a_fresh_one_for_the_next_device() {
+        let clock = SteadyClock(1_000);
+        let store = TokenStore::new(
+            IncrementingRng(std::cell::Cell::new(1)),
+            &clock,
+            "192.168.1.50".into(),
+            8420,
+        );
+        let first = store.ensure_fresh_qr();
+        store.mark_consumed(&first.record.token);
+
+        let next = store.ensure_fresh_qr();
+        assert_ne!(next.record.token, first.record.token);
+        assert!(!next.record.consumed);
+        // El token consumido sigue fuera de servicio (R2); el nuevo queda en el store.
+        assert!(store.lookup(&first.record.token).unwrap().consumed);
+        assert!(!store.lookup(&next.record.token).unwrap().consumed);
+        // Las consultas repetidas de la página no rotan el token vigente.
+        let again = store.ensure_fresh_qr();
+        assert_eq!(again.record.token, next.record.token);
+    }
+
     // TEST-0148 (CR-073 0.2.0) — verifies SPEC-010 (W9 manual: «Regenerar
     // QR» rota el QR: invalida el token vigente no consumido y emite uno
     // nuevo de inmediato; el URI anterior queda fuera (E2/E3 via lookup).

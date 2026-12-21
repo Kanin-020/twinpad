@@ -69,9 +69,6 @@ object ProtocolConstants {
     /** Máximo de las coordenadas táctiles DRC normalizadas. */
     const val TOUCH_MAX: Int = 65_535
 
-    /** Frecuencia de lectura de sensores enviada en input_report. */
-    const val SENSOR_REPORT_INTERVAL_US: Int = 20_000
-
     // Detección de juegos (SPEC-006 §4; transporte ADR-008).
     const val GAME_ID_MAX: Int = 64
     const val GAME_NAME_MAX: Int = 128

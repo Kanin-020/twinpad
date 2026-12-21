@@ -216,10 +216,10 @@ internal class PairingViewModel(
     private val _mediaTransport = MutableStateFlow<Boolean?>(null)
     val mediaTransport: StateFlow<Boolean?> = _mediaTransport
 
-    /** CR-087: último bitrate que la app fijó para «Nativa». El drawer envía
-     * la clase 540p por defecto hasta conocer el tamaño real; sin este
-     * registro se reenviaría `video_config` en cada `stream_start` (cada
-     * reenvío reinicia el encoder y fuerza IDR). */
+    /** CR-087/CR-205: último bitrate que la app fijó para la resolución
+     * nativa. Envía la clase 540p por defecto hasta conocer el tamaño real;
+     * sin este registro se reenviaría `video_config` en cada `stream_start`
+     * (cada reenvío reinicia el encoder y fuerza IDR). */
     @Volatile private var lastNativeBitrateSentKbps: Int? = null
 
     /** Sesión cuya `media_route` ya se declaró (SPEC-003 §4.1, CR-146). */
@@ -237,13 +237,12 @@ internal class PairingViewModel(
         )
     }
 
-    /** CR-087: «Nativa» (0/0) no fija resolución propia, así que el bitrate
-     * sigue a la dimensión anunciada en `stream_start`. Función-propiedad por
-     * el umbral de funciones de detekt. */
+    /** CR-087/CR-205: la resolución es siempre la nativa (0/0), así que el
+     * bitrate sigue a la dimensión anunciada en `stream_start`. Función-
+     * propiedad por el umbral de funciones de detekt. */
     private val adjustNativeBitrate: (Int, Int) -> Unit = { width, height ->
-        val settings = AndroidSettingsStore(getApplication()).load()
         val target = bitrateForResolution(width, height)
-        if ((settings.width == 0 && settings.height == 0) && target != lastNativeBitrateSentKbps) {
+        if (target != lastNativeBitrateSentKbps) {
             lastNativeBitrateSentKbps = target
             sendVideoConfig(target)
         }
@@ -300,9 +299,10 @@ internal class PairingViewModel(
     private val _cameraRequested = MutableStateFlow<Boolean>(false)
     val cameraRequested: StateFlow<Boolean> = _cameraRequested
 
-    /** CR-035: demanda vigente del micrófono emitida por Cemu
-     * (`mic_request`); gobernada por MICOpen/MICClose del juego en el HLE
-     * `mic`. El teléfono solo graba con demanda activa (bajo demanda). */
+    /** CR-035/CR-175: demanda vigente del micrófono emitida por el Plugin
+     * seleccionado (`mic_request`); gobernada por MICOpen/MICClose del HLE
+     * `mic` en Cemu o por la interfaz de micrófono de libretro en RetroArch.
+     * El teléfono solo graba con demanda activa (bajo demanda). */
     private val _micRequested = MutableStateFlow<Boolean>(false)
     val micRequested: StateFlow<Boolean> = _micRequested
 
@@ -615,23 +615,19 @@ internal class PairingViewModel(
         savedLinks.connect(sessionId)
     }
 
-    /** Olvida un dispositivo guardado (fila inactiva). */
+    /** Olvida un dispositivo guardado: revoca la ligadura en el servidor y
+     * quita la vinculación local (CR-209). */
     fun forgetSavedLink(sessionId: String) = savedLinks.forget(sessionId)
 
-    /** CR-094 §2.3: Desconectar (sesión activa) cierra la sesión y quita la
-     * vinculación local, para que al reabrir la app no se reanude lo que el
-     * usuario desconectó a propósito. */
+    /** CR-209: Desconectar (sesión activa) cierra solo la sesión; la
+     * vinculación guardada se conserva para reconectar sin QR. Olvidar es la
+     * acción que revoca y borra la conexión guardada. */
     fun onDisconnectRequested() {
-        val active = activeSessionId()
-        if (active != null) {
-            savedLinks.forget(active)
-        } else {
-            // CR-102/CR-149: primero la máquina sale de la sesión y después se
-            // cierra el socket (lo hace `Effect.Disconnect`). Al revés, el EOF
-            // del cierre se procesa como caída y programa un `pair_resume`
-            // espurio que el usuario no pidió.
-            feed(PairingEvent.Cancelled)
-        }
+        // CR-102/CR-149: primero la máquina sale de la sesión y después se
+        // cierra el socket (lo hace `Effect.Disconnect`). Al revés, el EOF
+        // del cierre se procesa como caída y programa un `pair_resume`
+        // espurio que el usuario no pidió.
+        feed(PairingEvent.Cancelled)
     }
 
     /** Abre BT una sola vez después de fallar LAN en AUTO y reenvía el Handshake.

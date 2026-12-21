@@ -65,7 +65,7 @@ Rules:
 
 - Kotlin: sin tipos platform sin validar (anotar `@Nullable/@NotNull` en fronteras FFI); `sealed` para estados de sesión.
 - Rust: `#![deny(unsafe_code)]` fuera de los módulos FFI; tipos de dominio en `core/` compartidos por ambos lados.
-- Módulos FFI declarados: `hid/` (Android), el wrapper del `sdk/` y el bucle de mensajes Win32 de la bandeja de Windows (`server/src/tray_windows.rs`, CR-170), que `tray-icon` exige en el hilo del icono.
+- Módulos FFI declarados: `hid/` (Android), el wrapper del `sdk/` y el bucle de mensajes Win32 de la bandeja de Windows (`server/src/tray_windows.rs`, CR-221), que `tray-icon` exige en el hilo del icono.
 - Toda entrada externa (payload QR, Config externa, red) se valida en la frontera antes de cruzar a `core/`.
 
 ## 5. Core code pautas (normative)
@@ -171,7 +171,7 @@ Rules:
 4. Never modify specs, REQs or architecture to make code work — open a CR instead.
 5. No placeholders, no `TODO` in delivered code, no commented-out code.
 6. On ambiguity or contradiction: STOP and report, referencing both IDs.
-7. No `unsafe` fuera de los módulos FFI declarados (`hid/`, wrapper del `sdk/`, bucle de mensajes de `server/src/tray_windows.rs` — CR-170); cualquier excepción requiere nota en el PR y justificación en DES.
+7. No `unsafe` fuera de los módulos FFI declarados (`hid/`, wrapper del `sdk/`, bucle de mensajes de `server/src/tray_windows.rs` — CR-221); cualquier excepción requiere nota en el PR y justificación en DES.
 
 ## 14. Definition of Done
 
@@ -187,5 +187,5 @@ Rules:
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1.0 | 2026-10-07 | Twinpad team | Initial draft adapted to Kotlin/Rust stack |
-| 0.1.1 | 2026-12-03 | Buffy (agente) (CR-170) | §4/§13: el bucle de mensajes Win32 de la bandeja de Windows es un módulo FFI declarado |
-| 0.1.2 | 2026-12-03 | Buffy (agente) (CR-171) | §2/§11: dependencias de plataforma del crate de demo `capture/` por target (portal PipeWire solo Linux; DXGI de Windows vía `xcap`) |
+| 0.1.1 | 2026-12-03 | Buffy (agente) (CR-221) | §4/§13: el bucle de mensajes Win32 de la bandeja de Windows es un módulo FFI declarado |
+| 0.1.2 | 2026-12-03 | Buffy (agente) (CR-222) | §2/§11: dependencias de plataforma del crate de demo `capture/` por target (portal PipeWire solo Linux; DXGI de Windows vía `xcap`) |

@@ -107,6 +107,22 @@ class PhysicalGamepadAlgoTest {
         )
     }
 
+    // TEST-0313 — CR-211 (SPEC-002 R19): cambiar la distribución en caliente
+    // reevalúa una tecla ya sostenida y el siguiente reporte usa el
+    // intercambio vigente sin esperar a otra pulsación.
+    @Test
+    fun `cambio de distribucion nintendo reevalua teclas sostenidas`() {
+        val algo = PhysicalGamepadAlgo()
+        algo.onKey(KeyCodes.BUTTON_A, pressed = true)
+        assertEquals(ProtocolConstants.BUTTON_BIT_A, algo.buttons)
+
+        algo.nintendoFaceDistribution = true
+        assertEquals(ProtocolConstants.BUTTON_BIT_B, algo.buttons)
+
+        algo.nintendoFaceDistribution = false
+        assertEquals(ProtocolConstants.BUTTON_BIT_A, algo.buttons)
+    }
+
     @Test
     fun `distribucion nintendo fusiona igual con la superficie tactil`() {
         val algo = PhysicalGamepadAlgo()
