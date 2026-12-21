@@ -8,10 +8,10 @@
 | | |
 |---|---|
 | ID | ENG |
-| Version | 0.1.2 |
+| Version | 0.1.4 |
 | Status | Draft |
 | Owner | Twinpad team |
-| Last updated | 2026-12-03 |
+| Last updated | 2026-12-21 |
 
 ## 1. Language and runtime
 
@@ -65,7 +65,7 @@ Rules:
 
 - Kotlin: sin tipos platform sin validar (anotar `@Nullable/@NotNull` en fronteras FFI); `sealed` para estados de sesión.
 - Rust: `#![deny(unsafe_code)]` fuera de los módulos FFI; tipos de dominio en `core/` compartidos por ambos lados.
-- Módulos FFI declarados: `hid/` (Android), el wrapper del `sdk/` y el bucle de mensajes Win32 de la bandeja de Windows (`server/src/tray_windows.rs`, CR-221), que `tray-icon` exige en el hilo del icono.
+- Módulos FFI declarados: `hid/` (Android), el wrapper del `sdk/`, el bucle de mensajes Win32 de la bandeja de Windows (`server/src/tray_windows.rs`, CR-221), la frontera del Registro de Windows para el autoarranque (`server/src/autostart_windows.rs`, CR-224) y las ramas Windows de métricas nativas (`server/src/host_metrics.rs`: `GetSystemTimes`, `GlobalMemoryStatusEx`, PDH y lectura del Registro del driver para la VRAM total, CR-224/CR-225).
 - Toda entrada externa (payload QR, Config externa, red) se valida en la frontera antes de cruzar a `core/`.
 
 ## 5. Core code pautas (normative)
@@ -171,7 +171,7 @@ Rules:
 4. Never modify specs, REQs or architecture to make code work — open a CR instead.
 5. No placeholders, no `TODO` in delivered code, no commented-out code.
 6. On ambiguity or contradiction: STOP and report, referencing both IDs.
-7. No `unsafe` fuera de los módulos FFI declarados (`hid/`, wrapper del `sdk/`, bucle de mensajes de `server/src/tray_windows.rs` — CR-221); cualquier excepción requiere nota en el PR y justificación en DES.
+7. No `unsafe` fuera de los módulos FFI declarados (`hid/`, wrapper del `sdk/`, bucle de mensajes de `server/src/tray_windows.rs` — CR-221, `server/src/autostart_windows.rs` y ramas Windows de `server/src/host_metrics.rs` — CR-224); cualquier excepción requiere nota en el PR y justificación en DES.
 
 ## 14. Definition of Done
 
@@ -189,3 +189,5 @@ Rules:
 | 0.1.0 | 2026-10-07 | Twinpad team | Initial draft adapted to Kotlin/Rust stack |
 | 0.1.1 | 2026-12-03 | Buffy (agente) (CR-221) | §4/§13: el bucle de mensajes Win32 de la bandeja de Windows es un módulo FFI declarado |
 | 0.1.2 | 2026-12-03 | Buffy (agente) (CR-222) | §2/§11: dependencias de plataforma del crate de demo `capture/` por target (portal PipeWire solo Linux; DXGI de Windows vía `xcap`) |
+| 0.1.3 | 2026-12-21 | Buffy (agente) (CR-224) | §4/§13: se declaran como módulos FFI las fronteras Windows de autoarranque (Registro) y métricas nativas (GetSystemTimes/GlobalMemoryStatusEx/PDH) |
+| 0.1.4 | 2026-12-21 | Buffy (agente) (CR-225) | §4/§13: la frontera FFI de `host_metrics.rs` incluye la lectura del Registro del driver (VRAM total) |

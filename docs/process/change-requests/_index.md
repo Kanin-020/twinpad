@@ -4,13 +4,20 @@
 
 | Type | Next |
 |---|---|
-| CR | CR-224 |
-| TEST | TEST-0331 |
+| CR | CR-232 |
+| TEST | TEST-0340 |
 
 ## Open / In review
 
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
+| CR-231 | RetroArch 3DS: activar táctil del core Citra con `Citra.opt`; prueba Wii U con core Cemu | Compatibilidad RetroArch 3DS/Wii U, README y `core-options/Citra/Citra.opt`, TEST-0338/0339 | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-231-retroarch-3ds-citra-touch-option.md](CR-231-retroarch-3ds-citra-touch-option.md) |
+| CR-230 | Aviso de permisos con editor Kanin y elevación mediante `twinpad-server.exe` en Windows | SPEC-010 (§1, §5 W10/W11, §11), DES-005, `server/src/elevation_windows.rs`, `install-viiper.ps1`, `release.yml`, TEST-0337 | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-230-windows-viiper-permission-notice.md](CR-230-windows-viiper-permission-notice.md) |
+| CR-229 | Icono de marca y metadatos de autor Kanin en el ejecutable Windows | SPEC-010 (§5 W11, §11), DES-005, `server/build.rs` + `server/assets/twinpad.ico` + `winresource` | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-229-windows-exe-icon-and-metadata.md](CR-229-windows-exe-icon-and-metadata.md) |
+| CR-228 | Windows: mando virtual DualSense por VIIPER en lugar de ViGEmBus; DualSense en Windows y Linux | SPEC-010 (§1, §2, §4, §5 W10/W11/W12, §7 E9/E10, §9 AC-7/AC-8/AC-10, §11), DES-005, release.yml, scripts/windows, TEST-0336 | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-228-windows-dualsense-viiper.md](CR-228-windows-dualsense-viiper.md) |
+| CR-227 | Paquete Windows con ViGEmBus 1.22.0, licencia, aviso y script de detección/instalación | SPEC-010 (§5 W10/W11), DES-005, release.yml, scripts/windows | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-227-windows-vigembus-package.md](CR-227-windows-vigembus-package.md) |
+| CR-226 | Etiquetas del mando virtual por plataforma (DualShock 4 en Windows, DualSense en Linux) y workflows solo en `main` | SPEC-010 (§4, §5 W1/W10/W12, AC-10), DES-005, TEST-0204 | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-226-platform-virtual-pad-labels.md](CR-226-platform-virtual-pad-labels.md) |
+| CR-225 | Recuperación de IDR en Android/encoder hardware y VRAM en métricas de Windows | SPEC-003 (§5, §14, R3), SPEC-006 (§4), SPEC-010 (W11), DES-005, ENG §4/§13, TEST-0335 | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-225-android-freeze-idr-and-windows-vram.md](CR-225-android-freeze-idr-and-windows-vram.md) |
 | CR-223 | Compatibilidad Windows del SDK de integración y de los adaptadores Cemu, Dusklight, Eden Duo y RetroArch | SPEC-006 (§4, §11 R21, §16), `compatibility.md`, `client-sdk`, adaptadores, `server` (teclado), TEST-0330 | Applied (2026-12-20) | Owner + Buffy (agente) | [CR-223-windows-sdk-host-compat.md](CR-223-windows-sdk-host-compat.md) |
 | CR-222 | Captura de escritorio Windows por DXGI en el crate de demo `twinpad-capture` (`xcap::VideoRecorder`), con el portal PipeWire aislado en Linux | ENG §2/§11, TEST-0329 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-222-windows-dxgi-capture.md](CR-222-windows-dxgi-capture.md) |
 | CR-221 | Bandeja nativa de Windows del Servidor PC (`tray-icon`), con la excepción FFI del bucle de mensajes declarada en ENG §4 | SPEC-010 (W12, W1/W7/W11, E10, AC-10), ENG §4/§13, TEST-0327/0328 | Applied (2026-12-03) | Owner + Buffy (agente) | [CR-221-windows-tray.md](CR-221-windows-tray.md) |
@@ -138,6 +145,7 @@
 | ID | Title | Targets | Status | Author | File |
 |---|---|---|---|---|---|
 | CR-223 | Compatibilidad Windows del SDK de integración y de los adaptadores Cemu, Dusklight, Eden Duo y RetroArch | SPEC-006 (§4, §11 R21, §16), `compatibility.md`, `client-sdk`, adaptadores, `server` (teclado), TEST-0330 | Applied (2026-12-20) | Owner + Buffy (agente) | [CR-223-windows-sdk-host-compat.md](CR-223-windows-sdk-host-compat.md) |
+| CR-224 | Superficies completas del Servidor PC en Windows: autoarranque, mando virtual, métricas y compilación MSVC de RetroArch | SPEC-010 (§1, §5 W5/W10/W11/W12, §6, §7, §9, §11), SPEC-006 (§4), DES-005, ENG §4/§13, TEST-0331..0334 | Applied (2026-12-21) | Owner + Buffy (agente) | [CR-224-windows-server-surfaces-and-metrics.md](CR-224-windows-server-surfaces-and-metrics.md) |
 | CR-156 | Android: resolución nativa y HUD FPS apagado por defecto | SPEC-002 1.22.0 (R17/R18), código Android, TEST-069/0151 | Applied (2026-11-29) | Product owner + Buffy (agente) | [CR-156-android-default-native-resolution-and-fps-off.md](CR-156-android-default-native-resolution-and-fps-off.md) |
 | CR-155 | Servidor en 0.12.0 (Cargo workspace) y sellado de versión desde el tag en el workflow de release (`scripts/stamp-version.py`) | `Cargo.toml`, `Cargo.lock`, `.github/workflows/release.yml`, `scripts/stamp-version.py` | Applied (2026-11-28) | Buffy (agente) | [CR-155-release-version-stamping.md](CR-155-release-version-stamping.md) |
 | CR-154 | Servidor PC: página local como dashboard compacto de dos zonas (vinculación / estado / controles), sin columna única ni scroll en escritorio | DES-005 0.6.0 (§1), `server/ui/index.html`, `server/ui/styles.css` | Applied (2026-11-28); revisión visual en webview pendiente | Buffy (agente) | [CR-154-server-dashboard-layout.md](CR-154-server-dashboard-layout.md) |
