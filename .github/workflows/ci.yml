@@ -36,9 +36,14 @@ jobs:
   rust-windows:
     name: Rust workspace (Windows build + test)
     runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      RUSTC_WRAPPER: sccache
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: cargo build --workspace --all-targets
         run: cargo build --workspace --all-targets
       - name: cargo test --workspace
@@ -47,6 +52,8 @@ jobs:
   client-sdk-windows:
     name: Client SDK (Windows build + test)
     runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
       - name: Install OpenH264 and FFmpeg with vcpkg
@@ -54,12 +61,16 @@ jobs:
         run: |
           $vcpkg = Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe'
           & $vcpkg install openh264:x64-windows-static-md 'ffmpeg[avcodec]:x64-windows-static-md'
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Configure Client SDK
         shell: pwsh
         run: |
           cmake -S client-sdk -B build-client-sdk -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md `
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache `
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
       - name: Build Client SDK
         run: cmake --build build-client-sdk --config Release
       - name: Test Client SDK
